@@ -1,0 +1,1573 @@
+import * as THREE from 'three';
+
+function createCanvas(w, h) {
+  const c = document.createElement('canvas');
+  c.width = w;
+  c.height = h;
+  return c;
+}
+
+function seededRand(seed) {
+  let s = seed >>> 0;
+  return () => {
+    s = (s * 1664525 + 1013904223) >>> 0;
+    return s / 4294967296;
+  };
+}
+
+function configureTex(canvas, repeatX = 1, repeatY = 1, isColor = true) {
+  const tex = new THREE.CanvasTexture(canvas);
+  tex.wrapS = THREE.RepeatWrapping;
+  tex.wrapT = THREE.RepeatWrapping;
+  tex.repeat.set(repeatX, repeatY);
+  tex.anisotropy = 8;
+  if (isColor) {
+    tex.colorSpace = THREE.SRGBColorSpace;
+  }
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 1. Handmade Buckinghamshire Flemish-Bond Brick (Albedo + Bump + Roughness)
+function createBrickSet({
+  seed = 42,
+  baseR = 138,
+  baseG = 72,
+  baseB = 52,
+  mortar = '#c4b8a5',
+  sootAmount = 0.14,
+  repeatX = 1,
+  repeatY = 1
+} = {}) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const roughC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rctx = roughC.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Mortar base
+  ctx.fillStyle = mortar;
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#383838';
+  bctx.fillRect(0, 0, W, H);
+  rctx.fillStyle = '#e5e5e5';
+  rctx.fillRect(0, 0, W, H);
+
+  const rows = 16;
+  const rowH = H / rows;
+  const mortarGap = 3;
+
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowH;
+    // Flemish bond pattern: alternating stretcher (width ~96) and header (width ~48)
+    let x = (r % 2 === 0) ? 0 : -48;
+    let idx = 0;
+    while (x < W) {
+      const isHeader = (idx % 2 === 1);
+      const bw = isHeader ? 42.66 : 85.33;
+      const drawBrick = (bx) => {
+        // Rich warm Buckinghamshire brick tone variation (burnt red, warm ochre, plum/soot header)
+        let dr = (rand() - 0.5) * 44;
+        let dg = (rand() - 0.5) * 28;
+        let db = (rand() - 0.5) * 22;
+        if (isHeader && rand() < 0.35) {
+          // Occasional flared / vitrified darker header typical of Chiltern brickwork
+          dr -= 34;
+          dg -= 24;
+          db -= 14;
+        }
+        const cr = Math.max(25, Math.min(220, Math.round(baseR + dr)));
+        const cg = Math.max(20, Math.min(180, Math.round(baseG + dg)));
+        const cb = Math.max(18, Math.min(160, Math.round(baseB + db)));
+
+        const rx = bx + mortarGap * 0.5;
+        const ry = y + mortarGap * 0.5;
+        const rw = bw - mortarGap;
+        const rh = rowH - mortarGap;
+
+        ctx.fillStyle = `rgb(${cr},${cg},${cb})`;
+        ctx.fillRect(rx, ry, rw, rh);
+
+        // Micro-grain & kiln variation inside each brick
+        for (let g = 0; g < 18; g++) {
+          const gx = rx + rand() * rw;
+          const gy = ry + rand() * rh;
+          const gs = 2 + rand() * 5;
+          const dark = rand() > 0.45;
+          ctx.fillStyle = dark ? 'rgba(20,12,8,0.14)' : 'rgba(220,190,155,0.10)';
+          ctx.fillRect(gx, gy, gs, gs * 0.6);
+        }
+
+        // Bump height for brick
+        const bh = 185 + Math.round((rand() - 0.5) * 40);
+        bctx.fillStyle = `rgb(${bh},${bh},${bh})`;
+        bctx.fillRect(rx + 1, ry + 1, rw - 2, rh - 2);
+
+        // Roughness variation
+        const rv = 185 + Math.round((rand() - 0.5) * 45);
+        rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+        rctx.fillRect(rx, ry, rw, rh);
+      };
+
+      drawBrick(x);
+      if (x < 0) drawBrick(x + W);
+      if (x + bw > W) drawBrick(x - W);
+      x += bw;
+      idx++;
+    }
+  }
+
+  // Subtle weathering & soot streaks
+  for (let i = 0; i < 45; i++) {
+    const wx = rand() * W;
+    const wy = rand() * H;
+    const rad = 25 + rand() * 75;
+    const grad = ctx.createRadialGradient(wx, wy, 2, wx, wy, rad);
+    grad.addColorStop(0, `rgba(28, 22, 18, ${sootAmount * rand()})`);
+    grad.addColorStop(1, 'rgba(28, 22, 18, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(wx - rad, wy - rad, rad * 2, rad * 2);
+  }
+
+  return {
+    map: configureTex(colC, repeatX, repeatY, true),
+    bumpMap: configureTex(bumpC, repeatX, repeatY, false),
+    roughnessMap: configureTex(roughC, repeatX, repeatY, false)
+  };
+}
+
+// 2. Aged Buckinghamshire Clay Roof Tiles
+function createRoofTileSet({ isSlate = false, seed = 101 } = {}) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  ctx.fillStyle = isSlate ? '#3c424b' : '#5e3528';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#505050';
+  bctx.fillRect(0, 0, W, H);
+
+  const rows = isSlate ? 12 : 18;
+  const cols = isSlate ? 10 : 16;
+  const rh = H / rows;
+  const cw = W / cols;
+
+  for (let r = 0; r < rows; r++) {
+    const offset = (r % 2) * (cw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const tx = c * cw + offset;
+      const ty = r * rh;
+
+      if (isSlate) {
+        const v = 56 + Math.round((rand() - 0.5) * 24);
+        const blue = Math.round(v + 8 + rand() * 8);
+        ctx.fillStyle = `rgb(${v},${v + 3},${blue})`;
+      } else {
+        const rr = 108 + Math.round((rand() - 0.5) * 38);
+        const gg = 55 + Math.round((rand() - 0.5) * 22);
+        const bb = 38 + Math.round((rand() - 0.5) * 16);
+        ctx.fillStyle = `rgb(${rr},${gg},${bb})`;
+      }
+      ctx.fillRect(tx + 1, ty + 1, cw - 2, rh - 1);
+
+      // Subtle moss / lichen patina on some clay tiles
+      if (!isSlate && rand() < 0.14) {
+        ctx.fillStyle = `rgba(74, 88, 52, ${0.22 + rand() * 0.22})`;
+        ctx.fillRect(tx + 2, ty + rh * 0.4, cw - 4, rh * 0.55);
+      }
+
+      // Bottom overlap shadow
+      ctx.fillStyle = 'rgba(12, 8, 6, 0.35)';
+      ctx.fillRect(tx, ty + rh - 3, cw, 3);
+
+      // Bump gradient per tile
+      const grad = bctx.createLinearGradient(0, ty, 0, ty + rh);
+      grad.addColorStop(0, '#909090');
+      grad.addColorStop(0.85, '#e8e8e8');
+      grad.addColorStop(1, '#252525');
+      bctx.fillStyle = grad;
+      bctx.fillRect(tx + 1, ty, cw - 2, rh);
+    }
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false)
+  };
+}
+
+// 3. Granite Cobblestone / Setts (Brewery Yard - matches 016.png!)
+function createCobbleSet(seed = 202) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const roughC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rctx = roughC.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Dark earthy joints
+  ctx.fillStyle = '#474139';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#1d1d1d';
+  bctx.fillRect(0, 0, W, H);
+  rctx.fillStyle = '#e8e8e8';
+  rctx.fillRect(0, 0, W, H);
+
+  const rows = 14;
+  const rh = H / rows;
+  for (let r = 0; r < rows; r++) {
+    let x = (r % 2) * -18;
+    const y = r * rh;
+    while (x < W) {
+      const sw = 28 + rand() * 18;
+      const drawSett = (sx) => {
+        const lum = 104 + Math.round((rand() - 0.5) * 38);
+        const warm = Math.round((rand() - 0.35) * 18);
+        ctx.fillStyle = `rgb(${lum + warm},${lum + Math.round(warm * 0.6)},${lum - Math.round(warm * 0.3)})`;
+
+        ctx.beginPath();
+        ctx.roundRect(sx + 2.5, y + 2.5, sw - 5, rh - 5, 5);
+        ctx.fill();
+
+        // Highlight wear on top of granite sett
+        ctx.fillStyle = 'rgba(235, 228, 215, 0.14)';
+        ctx.beginPath();
+        ctx.roundRect(sx + 5, y + 4, sw - 10, rh * 0.42, 3);
+        ctx.fill();
+
+        const bh = 185 + Math.round((rand() - 0.5) * 45);
+        bctx.fillStyle = `rgb(${bh},${bh},${bh})`;
+        bctx.beginPath();
+        bctx.roundRect(sx + 3, y + 3, sw - 6, rh - 6, 6);
+        bctx.fill();
+
+        // Slightly worn glossy tops
+        const rv = 135 + Math.round((rand() - 0.5) * 50);
+        rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+        rctx.beginPath();
+        rctx.roundRect(sx + 3, y + 3, sw - 6, rh - 6, 5);
+        rctx.fill();
+      };
+      drawSett(x);
+      if (x < 0) drawSett(x + W);
+      if (x + sw > W) drawSett(x - W);
+      x += sw;
+    }
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false),
+    roughnessMap: configureTex(roughC, 1, 1, false)
+  };
+}
+
+// 4. Compacted Edwardian Gravel / Macadam Market Square
+function createMarketGroundSet(seed = 303) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const roughC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rctx = roughC.getContext('2d');
+  const rand = seededRand(seed);
+
+  ctx.fillStyle = '#9c9282';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#808080';
+  bctx.fillRect(0, 0, W, H);
+  rctx.fillStyle = '#cfcfcf';
+  rctx.fillRect(0, 0, W, H);
+
+  // Subtle patchy earth, wheel-worn gravel & damp areas
+  for (let i = 0; i < 160; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const rad = 18 + rand() * 68;
+    const dark = rand() > 0.48;
+    const grad = ctx.createRadialGradient(x, y, 1, x, y, rad);
+    grad.addColorStop(0, dark ? 'rgba(72,64,53,0.22)' : 'rgba(195,184,166,0.20)');
+    grad.addColorStop(1, 'rgba(130,120,105,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+
+    // Subtle damp puddles roughness variation
+    if (dark && rand() < 0.22) {
+      const rg = rctx.createRadialGradient(x, y, 2, x, y, rad * 0.7);
+      rg.addColorStop(0, 'rgba(95,95,95,0.45)');
+      rg.addColorStop(1, 'rgba(205,205,205,0)');
+      rctx.fillStyle = rg;
+      rctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  }
+
+  // Fine flint & chalk gravel speckles (classic Chilterns road gravel!)
+  for (let i = 0; i < 6500; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    const s = 1 + rand() * 2.8;
+    const v = 90 + Math.round(rand() * 115);
+    ctx.fillStyle = `rgb(${v},${v - 5},${v - 14})`;
+    ctx.fillRect(x, y, s, s);
+
+    const bv = 90 + Math.round(rand() * 140);
+    bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bctx.fillRect(x, y, s, s);
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false),
+    roughnessMap: configureTex(roughC, 1, 1, false)
+  };
+}
+
+// 5. Stone Flagstone Pavement
+function createFlagstoneSet(seed = 404) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  ctx.fillStyle = '#605a51';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#303030';
+  bctx.fillRect(0, 0, W, H);
+
+  const rows = 4;
+  const rh = H / rows;
+  for (let r = 0; r < rows; r++) {
+    const cols = 4;
+    const cw = W / cols;
+    const off = (r % 2) * (cw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const x = c * cw + off;
+      const y = r * rh;
+      const lum = 148 + Math.round((rand() - 0.5) * 26);
+      ctx.fillStyle = `rgb(${lum + 4},${lum},${lum - 9})`;
+      ctx.fillRect(x + 3, y + 3, cw - 6, rh - 6);
+
+      bctx.fillStyle = '#d4d4d4';
+      bctx.fillRect(x + 3, y + 3, cw - 6, rh - 6);
+    }
+  }
+
+  for (let i = 0; i < 2000; i++) {
+    const x = rand() * W, y = rand() * H;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(40,35,28,0.12)' : 'rgba(230,224,210,0.10)';
+    ctx.fillRect(x, y, 3, 3);
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false)
+  };
+}
+
+// 6. Half-Timbered Tudor Brick-Nogging Wall (Twin-gabled cottages in Photo 1!)
+function createHalfTimberSet(seed = 505) {
+  const W = 512, H = 512;
+  const brick = createBrickSet({ seed, baseR: 144, baseG: 78, baseB: 58, sootAmount: 0.1 });
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+
+  // Draw base brick
+  ctx.drawImage(brick.map.image, 0, 0, W, H);
+  bctx.drawImage(brick.bumpMap.image, 0, 0, W, H);
+
+  // Dark weathered oak timber frame beams (vertical posts, horizontal rails, diagonal braces)
+  const drawBeam = (x, y, w, h) => {
+    ctx.fillStyle = '#3d2f24';
+    ctx.fillRect(x, y, w, h);
+    ctx.fillStyle = 'rgba(110, 86, 65, 0.25)';
+    ctx.fillRect(x + 3, y + 3, Math.max(1, w - 6), Math.max(1, h - 6));
+    bctx.fillStyle = '#f0f0f0';
+    bctx.fillRect(x, y, w, h);
+  };
+
+  // Horizontal beams
+  drawBeam(0, 0, W, 22);
+  drawBeam(0, 246, W, 24);
+  drawBeam(0, H - 20, W, 20);
+
+  // Vertical studs
+  for (let i = 0; i < 4; i++) {
+    drawBeam(i * 128, 0, 20, H);
+  }
+
+  // Diagonal timber braces
+  ctx.strokeStyle = '#3d2f24';
+  ctx.lineWidth = 18;
+  bctx.strokeStyle = '#ececec';
+  bctx.lineWidth = 18;
+  const braces = [
+    [10, 256, 134, 14],
+    [390, 256, 504, 14],
+    [10, H - 14, 134, 258],
+    [390, H - 14, 504, 258]
+  ];
+  for (const [x1, y1, x2, y2] of braces) {
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke();
+    bctx.beginPath(); bctx.moveTo(x1, y1); bctx.lineTo(x2, y2); bctx.stroke();
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false)
+  };
+}
+
+// 7. Weathered Wood Planks / Oak Staves
+function createWoodSet({ seed = 606, baseR = 92, baseG = 66, baseB = 46, planks = 8 } = {}) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  const pw = W / planks;
+  for (let i = 0; i < planks; i++) {
+    const x = i * pw;
+    const dr = (rand() - 0.5) * 26;
+    const dg = (rand() - 0.5) * 20;
+    const db = (rand() - 0.5) * 14;
+    ctx.fillStyle = `rgb(${Math.round(baseR + dr)},${Math.round(baseG + dg)},${Math.round(baseB + db)})`;
+    ctx.fillRect(x, 0, pw, H);
+
+    bctx.fillStyle = '#c8c8c8';
+    bctx.fillRect(x + 2, 0, pw - 4, H);
+
+    // Grain streaks
+    for (let g = 0; g < 45; g++) {
+      const gx = x + 2 + rand() * (pw - 4);
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(20,12,6,0.16)' : 'rgba(180,150,115,0.10)';
+      ctx.fillRect(gx, 0, 1 + rand() * 2, H);
+    }
+
+    // Plank seam
+    ctx.fillStyle = 'rgba(14,9,5,0.65)';
+    ctx.fillRect(x, 0, 3, H);
+    bctx.fillStyle = '#202020';
+    bctx.fillRect(x, 0, 3, H);
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false)
+  };
+}
+
+// 8. Weathered Limestone / Ashlar Coping (for Lion Statue & Stepped Coping)
+function createStoneSet(seed = 707) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  ctx.fillStyle = '#c8bfae';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#909090';
+  bctx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 140; i++) {
+    const x = rand() * W, y = rand() * H, r = 12 + rand() * 55;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, r);
+    const mossy = rand() < 0.2;
+    grad.addColorStop(0, mossy ? 'rgba(92,98,74,0.16)' : (rand() > 0.5 ? 'rgba(65,58,48,0.15)' : 'rgba(240,235,222,0.16)'));
+    grad.addColorStop(1, 'rgba(190,180,165,0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+
+  for (let i = 0; i < 4500; i++) {
+    const x = rand() * W, y = rand() * H;
+    const v = 130 + Math.round(rand() * 90);
+    ctx.fillStyle = `rgba(${v},${v - 4},${v - 10},0.22)`;
+    ctx.fillRect(x, y, 2, 2);
+    bctx.fillStyle = `rgb(${v},${v},${v})`;
+    bctx.fillRect(x, y, 2, 2);
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false)
+  };
+}
+
+// 9. Diamond-Leaded Brewery Window Glass Texture (EXACT MATCH to 016.png!)
+function createDiamondLatticeWindowTex(emissive = false) {
+  const W = 256, H = 512;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+
+  if (emissive) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#ffd48a');
+    grad.addColorStop(0.5, '#f2a950');
+    grad.addColorStop(1, '#c97228');
+    ctx.fillStyle = grad;
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, W, H);
+    grad.addColorStop(0, '#2c3842');
+    grad.addColorStop(0.45, '#1d252c');
+    grad.addColorStop(1, '#313a40');
+    ctx.fillStyle = grad;
+  }
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle individual crown glass reflections
+  if (!emissive) {
+    ctx.fillStyle = 'rgba(180, 200, 215, 0.08)';
+    for (let y = 0; y < H; y += 36) {
+      for (let x = 0; x < W; x += 28) {
+        if ((x + y) % 56 === 0) {
+          ctx.fillRect(x, y, 20, 26);
+        }
+      }
+    }
+  }
+
+  // Diagonal diamond lead cames (exact match to 016.png!)
+  ctx.strokeStyle = emissive ? '#1e1915' : '#1b1d1f';
+  ctx.lineWidth = 3;
+  const stepX = 32;
+  const stepY = 44;
+  for (let i = -H; i < W + H; i += stepX) {
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i + H * (stepX / stepY), H);
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.moveTo(i, 0);
+    ctx.lineTo(i - H * (stepX / stepY), H);
+    ctx.stroke();
+  }
+
+  // Subtle horizontal saddle bars
+  ctx.strokeStyle = '#151515';
+  ctx.lineWidth = 4;
+  for (let y = 85; y < H; y += 110) {
+    ctx.beginPath();
+    ctx.moveTo(0, y);
+    ctx.lineTo(W, y);
+    ctx.stroke();
+  }
+
+  return configureTex(c, 1, 1, true);
+}
+
+// 10. Georgian/Victorian Sash Window Glass (with soft curtain / interior hint)
+function createSashWindowTex(emissive = false) {
+  const W = 256, H = 384;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+
+  if (emissive) {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#ffe3a8');
+    grad.addColorStop(0.6, '#f0ad58');
+    grad.addColorStop(1, '#c47430');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+  } else {
+    const grad = ctx.createLinearGradient(0, 0, 0, H);
+    grad.addColorStop(0, '#2a3946');
+    grad.addColorStop(0.55, '#19222b');
+    grad.addColorStop(1, '#263038');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, W, H);
+
+    // Hint of Edwardian lace curtains on upper sides
+    ctx.fillStyle = 'rgba(220, 214, 198, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(0, 0); ctx.lineTo(68, 0); ctx.quadraticCurveTo(40, H * 0.48, 22, H); ctx.lineTo(0, H); ctx.closePath(); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(W, 0); ctx.lineTo(W - 68, 0); ctx.quadraticCurveTo(W - 40, H * 0.48, W - 22, H); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
+  }
+
+  // White painted glazing bars (6-over-6 look)
+  const barCol = emissive ? '#2c241c' : '#e4dfd2';
+  ctx.fillStyle = barCol;
+  ctx.fillRect(0, 0, W, 10);
+  ctx.fillRect(0, H - 10, W, 10);
+  ctx.fillRect(0, 0, 10, H);
+  ctx.fillRect(W - 10, 0, 10, H);
+  // Meeting rail
+  ctx.fillRect(0, H * 0.48, W, 12);
+  // Vertical mullions
+  ctx.fillRect(W * 0.33 - 3, 0, 6, H);
+  ctx.fillRect(W * 0.66 - 3, 0, 6, H);
+  // Horizontal glazing bars
+  ctx.fillRect(0, H * 0.24 - 2, W, 5);
+  ctx.fillRect(0, H * 0.74 - 2, W, 5);
+
+  return configureTex(c, 1, 1, true);
+}
+
+// 10b. Procedural English Oak / Beech Tree Bark (Albedo + Bump)
+function createTreeBarkSet(seed = 612) {
+  const W = 256, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bCtx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  ctx.fillStyle = '#43382e';
+  ctx.fillRect(0, 0, W, H);
+  bCtx.fillStyle = '#707070';
+  bCtx.fillRect(0, 0, W, H);
+
+  for (let i = 0; i < 160; i++) {
+    const x = rand() * W;
+    const rw = 3 + rand() * 10;
+    const shade = Math.round((rand() - 0.5) * 34);
+    ctx.strokeStyle = `rgb(${68 + shade}, ${56 + shade}, ${46 + shade})`;
+    ctx.lineWidth = rw;
+    ctx.beginPath();
+    ctx.moveTo(x, 0);
+    for (let y = 0; y <= H; y += 32) {
+      ctx.lineTo(x + Math.sin(y * 0.025 + i) * 5 + (rand() - 0.5) * 4, y);
+    }
+    ctx.stroke();
+
+    const bVal = Math.max(20, Math.min(240, 128 + shade * 2.4));
+    bCtx.strokeStyle = `rgb(${bVal},${bVal},${bVal})`;
+    bCtx.lineWidth = rw * 0.85;
+    bCtx.beginPath();
+    bCtx.moveTo(x, 0);
+    for (let y = 0; y <= H; y += 32) {
+      bCtx.lineTo(x + Math.sin(y * 0.025 + i) * 5, y);
+    }
+    bCtx.stroke();
+  }
+
+  for (let i = 0; i < 90; i++) {
+    const x = rand() * W;
+    const y = rand() * H;
+    ctx.fillStyle = rand() > 0.3 ? 'rgba(24, 19, 15, 0.42)' : 'rgba(66, 86, 52, 0.24)';
+    ctx.fillRect(x, y, 2 + rand() * 4, 14 + rand() * 42);
+  }
+
+  return {
+    map: configureTex(colC, 1, 2, true),
+    bumpMap: configureTex(bumpC, 1, 2, false)
+  };
+}
+
+// 10c. Botanical Semi-Transparent Deciduous Leaf Cluster Sprig Texture (Oak / Beech / Elm)
+function createLeafSprigTex({
+  seed = 901,
+  baseR = 64,
+  baseG = 102,
+  baseB = 46,
+  leafCount = 96,
+  leafAlpha = 0.80
+} = {}) {
+  const S = 512;
+  const c = createCanvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(seed);
+
+  ctx.clearRect(0, 0, S, S);
+
+  // Delicate branching wooden twigs radiating from center
+  const twigTips = [];
+  ctx.lineCap = 'round';
+  const mainTwigs = 7;
+  for (let t = 0; t < mainTwigs; t++) {
+    const baseAngle = (t / mainTwigs) * Math.PI * 2 + (rand() - 0.5) * 0.35;
+    const len = 118 + rand() * 82;
+    const cx = S * 0.5 + (rand() - 0.5) * 26;
+    const cy = S * 0.52 + (rand() - 0.5) * 26;
+    const mx = cx + Math.cos(baseAngle) * len * 0.55 + (rand() - 0.5) * 22;
+    const my = cy + Math.sin(baseAngle) * len * 0.55 + (rand() - 0.5) * 22;
+    const ex = cx + Math.cos(baseAngle) * len;
+    const ey = cy + Math.sin(baseAngle) * len;
+
+    ctx.strokeStyle = 'rgba(62, 47, 34, 0.82)';
+    ctx.lineWidth = 4.0;
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.quadraticCurveTo(mx, my, ex, ey);
+    ctx.stroke();
+
+    twigTips.push([mx, my, baseAngle]);
+    twigTips.push([ex, ey, baseAngle]);
+
+    for (const side of [-1, 1]) {
+      const subA = baseAngle + side * (0.45 + rand() * 0.35);
+      const subL = 40 + rand() * 48;
+      const sx = mx + Math.cos(subA) * subL;
+      const sy = my + Math.sin(subA) * subL;
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(mx, my);
+      ctx.lineTo(sx, sy);
+      ctx.stroke();
+      twigTips.push([sx, sy, subA]);
+    }
+  }
+
+  // Individual semi-transparent botanical leaves with midrib veins & natural sky gaps
+  const drawLeaf = (lx, ly, angle, len, wid, r, g, b, alpha) => {
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(angle);
+
+    const grad = ctx.createLinearGradient(0, -len * 0.1, 0, -len);
+    grad.addColorStop(0, `rgba(${Math.max(12, r - 18)}, ${Math.max(16, g - 18)}, ${Math.max(10, b - 12)}, ${Math.min(0.92, alpha + 0.08)})`);
+    grad.addColorStop(0.65, `rgba(${r}, ${g}, ${b}, ${alpha})`);
+    grad.addColorStop(1, `rgba(${Math.min(220, r + 24)}, ${Math.min(230, g + 26)}, ${Math.min(180, b + 14)}, ${Math.max(0.42, alpha - 0.18)})`);
+
+    ctx.fillStyle = grad;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.bezierCurveTo(-wid, -len * 0.28, -wid * 0.85, -len * 0.78, 0, -len);
+    ctx.bezierCurveTo(wid * 0.85, -len * 0.78, wid, -len * 0.28, 0, 0);
+    ctx.closePath();
+    ctx.fill();
+
+    ctx.strokeStyle = `rgba(${Math.min(230, r + 28)}, ${Math.min(235, g + 30)}, ${Math.min(180, b + 15)}, ${alpha * 0.5})`;
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(0, -2);
+    ctx.lineTo(0, -len * 0.82);
+    ctx.stroke();
+
+    ctx.restore();
+  };
+
+  for (let i = 0; i < leafCount; i++) {
+    const tip = twigTips[Math.floor(rand() * twigTips.length)];
+    const spread = 14 + rand() * 56;
+    const oa = rand() * Math.PI * 2;
+    const lx = tip[0] + Math.cos(oa) * spread;
+    const ly = tip[1] + Math.sin(oa) * spread;
+
+    const distFromCenter = Math.hypot(lx - S * 0.5, ly - S * 0.5);
+    if (distFromCenter > S * 0.41) continue;
+
+    const leafAngle = tip[2] + (rand() - 0.5) * 2.1;
+    const len = 30 + rand() * 26;
+    const wid = len * (0.34 + rand() * 0.14);
+    const v = Math.round((rand() - 0.5) * 34);
+    const warm = Math.round((rand() - 0.45) * 18);
+    const r = Math.max(18, Math.min(215, baseR + v + warm));
+    const g = Math.max(28, Math.min(225, baseG + v + Math.round(warm * 0.6)));
+    const b = Math.max(14, Math.min(150, baseB + Math.round(v * 0.6)));
+    const a = leafAlpha * (0.80 + rand() * 0.25);
+
+    drawLeaf(lx, ly, leafAngle, len, wid, r, g, b, Math.min(0.90, a));
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 10d. Dense Clipped English Privet Hedge Core Texture (Albedo + Bump)
+function createHedgeCoreSet(seed = 941) {
+  const S = 512;
+  const colC = createCanvas(S, S);
+  const bumpC = createCanvas(S, S);
+  const ctx = colC.getContext('2d');
+  const bCtx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Deep shadowy interior of clipped privet
+  ctx.fillStyle = '#182b15';
+  ctx.fillRect(0, 0, S, S);
+  bCtx.fillStyle = '#303030';
+  bCtx.fillRect(0, 0, S, S);
+
+  // Subtle dark woody inner twigs
+  for (let i = 0; i < 85; i++) {
+    ctx.strokeStyle = 'rgba(42, 33, 24, 0.55)';
+    ctx.lineWidth = 1.5 + rand() * 2.2;
+    const x = rand() * S, y = rand() * S;
+    const a = rand() * Math.PI * 2;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.cos(a) * (18 + rand() * 28), y + Math.sin(a) * (18 + rand() * 28));
+    ctx.stroke();
+  }
+
+  // Hundreds of tightly clipped glossy small oval privet leaves
+  for (let i = 0; i < 1650; i++) {
+    const x = rand() * S;
+    const y = rand() * S;
+    const a = rand() * Math.PI * 2;
+    const len = 10 + rand() * 11;
+    const wid = len * (0.42 + rand() * 0.14);
+    const layer = i / 1650;
+    const r = Math.round(28 + layer * 44 + (rand() - 0.5) * 18);
+    const g = Math.round(52 + layer * 66 + (rand() - 0.5) * 22);
+    const b = Math.round(24 + layer * 24 + (rand() - 0.5) * 12);
+
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(a);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, wid, len * 0.5, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+
+    const bv = Math.round(70 + layer * 165);
+    bCtx.save();
+    bCtx.translate(x, y);
+    bCtx.rotate(a);
+    bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    bCtx.beginPath();
+    bCtx.ellipse(0, 0, wid, len * 0.5, 0, 0, Math.PI * 2);
+    bCtx.fill();
+    bCtx.restore();
+  }
+
+  return {
+    map: configureTex(colC, 4, 1.2, true),
+    bumpMap: configureTex(bumpC, 4, 1.2, false)
+  };
+}
+
+// 10e. Semi-Transparent Small-Leaved Clipped Privet Sprig Texture (for feathery hedge silhouette!)
+function createPrivetSprigTex({ seed = 948, baseR = 54, baseG = 92, baseB = 42 } = {}) {
+  const S = 256;
+  const c = createCanvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(seed);
+  ctx.clearRect(0, 0, S, S);
+
+  // Fine green-brown twigs
+  for (let t = 0; t < 6; t++) {
+    const a = (t / 6) * Math.PI * 2 + (rand() - 0.5) * 0.4;
+    const l = 55 + rand() * 42;
+    ctx.strokeStyle = 'rgba(54, 48, 32, 0.78)';
+    ctx.lineWidth = 2.2;
+    ctx.beginPath();
+    ctx.moveTo(S * 0.5, S * 0.5);
+    ctx.lineTo(S * 0.5 + Math.cos(a) * l, S * 0.5 + Math.sin(a) * l);
+    ctx.stroke();
+  }
+
+  // Dense small oval privet leaves with natural clipped silhouette gaps
+  for (let i = 0; i < 115; i++) {
+    const rad = Math.pow(rand(), 0.65) * S * 0.41;
+    const a = rand() * Math.PI * 2;
+    const lx = S * 0.5 + Math.cos(a) * rad;
+    const ly = S * 0.5 + Math.sin(a) * rad;
+    const la = a + (rand() - 0.5) * 1.4;
+    const len = 14 + rand() * 11;
+    const wid = len * 0.44;
+    const v = Math.round((rand() - 0.5) * 30);
+    const r = Math.max(18, Math.min(185, baseR + v));
+    const g = Math.max(32, Math.min(205, baseG + v));
+    const b = Math.max(14, Math.min(130, baseB + Math.round(v * 0.5)));
+    const alpha = 0.72 + rand() * 0.22;
+
+    ctx.save();
+    ctx.translate(lx, ly);
+    ctx.rotate(la);
+    ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+    ctx.beginPath();
+    ctx.ellipse(0, 0, wid, len * 0.55, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.strokeStyle = `rgba(${Math.min(220, r + 28)},${Math.min(230, g + 30)},${Math.min(160, b + 16)},${alpha * 0.55})`;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(0, -len * 0.35);
+    ctx.lineTo(0, len * 0.35);
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 10f. Feathery Pinnate Wisteria Compound Foliage Texture (paired spring-green leaflets along arching stems!)
+function createWisteriaLeafTex(seed = 955) {
+  const S = 512;
+  const c = createCanvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(seed);
+  ctx.clearRect(0, 0, S, S);
+
+  // Draw 6 feathery pinnate compound wisteria leaf fronds fanning outward
+  const drawPinnateFrond = (ox, oy, angle, length, pairs) => {
+    ctx.save();
+    ctx.translate(ox, oy);
+    ctx.rotate(angle);
+
+    // Arching green rachis stem
+    ctx.strokeStyle = 'rgba(84, 108, 48, 0.85)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(0, 0);
+    ctx.quadraticCurveTo(10, -length * 0.5, 4, -length);
+    ctx.stroke();
+
+    const drawLeaflet = (px, py, la, llen, lwid) => {
+      const v = Math.round((rand() - 0.5) * 28);
+      const r = Math.max(40, Math.min(175, 92 + v));
+      const g = Math.max(70, Math.min(205, 136 + v));
+      const b = Math.max(24, Math.min(115, 52 + Math.round(v * 0.5)));
+      const alpha = 0.76 + rand() * 0.16;
+
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.rotate(la);
+      const grad = ctx.createLinearGradient(0, 0, 0, -llen);
+      grad.addColorStop(0, `rgba(${r - 12}, ${g - 12}, ${b - 6}, ${Math.min(0.92, alpha + 0.08)})`);
+      grad.addColorStop(1, `rgba(${Math.min(220, r + 26)}, ${Math.min(235, g + 26)}, ${Math.min(150, b + 14)}, ${Math.max(0.50, alpha - 0.14)})`);
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.moveTo(0, 0);
+      ctx.bezierCurveTo(-lwid, -llen * 0.30, -lwid * 0.72, -llen * 0.78, 0, -llen);
+      ctx.bezierCurveTo(lwid * 0.72, -llen * 0.78, lwid, -llen * 0.30, 0, 0);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+    };
+
+    // Paired opposite leaflets along the rachis
+    for (let i = 1; i <= pairs; i++) {
+      const t = i / (pairs + 0.8);
+      const sx = 2 * (1 - t) * t * 10 + t * t * 4;
+      const sy = -t * length;
+      const sizeProfile = Math.sin(t * Math.PI * 0.85 + 0.25);
+      const llen = (28 + rand() * 10) * sizeProfile;
+      const lwid = llen * 0.34;
+      drawLeaflet(sx, sy, -1.05 + (rand() - 0.5) * 0.22, llen, lwid);
+      drawLeaflet(sx, sy, 1.05 + (rand() - 0.5) * 0.22, llen, lwid);
+    }
+    // Terminal tip leaflet
+    drawLeaflet(4, -length, (rand() - 0.5) * 0.15, 28, 9.5);
+    ctx.restore();
+  };
+
+  const fronds = [
+    [256, 285, -1.15, 195, 5],
+    [256, 275, -0.58, 210, 6],
+    [256, 270, 0.04, 215, 6],
+    [256, 275, 0.62, 208, 6],
+    [256, 288, 1.18, 192, 5],
+    [248, 295, -2.2, 160, 4],
+    [264, 295, 2.15, 160, 4]
+  ];
+  for (const [fx, fy, fa, fl, fp] of fronds) {
+    drawPinnateFrond(fx, fy, fa + (rand() - 0.5) * 0.14, fl, fp);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 10g. Pendulous Cascading Wisteria Blossom Raceme Texture (lavender, lilac, mauve-violet & pale cream tips!)
+function createWisteriaBlossomTex(seed = 966) {
+  const W = 256, H = 512;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(seed);
+  ctx.clearRect(0, 0, W, H);
+
+  // Draw 3 intertwined hanging wisteria flower racemes per card for rich cascading fullness
+  const racemes = [
+    { cx: 128, topY: 16, botY: 488, maxW: 62, count: 145 },
+    { cx: 76, topY: 42, botY: 395, maxW: 44, count: 90 },
+    { cx: 180, topY: 36, botY: 412, maxW: 46, count: 95 }
+  ];
+
+  // Delicate green central flower stems
+  ctx.strokeStyle = 'rgba(94, 112, 62, 0.78)';
+  ctx.lineWidth = 2.5;
+  for (const rc of racemes) {
+    ctx.beginPath();
+    ctx.moveTo(rc.cx, rc.topY);
+    ctx.quadraticCurveTo(rc.cx + (rand() - 0.5) * 14, (rc.topY + rc.botY) * 0.5, rc.cx + (rand() - 0.5) * 8, rc.botY - 12);
+    ctx.stroke();
+  }
+
+  // Overlapping delicate lilac/lavender/mauve pea-like wisteria florets tapering toward tip!
+  const palette = [
+    [146, 118, 198], // rich lavender-violet
+    [168, 142, 218], // soft English wisteria lilac
+    [128, 98, 182],  // deeper mauve-purple (upper shaded florets)
+    [194, 174, 232], // pale sunlit lavender
+    [224, 214, 244]  // creamy-lilac tip highlight
+  ];
+
+  for (const rc of racemes) {
+    for (let i = 0; i < rc.count; i++) {
+      const t = Math.pow(rand(), 0.88); // 0 = top, 1 = tapered hanging tip
+      const y = rc.topY + t * (rc.botY - rc.topY);
+      // Natural teardrop-cone raceme profile: broad near top, gracefully tapered to fine buds at bottom
+      const profile = Math.pow(1 - t, 0.72) * (0.35 + 0.65 * Math.sin(Math.min(1, t * 5.0) * Math.PI * 0.5));
+      const x = rc.cx + (rand() - 0.5) * 2.0 * rc.maxW * profile;
+
+      const petalR = (7.5 + rand() * 6.5) * (0.55 + 0.55 * (1 - t * 0.65));
+      const palIdx = t > 0.72
+        ? (rand() > 0.4 ? 3 : 4)
+        : Math.floor(rand() * (t < 0.25 ? 3 : 4));
+      const [pr, pg, pb] = palette[palIdx];
+      const jitter = Math.round((rand() - 0.5) * 22);
+      const r = Math.max(85, Math.min(248, pr + jitter));
+      const g = Math.max(68, Math.min(238, pg + jitter));
+      const b = Math.max(135, Math.min(255, pb + jitter));
+      const alpha = (0.76 + rand() * 0.20) * (1 - t * 0.14);
+
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate((rand() - 0.5) * 1.1);
+      // Soft two-lobed pea-flower petal silhouette
+      ctx.fillStyle = `rgba(${r},${g},${b},${alpha})`;
+      ctx.beginPath();
+      ctx.ellipse(0, 0, petalR * 0.78, petalR * 1.15, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // Subtle deeper throat/petal accent
+      ctx.fillStyle = `rgba(${Math.max(60, r - 28)},${Math.max(48, g - 28)},${Math.max(105, b - 18)},${alpha * 0.65})`;
+      ctx.beginPath();
+      ctx.ellipse(0, -petalR * 0.25, petalR * 0.42, petalR * 0.52, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+// 11. Market Hall Clock Face Texture
+function createClockFaceTex() {
+  const S = 512;
+  const c = createCanvas(S, S);
+  const ctx = c.getContext('2d');
+  const cx = S / 2, cy = S / 2, r = S * 0.46;
+
+  ctx.fillStyle = '#181c20';
+  ctx.fillRect(0, 0, S, S);
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fillStyle = '#14171a';
+  ctx.fill();
+  ctx.lineWidth = 14;
+  ctx.strokeStyle = '#c8a656';
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, r - 24, 0, Math.PI * 2);
+  ctx.lineWidth = 3;
+  ctx.strokeStyle = '#b49246';
+  ctx.stroke();
+
+  const numerals = ['XII', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI'];
+  ctx.fillStyle = '#e5c878';
+  ctx.font = 'bold 42px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < 12; i++) {
+    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
+    const nx = cx + Math.cos(a) * (r - 56);
+    const ny = cy + Math.sin(a) * (r - 56);
+    ctx.fillText(numerals[i], nx, ny);
+  }
+
+  // Clock hands (~4:10 Golden Hour!)
+  ctx.strokeStyle = '#f0d68a';
+  ctx.lineCap = 'round';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(0.6) * (r * 0.48), cy + Math.sin(0.6) * (r * 0.48));
+  ctx.stroke();
+
+  ctx.lineWidth = 9;
+  ctx.beginPath();
+  ctx.moveTo(cx, cy);
+  ctx.lineTo(cx + Math.cos(-0.5) * (r * 0.72), cy + Math.sin(-0.5) * (r * 0.72));
+  ctx.stroke();
+
+  ctx.beginPath();
+  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.fillStyle = '#d4b362';
+  ctx.fill();
+
+  return configureTex(c, 1, 1, true);
+}
+
+// 12. Historic Painted Signage Textures
+function createSignTexture(lines, {
+  w = 1024, h = 256,
+  bg = '#dfd6c2',
+  border = '#5b4c3c',
+  textColor = '#3a2b20',
+  fontMain = 'bold 74px Georgia, serif',
+  fontSub = '600 34px Georgia, serif',
+  weathered = true
+} = {}) {
+  const c = createCanvas(w, h);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(lines.join('').length * 97 + 13);
+
+  ctx.fillStyle = bg;
+  ctx.fillRect(0, 0, w, h);
+
+  if (border) {
+    ctx.strokeStyle = border;
+    ctx.lineWidth = 10;
+    ctx.strokeRect(12, 12, w - 24, h - 24);
+    ctx.lineWidth = 3;
+    ctx.strokeRect(24, 24, w - 48, h - 48);
+  }
+
+  ctx.fillStyle = textColor;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  if (lines.length === 1) {
+    ctx.font = fontMain;
+    ctx.fillText(lines[0], w / 2, h / 2 + 2);
+  } else {
+    ctx.font = fontMain;
+    ctx.fillText(lines[0], w / 2, h * 0.38);
+    ctx.font = fontSub;
+    ctx.fillText(lines[1], w / 2, h * 0.72);
+  }
+
+  if (weathered) {
+    for (let i = 0; i < 60; i++) {
+      const x = rand() * w, y = rand() * h, rad = 10 + rand() * 45;
+      const g = ctx.createRadialGradient(x, y, 2, x, y, rad);
+      g.addColorStop(0, 'rgba(70, 58, 45, 0.16)');
+      g.addColorStop(1, 'rgba(70, 58, 45, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+    }
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
+// 13. Public Notice Poster (for Market Hall brick piers)
+function createNoticePosterTex(seed = 808) {
+  const c = createCanvas(256, 360);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(seed);
+
+  ctx.fillStyle = '#ddd3bc';
+  ctx.fillRect(0, 0, 256, 360);
+  ctx.strokeStyle = '#3c342a';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(10, 10, 236, 340);
+
+  ctx.fillStyle = '#25201b';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 19px Georgia, serif';
+  ctx.fillText('PRINCES RISBOROUGH', 128, 46);
+  ctx.font = 'bold 24px Georgia, serif';
+  ctx.fillText('MARKET NOTICE', 128, 84);
+  ctx.fillRect(28, 102, 200, 3);
+
+  ctx.font = '15px Georgia, serif';
+  const rows = [
+    'CORN & CATTLE MARKET',
+    'EVERY THURSDAY',
+    'AT THE MARKET HOUSE',
+    'BY ORDER OF THE PARISH',
+    'WELCH ALE BREWERY LTD',
+    'FINE ALES & STOUT'
+  ];
+  rows.forEach((t, i) => ctx.fillText(t, 128, 144 + i * 32));
+
+  for (let i = 0; i < 20; i++) {
+    ctx.fillStyle = 'rgba(90,74,52,0.12)';
+    ctx.fillRect(rand() * 256, rand() * 360, 24, 18);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  return tex;
+}
+
+// Build and export the complete shared material library
+export function createMaterialLibrary() {
+  const brickRed = createBrickSet({ seed: 42, baseR: 146, baseG: 72, baseB: 50, sootAmount: 0.14 });
+  const brickBrewery = createBrickSet({ seed: 77, baseR: 132, baseG: 66, baseB: 48, mortar: '#bdb29d', sootAmount: 0.22 });
+  const brickChimney = createBrickSet({ seed: 91, baseR: 112, baseG: 56, baseB: 42, mortar: '#9e927f', sootAmount: 0.34 });
+  const brickWarm = createBrickSet({ seed: 118, baseR: 158, baseG: 86, baseB: 60, mortar: '#cbc0ac', sootAmount: 0.10 });
+  const clayTile = createRoofTileSet({ isSlate: false, seed: 101 });
+  const slateTile = createRoofTileSet({ isSlate: true, seed: 109 });
+  const cobble = createCobbleSet(202);
+  const marketGround = createMarketGroundSet(303);
+  const flagstone = createFlagstoneSet(404);
+  const halfTimber = createHalfTimberSet(505);
+  const woodDark = createWoodSet({ seed: 606, baseR: 72, baseG: 50, baseB: 35 });
+  const woodOak = createWoodSet({ seed: 622, baseR: 112, baseG: 78, baseB: 48, planks: 12 });
+  const stone = createStoneSet(707);
+
+  const diamondGlassMap = createDiamondLatticeWindowTex(false);
+  const diamondGlassEmissive = createDiamondLatticeWindowTex(true);
+  const sashGlassMap = createSashWindowTex(false);
+  const sashGlassEmissive = createSashWindowTex(true);
+
+  const brickMatCache = new Map();
+  const makeScaledBrick = (set, rx, ry, roughness = 0.88) => {
+    const qx = Math.max(0.25, Math.round(rx * 4) / 4);
+    const qy = Math.max(0.25, Math.round(ry * 4) / 4);
+    const key = `${set.map.uuid}_${qx}_${qy}_${roughness}`;
+    if (brickMatCache.has(key)) return brickMatCache.get(key);
+    const map = set.map.clone();
+    map.repeat.set(qx, qy);
+    map.needsUpdate = true;
+    const bump = set.bumpMap.clone();
+    bump.repeat.set(qx, qy);
+    bump.needsUpdate = true;
+    const rough = set.roughnessMap.clone();
+    rough.repeat.set(qx, qy);
+    rough.needsUpdate = true;
+    const mat = new THREE.MeshStandardMaterial({
+      map,
+      bumpMap: bump,
+      bumpScale: 0.035,
+      roughnessMap: rough,
+      roughness,
+      metalness: 0.02
+    });
+    brickMatCache.set(key, mat);
+    return mat;
+  };
+
+  const tiledMatCache = new Map();
+  const makeTiledMat = (set, rx, ry, roughness = 0.84, bumpScale = 0.04) => {
+    const qx = Math.max(0.25, Math.round(rx * 4) / 4);
+    const qy = Math.max(0.25, Math.round(ry * 4) / 4);
+    const key = `${set.map.uuid}_${qx}_${qy}_${roughness}_${bumpScale}`;
+    if (tiledMatCache.has(key)) return tiledMatCache.get(key);
+    const map = set.map.clone();
+    map.repeat.set(qx, qy);
+    map.needsUpdate = true;
+    const bump = set.bumpMap.clone();
+    bump.repeat.set(qx, qy);
+    bump.needsUpdate = true;
+    const mat = new THREE.MeshStandardMaterial({
+      map,
+      bumpMap: bump,
+      bumpScale,
+      roughness,
+      metalness: 0.03
+    });
+    tiledMatCache.set(key, mat);
+    return mat;
+  };
+
+  // Materials whose emissive intensity can be boosted smoothly at Dusk/Gaslight mode!
+  const windowGlassSash = new THREE.MeshStandardMaterial({
+    map: sashGlassMap,
+    emissive: new THREE.Color('#ffaa44'),
+    emissiveMap: sashGlassEmissive,
+    emissiveIntensity: 0.14,
+    roughness: 0.14,
+    metalness: 0.25
+  });
+
+  const windowGlassDiamond = new THREE.MeshStandardMaterial({
+    map: diamondGlassMap,
+    emissive: new THREE.Color('#ff9d3b'),
+    emissiveMap: diamondGlassEmissive,
+    emissiveIntensity: 0.18,
+    roughness: 0.18,
+    metalness: 0.22
+  });
+
+  // Procedural furrowed bark & 3-tone semi-transparent botanical leaf sprig materials
+  const treeBarkSet = createTreeBarkSet(612);
+  const treeBark = new THREE.MeshStandardMaterial({
+    map: treeBarkSet.map,
+    bumpMap: treeBarkSet.bumpMap,
+    bumpScale: 0.045,
+    roughness: 0.92,
+    metalness: 0.01
+  });
+
+  const makeFoliageMat = ({ seed, baseR, baseG, baseB, leafAlpha, emissive, emissiveIntensity }) =>
+    new THREE.MeshStandardMaterial({
+      map: createLeafSprigTex({ seed, baseR, baseG, baseB, leafCount: 96, leafAlpha }),
+      transparent: true,
+      opacity: 0.92,
+      alphaTest: 0.22,
+      side: THREE.DoubleSide,
+      depthWrite: true,
+      roughness: 0.72,
+      metalness: 0.0,
+      emissive: new THREE.Color(emissive),
+      emissiveIntensity
+    });
+
+  const foliageDark = makeFoliageMat({
+    seed: 911, baseR: 48, baseG: 78, baseB: 36, leafAlpha: 0.84,
+    emissive: '#16260f', emissiveIntensity: 0.18
+  });
+  const foliageMid = makeFoliageMat({
+    seed: 922, baseR: 68, baseG: 104, baseB: 46, leafAlpha: 0.78,
+    emissive: '#223615', emissiveIntensity: 0.22
+  });
+  const foliageLight = makeFoliageMat({
+    seed: 933, baseR: 96, baseG: 132, baseB: 58, leafAlpha: 0.72,
+    emissive: '#354b1c', emissiveIntensity: 0.26
+  });
+
+  // Clipped English Privet Hedge materials (textured leaf core + 3-tone feathery semi-transparent leaf sprigs)
+  const hedgeCoreSet = createHedgeCoreSet(941);
+  const hedgeCore = new THREE.MeshStandardMaterial({
+    map: hedgeCoreSet.map,
+    bumpMap: hedgeCoreSet.bumpMap,
+    bumpScale: 0.06,
+    roughness: 0.84,
+    metalness: 0.0
+  });
+  const makePrivetMat = (seed, baseR, baseG, baseB, emissive) =>
+    new THREE.MeshStandardMaterial({
+      map: createPrivetSprigTex({ seed, baseR, baseG, baseB }),
+      transparent: true,
+      opacity: 0.92,
+      alphaTest: 0.24,
+      side: THREE.DoubleSide,
+      depthWrite: true,
+      roughness: 0.74,
+      metalness: 0.0,
+      emissive: new THREE.Color(emissive),
+      emissiveIntensity: 0.16
+    });
+  const hedgeLeafDark = makePrivetMat(942, 42, 74, 34, '#13220d');
+  const hedgeLeafMid = makePrivetMat(943, 60, 102, 44, '#1d3214');
+  const hedgeLeafLight = makePrivetMat(944, 82, 126, 54, '#2a4219');
+
+  // Climbing Wisteria foliage & pendulous lavender-lilac blossom raceme materials
+  const wisteriaLeaf = new THREE.MeshStandardMaterial({
+    map: createWisteriaLeafTex(955),
+    transparent: true,
+    opacity: 0.92,
+    alphaTest: 0.22,
+    side: THREE.DoubleSide,
+    depthWrite: true,
+    roughness: 0.68,
+    metalness: 0.0,
+    emissive: new THREE.Color('#2a3f18'),
+    emissiveIntensity: 0.22
+  });
+  const wisteriaBlossom = new THREE.MeshStandardMaterial({
+    map: createWisteriaBlossomTex(966),
+    transparent: true,
+    opacity: 0.94,
+    alphaTest: 0.20,
+    side: THREE.DoubleSide,
+    depthWrite: true,
+    roughness: 0.62,
+    metalness: 0.0,
+    emissive: new THREE.Color('#4a3868'),
+    emissiveIntensity: 0.24
+  });
+
+  const lampGlowMat = new THREE.MeshStandardMaterial({
+    color: '#fff2cc',
+    emissive: new THREE.Color('#ffbb55'),
+    emissiveIntensity: 1.4,
+    roughness: 0.2
+  });
+
+  return {
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, clayTile, slateTile, cobble, marketGround, flagstone, halfTimber, woodDark, woodOak, stone },
+    makeScaledBrick,
+    makeTiledMat,
+    createSignTexture,
+
+    // Shared standard materials
+    brickRed: makeScaledBrick(brickRed, 2, 2),
+    brickBrewery: makeScaledBrick(brickBrewery, 2, 2),
+    brickChimney: makeScaledBrick(brickChimney, 1.5, 6),
+    brickWarm: makeScaledBrick(brickWarm, 2, 2),
+    halfTimber: makeTiledMat(halfTimber, 1.5, 1.5, 0.88, 0.04),
+
+    clayRoof: makeTiledMat(clayTile, 3, 2, 0.84, 0.055),
+    slateRoof: makeTiledMat(slateTile, 3, 2, 0.74, 0.045),
+
+    stone: new THREE.MeshStandardMaterial({
+      map: stone.map,
+      bumpMap: stone.bumpMap,
+      bumpScale: 0.03,
+      roughness: 0.84,
+      metalness: 0.04
+    }),
+    limestoneLion: new THREE.MeshStandardMaterial({
+      map: stone.map,
+      bumpMap: stone.bumpMap,
+      bumpScale: 0.025,
+      color: '#dfd5c0',
+      roughness: 0.78,
+      metalness: 0.04
+    }),
+    terracottaLion: new THREE.MeshStandardMaterial({
+      map: stone.map,
+      bumpMap: stone.bumpMap,
+      bumpScale: 0.022,
+      color: '#b04e34',
+      roughness: 0.74,
+      metalness: 0.04
+    }),
+    creamRender: new THREE.MeshStandardMaterial({
+      map: stone.map,
+      color: '#e5dcc8',
+      roughness: 0.9,
+      metalness: 0.01
+    }),
+    whitePaint: new THREE.MeshStandardMaterial({
+      color: '#ece7da',
+      roughness: 0.72,
+      metalness: 0.02
+    }),
+    woodDark: new THREE.MeshStandardMaterial({
+      map: woodDark.map,
+      bumpMap: woodDark.bumpMap,
+      bumpScale: 0.03,
+      roughness: 0.82,
+      metalness: 0.03
+    }),
+    woodOak: new THREE.MeshStandardMaterial({
+      map: woodOak.map,
+      bumpMap: woodOak.bumpMap,
+      bumpScale: 0.03,
+      roughness: 0.78,
+      metalness: 0.04
+    }),
+    woodGreen: new THREE.MeshStandardMaterial({
+      color: '#2a4031',
+      roughness: 0.75,
+      metalness: 0.04
+    }),
+    ironDark: new THREE.MeshStandardMaterial({
+      color: '#232629',
+      roughness: 0.45,
+      metalness: 0.78
+    }),
+    copperAged: new THREE.MeshStandardMaterial({
+      color: '#7a4a35',
+      roughness: 0.42,
+      metalness: 0.65
+    }),
+    bronzeBell: new THREE.MeshStandardMaterial({
+      color: '#8c7244',
+      roughness: 0.35,
+      metalness: 0.82
+    }),
+    terracotta: new THREE.MeshStandardMaterial({
+      color: '#b45a3c',
+      roughness: 0.82,
+      metalness: 0.02
+    }),
+    ivyDark: new THREE.MeshStandardMaterial({
+      color: '#294225',
+      roughness: 0.86,
+      metalness: 0.0
+    }),
+    ivyMid: new THREE.MeshStandardMaterial({
+      color: '#3a5b2e',
+      roughness: 0.84,
+      metalness: 0.0
+    }),
+    ivyLight: new THREE.MeshStandardMaterial({
+      color: '#4f7339',
+      roughness: 0.82,
+      metalness: 0.0
+    }),
+    treeBark,
+    foliageDark,
+    foliageMid,
+    foliageLight,
+    hedgeCore,
+    hedgeLeafDark,
+    hedgeLeafMid,
+    hedgeLeafLight,
+    wisteriaLeaf,
+    wisteriaBlossom,
+    awningStripe: new THREE.MeshStandardMaterial({
+      color: '#8a372a',
+      roughness: 0.88
+    }),
+
+    windowGlassSash,
+    windowGlassDiamond,
+    lampGlowMat,
+
+    clockFace: new THREE.MeshStandardMaterial({
+      map: createClockFaceTex(),
+      roughness: 0.35,
+      metalness: 0.15
+    }),
+    noticePoster: new THREE.MeshStandardMaterial({
+      map: createNoticePosterTex(808),
+      roughness: 0.9
+    }),
+    signArchPlaque: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['LION BREWERY', 'EST. 1840'], {
+        w: 512, h: 512, bg: '#e9e1cf', border: '#6e5e4b',
+        textColor: '#36271d', fontMain: 'bold 54px Georgia, serif', fontSub: '600 32px Georgia, serif'
+      }),
+      roughness: 0.82
+    }),
+    signArchFrieze: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['WELCH ALE BREWERY LTD  •  LION BREWERY'], {
+        w: 1024, h: 160, bg: '#c5b89e', border: '#5c4e3d',
+        textColor: '#2d2118', fontMain: 'bold 34px Georgia, serif'
+      }),
+      roughness: 0.86
+    }),
+    signBreweryGable: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['LION BREWERY', 'WELCH ALE BREWERY LTD  •  FINE ALES & STOUT'], {
+        w: 1024, h: 320, bg: '#e0d8c5', border: '#756654',
+        textColor: '#3b2c22', fontMain: 'bold 92px Georgia, serif', fontSub: '600 34px Georgia, serif'
+      }),
+      roughness: 0.9
+    }),
+    signBankFascia: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['THE CAPITAL & COUNTIES BANK, LTD.'], {
+        w: 1024, h: 140, bg: '#1e2c26', border: '#c4a45c',
+        textColor: '#e5cb84', fontMain: 'bold 46px Georgia, serif', weathered: false
+      }),
+      roughness: 0.55,
+      metalness: 0.15
+    })
+  };
+}
