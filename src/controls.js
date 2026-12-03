@@ -33,10 +33,10 @@ export const VIEWPOINTS = [
   {
     id: 'postcard',
     name: 'Market Square Postcard',
-    subtitle: 'Classic Edwardian view — Market Hall, Lion Arch & 60ft Chimney',
+    subtitle: 'Classic Edwardian panorama — Tudor Houses, Market Hall, Bank, Duke St & Lion Arch',
     mode: 'walk',
-    pos: vMap(396, 332, 1.82),
-    lookAt: vMap(502, 218, 4.6)
+    pos: vMap(478, 344, 1.92),
+    lookAt: vMap(456, 200, 4.4)
   },
   {
     id: 'dukestreet',
@@ -57,18 +57,18 @@ export const VIEWPOINTS = [
   {
     id: 'breweryyard',
     name: 'Inside the Brewery Yard',
-    subtitle: 'Denner Hill stone yard (230 ft to Back Lane), tiled Wine/Beer Stores, loft step-ladder & Brewhouse',
+    subtitle: 'Denner Hill stone yard, angled walled Flower Garden, rounded Copper Room, 4-story Brewhouse with Arches & Back Lane gates',
     mode: 'walk',
-    pos: vBrew(16.0, 1.72, 0.8),
-    lookAt: vBrewSe(16.0, 5.8, 1.2)
+    pos: vBrew(23.5, 1.72, -0.6),
+    lookAt: vBrew(44.5, 6.2, 2.5)
   },
   {
     id: 'stables',
     name: 'Rear Stables & Dray Sheds',
-    subtitle: 'Across Back Lane (NE side) — Stables (n), Harness Room (p) & 115ft Dray Sheds (o)',
+    subtitle: 'Lot Two across Back Lane — 7-Stall Stables & Sack Hoist Staging, Cart Shed, Store Room, Sugar Store, Coopers Shop & Dray Sheds',
     mode: 'walk',
-    pos: vStables(-2.5, 2.05, 16.5),
-    lookAt: vStables(18.0, 3.4, 4.5)
+    pos: vStables(2.5, 2.05, 12.8),
+    lookAt: vStables(20.0, 3.6, 5.5)
   },
   {
     id: 'malthouse',

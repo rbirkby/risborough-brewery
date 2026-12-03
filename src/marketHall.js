@@ -11,16 +11,16 @@ export function buildMarketHall(mats, colliders) {
   const root = new THREE.Group();
   root.name = 'MarketHall';
 
-  // Dimensions closely matching historic photos & OS Map 509
-  const coreW = 6.2; // along local X
-  const coreD = 5.0; // along local Z
+  // Dimensions matching exact modern Market Square survey (11.64m x 9.88m veranda) while keeping the original 1914 architecture!
+  const coreW = 7.64; // along local X
+  const coreD = 6.18; // along local Z
   const groundH = 2.85;
   const upperH = 2.35;
-  const pierSize = 0.64;
+  const pierSize = 0.68;
 
-  // 1. Stone cobble / flagstone raised platform under the Market Hall & veranda
-  const verW = coreW + 3.2;
-  const verD = coreD + 3.1;
+  // 1. Stone cobble / flagstone raised platform under the Market Hall & veranda (11.64m x 9.88m)
+  const verW = coreW + 4.00;
+  const verD = coreD + 3.70;
   const plinthMat = mats.makeTiledMat(mats.sets.flagstone, 3, 2.5, 0.85, 0.03);
   const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.14, verD), plinthMat);
   plinth.position.y = 0.07;
@@ -54,7 +54,7 @@ export function buildMarketHall(mats, colliders) {
     pier.userData.isCollider = true;
   }
 
-  // Pointed brick arch spandrels between piers
+  // Smooth rounded semicircular brick arch spandrels between piers (exact J.W. 1908 drawing & archival photo!)
   const addPointedArchSpandrel = (spanLen, height, thickness, x, y, z, rotY = 0) => {
     const shape = new THREE.Shape();
     const hw = spanLen / 2;
@@ -62,12 +62,11 @@ export function buildMarketHall(mats, colliders) {
     shape.lineTo(-hw, height);
     shape.lineTo(hw, height);
     shape.lineTo(hw, 0);
-    // Pointed arch cutout
+    // Smooth elliptical/semicircular arch cutout
     const archTop = height - 0.22;
-    shape.quadraticCurveTo(hw * 0.72, archTop * 0.85, 0, archTop);
-    shape.quadraticCurveTo(-hw * 0.72, archTop * 0.85, -hw, 0);
+    shape.absellipse(0, 0, hw, archTop, 0, Math.PI, false, 0);
 
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+    const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 16 });
     geo.translate(0, 0, -thickness / 2);
     const brickMat = mats.makeScaledBrick(mats.sets.brickRed, 0.45, 0.45);
     const mesh = new THREE.Mesh(geo, brickMat);
@@ -119,8 +118,8 @@ export function buildMarketHall(mats, colliders) {
     ladder.add(rung);
   }
   // Lean cleanly backward (rotation.x = -0.24 ≈ 14°, standard 1:4 ladder angle) with level rungs (rotation.z = 0)
-  // Feet rest flat on plinth (y = 0.14), top rests squarely against the rear brick arch spandrel (z ≈ -1.86)!
-  ladder.position.set(-1.35, 0.14, -1.16);
+  // Feet rest flat on plinth (y = 0.14), top rests squarely against the rear brick arch spandrel!
+  ladder.position.set(-1.75, 0.14, -coreD / 2 + 1.34);
   ladder.rotation.set(-0.24, 0, 0);
   root.add(ladder);
 
@@ -267,7 +266,7 @@ export function buildMarketHall(mats, colliders) {
 
   // 5. Main Hipped Welsh Slate Roof
   const roofBaseY = groundH + 0.14 + upperH + 0.06;
-  const roofH = 1.85;
+  const roofH = 2.15;
   const roofGeo = new THREE.CylinderGeometry(0.95, Math.hypot(coreW + 0.7, coreD + 0.7) * 0.5, roofH, 4);
   roofGeo.rotateY(Math.PI / 4);
   // Scale to rectangular aspect ratio
@@ -315,15 +314,15 @@ export function buildMarketHall(mats, colliders) {
   cShelf.position.y = 1.12;
   cupola.add(cShelf);
 
-  // Open 4-post Belfry stage
+  // Open 4-post Belfry stage (dark weathered timber matching archival Market Square panorama!)
   const belfryH = 0.96;
   const bp = 0.50;
   for (const [bx, bz] of [[-bp, -bp], [bp, -bp], [-bp, bp], [bp, bp]]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, belfryH, 0.14), mats.whitePaint);
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.14, belfryH, 0.14), mats.woodDark);
     post.position.set(bx, 1.18 + belfryH / 2, bz);
     cupola.add(post);
   }
-  const bTop = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.12, 1.26), mats.whitePaint);
+  const bTop = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.12, 1.26), mats.woodDark);
   bTop.position.y = 1.18 + belfryH;
   cupola.add(bTop);
 
@@ -360,11 +359,38 @@ export function buildMarketHall(mats, colliders) {
 
   root.add(cupola);
 
-  // 7. Bracket Gas Street Lamp mounted on Market Hall front corner (seen in Photo 1 & 2!)
+  // 7. Prominent Wrought-Iron Bracket Gas Street Lamp with twin diagonal stay-rods above the central louvre shutter (exact J.W. 1908 drawing!)
   const bracketLamp = createGasLamp(mats, { isWallBracket: true });
-  bracketLamp.group.position.set(coreW / 2 + 0.02, groundH + 1.35, cornerZ - 0.1);
-  bracketLamp.group.rotation.y = Math.PI / 3;
+  bracketLamp.group.position.set(0, upperY + 0.96, coreD / 2 + 0.28);
+  bracketLamp.group.rotation.y = 0;
   root.add(bracketLamp.group);
+
+  // Diagonal wrought-iron stay-rods & central brace supporting the cantilevered Market Hall lamp bracket
+  for (const sx of [-1.25, 1.25]) {
+    const p0 = new THREE.Vector3(sx, upperY + 0.65, coreD / 2 + 0.04);
+    const p1 = new THREE.Vector3(0, upperY + 1.05, coreD / 2 + 0.78);
+    const stayLen = p0.distanceTo(p1);
+    const stay = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, stayLen, 6), mats.ironDark);
+    stay.position.copy(p0).add(p1).multiplyScalar(0.5);
+    stay.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+    root.add(stay);
+  }
+  {
+    const p0 = new THREE.Vector3(0, upperY - 0.65, coreD / 2 + 0.04);
+    const p1 = new THREE.Vector3(0, upperY + 0.92, coreD / 2 + 0.78);
+    const braceLen = p0.distanceTo(p1);
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, braceLen, 6), mats.ironDark);
+    brace.position.copy(p0).add(p1).multiplyScalar(0.5);
+    brace.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), p1.clone().sub(p0).normalize());
+    root.add(brace);
+  }
+
+  // Vintage printed white Market Notice posters pasted onto the front brick arcade piers (visible in archival photo!)
+  for (const px of [-cornerX, cornerX]) {
+    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.68), mats.noticePoster);
+    notice.position.set(px, 1.85, cornerZ + pierSize / 2 + 0.015);
+    root.add(notice);
+  }
 
   setShadow(root, true, true);
 

@@ -202,6 +202,146 @@ function createRoofTileSet({ isSlate = false, seed = 101 } = {}) {
   };
 }
 
+// 6B. Buckinghamshire Tudor Herringbone Brick Nogging (exact 45° chevron brick infill from J.W. 1908 drawing!)
+function createHerringboneBrickSet(seed = 509) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Pale weathered lime mortar background
+  ctx.fillStyle = '#c5ba9f';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#3c3c3c';
+  bctx.fillRect(0, 0, W, H);
+
+  // Tileable chevron herringbone columns (4 vertical chevron bands across 512px -> 128px per chevron cycle)
+  const cols = 4;
+  const halfCol = W / (cols * 2); // 64px per alternating 45° diagonal strip
+  const stepY = 22; // brick thickness along vertical
+  const brickThick = 16;
+
+  for (let c = 0; c < cols * 2; c++) {
+    const x0 = c * halfCol;
+    const x1 = x0 + halfCol;
+    const slopeUp = c % 2 === 0;
+    ctx.save();
+    bctx.save();
+    ctx.beginPath();
+    ctx.rect(x0 + 1.5, 0, halfCol - 3, H);
+    ctx.clip();
+    bctx.beginPath();
+    bctx.rect(x0 + 1.5, 0, halfCol - 3, H);
+    bctx.clip();
+
+    for (let y = -halfCol - stepY; y < H + halfCol + stepY; y += stepY) {
+      const r = 148 + Math.round((rand() - 0.5) * 34);
+      const g = 78 + Math.round((rand() - 0.5) * 24);
+      const b = 55 + Math.round((rand() - 0.5) * 18);
+      ctx.fillStyle = `rgb(${r},${g},${b})`;
+      bctx.fillStyle = '#d6d6d6';
+
+      const drawBrickPoly = (targetCtx) => {
+        targetCtx.beginPath();
+        if (slopeUp) {
+          targetCtx.moveTo(x0, y + halfCol);
+          targetCtx.lineTo(x1, y);
+          targetCtx.lineTo(x1, y + brickThick);
+          targetCtx.lineTo(x0, y + halfCol + brickThick);
+        } else {
+          targetCtx.moveTo(x0, y);
+          targetCtx.lineTo(x1, y + halfCol);
+          targetCtx.lineTo(x1, y + halfCol + brickThick);
+          targetCtx.lineTo(x0, y + brickThick);
+        }
+        targetCtx.closePath();
+        targetCtx.fill();
+      };
+      drawBrickPoly(ctx);
+      drawBrickPoly(bctx);
+    }
+    ctx.restore();
+    bctx.restore();
+  }
+
+  // Subtle weathering speckles
+  for (let i = 0; i < 3500; i++) {
+    const x = rand() * W, y = rand() * H;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(35,24,18,0.12)' : 'rgba(225,215,195,0.09)';
+    ctx.fillRect(x, y, 2, 2);
+  }
+
+  const roughC = createCanvas(W, H);
+  const rctx = roughC.getContext('2d');
+  rctx.fillStyle = '#e0e0e0';
+  rctx.fillRect(0, 0, W, H);
+  rctx.drawImage(bumpC, 0, 0, W, H);
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false),
+    roughnessMap: configureTex(roughC, 1, 1, false)
+  };
+}
+
+// 6C. Arched Edwardian Harness Maker Signboard over the Carriage Archway (J.W. 1908 drawing!)
+function createHarnessMakerSignTex() {
+  const W = 512, H = 256;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+
+  // Weathered cream signboard with arched black outer frame
+  ctx.fillStyle = '#e7dfcd';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#2d241c';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(8, 8, W - 16, H - 16);
+
+  // Subtle decorative inner arch border matching the 1908 pen-and-ink drawing
+  ctx.strokeStyle = '#4a3d30';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(22, H - 18);
+  ctx.quadraticCurveTo(W / 2, -28, W - 22, H - 18);
+  ctx.stroke();
+
+  ctx.fillStyle = '#1e1915';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Curved top lettering: "W. M. HARRIS"
+  const topText = 'W. M. HARRIS';
+  ctx.font = 'bold 34px Georgia, serif';
+  for (let i = 0; i < topText.length; i++) {
+    const t = (i / (topText.length - 1)) - 0.5;
+    const ang = t * 0.62;
+    ctx.save();
+    ctx.translate(W / 2 + Math.sin(ang) * 235, 248 - Math.cos(ang) * 182);
+    ctx.rotate(ang);
+    ctx.fillText(topText[i], 0, 0);
+    ctx.restore();
+  }
+
+  // Bold center title
+  ctx.font = 'bold 42px Georgia, serif';
+  ctx.fillText('HARNESS MAKER', W / 2, 134);
+
+  // Lower location line
+  ctx.font = 'bold 28px Georgia, serif';
+  ctx.fillText('MARKET & HIGH ST.', W / 2, 198);
+
+  // Light Edwardian age patina
+  const rand = seededRand(1908);
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(60,48,36,0.07)' : 'rgba(255,250,240,0.08)';
+    ctx.fillRect(rand() * W, rand() * H, 3, 2);
+  }
+
+  return configureTex(c, 1, 1, true);
+}
+
 // 3. Granite Cobblestone / Setts (Brewery Yard - matches 016.png!)
 function createCobbleSet(seed = 202) {
   const W = 512, H = 512;
@@ -1234,6 +1374,7 @@ export function createMaterialLibrary() {
   const marketGround = createMarketGroundSet(303);
   const flagstone = createFlagstoneSet(404);
   const halfTimber = createHalfTimberSet(505);
+  const herringboneBrick = createHerringboneBrickSet(509);
   const woodDark = createWoodSet({ seed: 606, baseR: 72, baseG: 50, baseB: 35 });
   const woodOak = createWoodSet({ seed: 622, baseR: 112, baseG: 78, baseB: 48, planks: 12 });
   const stone = createStoneSet(707);
@@ -1255,17 +1396,20 @@ export function createMaterialLibrary() {
     const bump = set.bumpMap.clone();
     bump.repeat.set(qx, qy);
     bump.needsUpdate = true;
-    const rough = set.roughnessMap.clone();
-    rough.repeat.set(qx, qy);
-    rough.needsUpdate = true;
-    const mat = new THREE.MeshStandardMaterial({
+    const matOpts = {
       map,
       bumpMap: bump,
       bumpScale: 0.035,
-      roughnessMap: rough,
       roughness,
       metalness: 0.02
-    });
+    };
+    if (set.roughnessMap) {
+      const rough = set.roughnessMap.clone();
+      rough.repeat.set(qx, qy);
+      rough.needsUpdate = true;
+      matOpts.roughnessMap = rough;
+    }
+    const mat = new THREE.MeshStandardMaterial(matOpts);
     brickMatCache.set(key, mat);
     return mat;
   };
@@ -1401,6 +1545,140 @@ export function createMaterialLibrary() {
     emissiveIntensity: 0.24
   });
 
+  // Procedural English Cottage Garden Lawn, Rich Loam Soil & Golden Pea-Gravel Path textures
+  const createGardenLawnSet = (seed = 971) => {
+    const S = 512;
+    const c = createCanvas(S, S);
+    const b = createCanvas(S, S);
+    const ctx = c.getContext('2d');
+    const bCtx = b.getContext('2d');
+    const rand = seededRand(seed);
+
+    // Soft mowed English lawn stripe variation
+    ctx.fillStyle = '#3f642c';
+    ctx.fillRect(0, 0, S, S);
+    for (let sx = 0; sx < S; sx += 128) {
+      ctx.fillStyle = (sx / 128) % 2 === 0 ? 'rgba(110, 152, 68, 0.14)' : 'rgba(34, 58, 22, 0.10)';
+      ctx.fillRect(sx, 0, 128, S);
+    }
+    bCtx.fillStyle = '#787878';
+    bCtx.fillRect(0, 0, S, S);
+
+    // Dense fine individual grass blades
+    for (let i = 0; i < 6500; i++) {
+      const x = rand() * S;
+      const y = rand() * S;
+      const len = 4 + rand() * 9;
+      const ang = (rand() - 0.5) * 1.1;
+      const gShift = Math.round((rand() - 0.5) * 34);
+      ctx.strokeStyle = `rgba(${58 + gShift}, ${98 + gShift}, ${40 + Math.round(gShift * 0.45)}, 0.72)`;
+      ctx.lineWidth = 1.0 + rand() * 1.1;
+      ctx.beginPath();
+      ctx.moveTo(x, y);
+      ctx.lineTo(x + Math.sin(ang) * len, y - Math.cos(ang) * len);
+      ctx.stroke();
+
+      const bv = Math.max(30, Math.min(230, 128 + gShift * 2));
+      bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bCtx.fillRect(x, y, 2, 3);
+    }
+    // Tiny English lawn clover & occasional wild white daisy specks
+    for (let i = 0; i < 45; i++) {
+      const dx = rand() * S;
+      const dy = rand() * S;
+      ctx.fillStyle = rand() > 0.35 ? 'rgba(244, 240, 222, 0.75)' : 'rgba(232, 206, 98, 0.72)';
+      ctx.beginPath();
+      ctx.arc(dx, dy, 1.5 + rand() * 1.4, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    return { map: configureTex(c, 3, 3, true), bumpMap: configureTex(b, 3, 3, false) };
+  };
+
+  const createGardenSoilSet = (seed = 972) => {
+    const S = 256;
+    const c = createCanvas(S, S);
+    const b = createCanvas(S, S);
+    const ctx = c.getContext('2d');
+    const bCtx = b.getContext('2d');
+    const rand = seededRand(seed);
+    ctx.fillStyle = '#33251a';
+    ctx.fillRect(0, 0, S, S);
+    bCtx.fillStyle = '#707070';
+    bCtx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2400; i++) {
+      const x = rand() * S;
+      const y = rand() * S;
+      const r = 1 + rand() * 3.2;
+      const d = Math.round((rand() - 0.5) * 28);
+      ctx.fillStyle = `rgb(${52 + d}, ${38 + Math.round(d * 0.8)}, ${26 + Math.round(d * 0.6)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      const bv = Math.max(20, Math.min(235, 120 + d * 3));
+      bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bCtx.fillRect(x, y, r * 1.4, r * 1.4);
+    }
+    return { map: configureTex(c, 3, 2, true), bumpMap: configureTex(b, 3, 2, false) };
+  };
+
+  const createGardenGravelSet = (seed = 973) => {
+    const S = 256;
+    const c = createCanvas(S, S);
+    const b = createCanvas(S, S);
+    const ctx = c.getContext('2d');
+    const bCtx = b.getContext('2d');
+    const rand = seededRand(seed);
+    ctx.fillStyle = '#b9a684';
+    ctx.fillRect(0, 0, S, S);
+    bCtx.fillStyle = '#808080';
+    bCtx.fillRect(0, 0, S, S);
+    for (let i = 0; i < 2600; i++) {
+      const x = rand() * S;
+      const y = rand() * S;
+      const r = 1.0 + rand() * 2.5;
+      const d = Math.round((rand() - 0.5) * 44);
+      ctx.fillStyle = `rgb(${182 + d}, ${164 + d}, ${130 + Math.round(d * 0.85)})`;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+      const bv = Math.max(25, Math.min(235, 128 + d * 2));
+      bCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bCtx.fillRect(x, y, r * 1.2, r * 1.2);
+    }
+    return { map: configureTex(c, 4, 2, true), bumpMap: configureTex(b, 4, 2, false) };
+  };
+
+  const gardenLawnSet = createGardenLawnSet(971);
+  const gardenLawn = new THREE.MeshStandardMaterial({
+    map: gardenLawnSet.map,
+    bumpMap: gardenLawnSet.bumpMap,
+    bumpScale: 0.035,
+    roughness: 0.92,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -5,
+    polygonOffsetUnits: -5
+  });
+  const gardenSoilSet = createGardenSoilSet(972);
+  const gardenSoil = new THREE.MeshStandardMaterial({
+    map: gardenSoilSet.map,
+    bumpMap: gardenSoilSet.bumpMap,
+    bumpScale: 0.055,
+    roughness: 0.96,
+    metalness: 0.0
+  });
+  const gardenGravelSet = createGardenGravelSet(973);
+  const gardenGravel = new THREE.MeshStandardMaterial({
+    map: gardenGravelSet.map,
+    bumpMap: gardenGravelSet.bumpMap,
+    bumpScale: 0.04,
+    roughness: 0.90,
+    metalness: 0.0,
+    polygonOffset: true,
+    polygonOffsetFactor: -6,
+    polygonOffsetUnits: -6
+  });
+
   const lampGlowMat = new THREE.MeshStandardMaterial({
     color: '#fff2cc',
     emissive: new THREE.Color('#ffbb55'),
@@ -1409,7 +1687,7 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, clayTile, slateTile, cobble, marketGround, flagstone, halfTimber, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, clayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,
@@ -1420,6 +1698,7 @@ export function createMaterialLibrary() {
     brickChimney: makeScaledBrick(brickChimney, 1.5, 6),
     brickWarm: makeScaledBrick(brickWarm, 2, 2),
     halfTimber: makeTiledMat(halfTimber, 1.5, 1.5, 0.88, 0.04),
+    herringboneBrick: makeTiledMat(herringboneBrick, 2.2, 2.2, 0.88, 0.055),
 
     clayRoof: makeTiledMat(clayTile, 3, 2, 0.84, 0.055),
     slateRoof: makeTiledMat(slateTile, 3, 2, 0.74, 0.045),
@@ -1522,6 +1801,9 @@ export function createMaterialLibrary() {
     hedgeLeafLight,
     wisteriaLeaf,
     wisteriaBlossom,
+    gardenLawn,
+    gardenSoil,
+    gardenGravel,
     awningStripe: new THREE.MeshStandardMaterial({
       color: '#8a372a',
       roughness: 0.88
@@ -1562,12 +1844,25 @@ export function createMaterialLibrary() {
       roughness: 0.9
     }),
     signBankFascia: new THREE.MeshStandardMaterial({
-      map: createSignTexture(['THE CAPITAL & COUNTIES BANK, LTD.'], {
-        w: 1024, h: 140, bg: '#1e2c26', border: '#c4a45c',
-        textColor: '#e5cb84', fontMain: 'bold 46px Georgia, serif', weathered: false
+      map: createSignTexture(['The Capital & Counties Bank, Ltd.'], {
+        w: 1024, h: 140, bg: '#e6dfd0', border: '#6c6252',
+        textColor: '#24201b', fontMain: 'bold 44px Georgia, serif', weathered: true
       }),
-      roughness: 0.55,
-      metalness: 0.15
+      roughness: 0.72,
+      metalness: 0.04
+    }),
+    signHarnessMaker: new THREE.MeshStandardMaterial({
+      map: createHarnessMakerSignTex(),
+      roughness: 0.84,
+      metalness: 0.02
+    }),
+    signMarketSquare: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['MARKET SQUARE'], {
+        w: 512, h: 112, bg: '#f2eee4', border: '#2e2b27',
+        textColor: '#1f1d1a', fontMain: 'bold 46px Georgia, serif', weathered: true
+      }),
+      roughness: 0.78,
+      metalness: 0.04
     })
   };
 }

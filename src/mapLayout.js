@@ -30,12 +30,23 @@ export function worldToMapPx(wx, wz) {
   };
 }
 
+// Modern OpenStreetMap Market Square survey (716 x 728 px, true North up, 0.096 m/px)
+// Anchored to Market Hall center (-2.04, 0.255) so all Market Square buildings match exact modern sizes & positions
+// while preserving the untouched 1899 Lion Brewery & Duke Street East frontage on the right.
+export const OSM_SCALE = 0.096;
+export function osmToWorld(ox, oy) {
+  return {
+    x: -2.04 + (ox - 525.0) * OSM_SCALE,
+    z: 0.255 + (oy - 318.25) * OSM_SCALE
+  };
+}
+
 // Primary Hero Landmarks
 export const MARKET_HALL_LAYOUT = {
-  ...mapToWorld(442, 263),
-  rotY: 0.43,
-  verW: 9.4,
-  verD: 8.1
+  ...osmToWorld(525.0, 318.25),
+  rotY: 0.434,
+  verW: 11.64,
+  verD: 9.88
 };
 
 export const BREWERY_LAYOUT = {
@@ -65,11 +76,113 @@ export function worldToBreweryLocal(wx, wz) {
   };
 }
 
-// SE Brewery Range (a, b, c, d, e, f, G) — converges slightly toward NW range as shown on 1914 surveyor's sketch & OS map!
+// Exact 1899 Peyer & Miles Auction Survey Plan (media_1796285906895_22c12cc8.jpg, 1024x447 px)
+// Scale verified against Sale Catalogue particulars: 0.4545 ft/px = 0.1385 m/px
+// Every building polygon below is digitized directly from the surveyor's original ink lines!
+export const PLAN_1899_SCALE = 0.1385;
+
+// Transform Lot One 1899 Survey Plan pixel (px, py) -> breweryRoot local (lx, lz) meters
+// Archway center (999, 235) -> (0, 0); +lx runs ENE down yard to Back Lane, -lz runs NNW, +lz runs SSE
+export function plan1899ToBreweryLocal(px, py) {
+  const rx = (999 - px) * PLAN_1899_SCALE;
+  const rz = (235 - py) * PLAN_1899_SCALE;
+  const skew = 0.028; // removes subtle paper-scan rotation so yard axis aligns cleanly to OS map
+  const c = Math.cos(skew);
+  const s = Math.sin(skew);
+  return [rx * c - rz * s, rx * s + rz * c];
+}
+
+// Transform Lot Two 1899 Survey Plan pixel (px, py) -> stablesRoot local (nx, nz) meters
+// Uses the EXACT same scale (0.1385 m/px) & skew (0.028 rad) as Lot One so Back Lane & Lot Two align 1:1 with the 1899 Plan!
+export function plan1899ToStablesLocal(px, py) {
+  const rx = (414 - px) * PLAN_1899_SCALE;
+  const rz = (344 - py) * PLAN_1899_SCALE;
+  const skew = 0.028;
+  const c = Math.cos(skew);
+  const s = Math.sin(skew);
+  return [rx * c - rz * s, rx * s + rz * c];
+}
+
+const mapPoly1 = (pxPts) => pxPts.map(([px, py]) => plan1899ToBreweryLocal(px, py));
+const mapPoly2 = (pxPts) => pxPts.map(([px, py]) => plan1899ToStablesLocal(px, py));
+
+export function polyCentroid(pts) {
+  let cx = 0;
+  let cz = 0;
+  for (const [x, z] of pts) {
+    cx += x;
+    cz += z;
+  }
+  return [cx / pts.length, cz / pts.length];
+}
+
+// Exact Lot One polygons in breweryRoot local meters (1899 Peyer & Miles Survey Plan source of truth!)
+export const BREWERY_PLAN_POLYS = {
+  // Rotated Manager's Residence (tilted +12.5° parallel to Market Place frontage!) + Rear Kitchen Wing
+  residence:     { h: 8.40, pts: mapPoly1([[951, 269], [1012, 281], [998, 346], [936, 333]]) },
+  residenceWing: { h: 5.40, pts: mapPoly1([[907, 299], [944, 299], [936, 333], [907, 331]]) },
+
+  // Walled Flower Garden on the yard side of the NW rear range (exact 13-vertex angled polygon!)
+  garden: {
+    h: 1.65,
+    pts: mapPoly1([
+      [791, 289], [792, 270], [848, 257], [866, 257], [886, 260],
+      [907, 260], [1001, 254], [1006, 280], [951, 269], [944, 299],
+      [907, 299], [868, 293], [840, 290]
+    ]),
+    // Exact yard-facing brick boundary wall segments (from Wine/Spirit corner around to Market Place Archway)
+    yardWallPts: mapPoly1([
+      [791, 289], [792, 270], [848, 257], [866, 257], [886, 260], [907, 260], [1001, 254]
+    ])
+  },
+
+  // North-West Range behind Garden -> Wine & Spirit Stores -> Chamfered Office -> Tapered 75ft Beer/Bottling Stores
+  bottlingRearW: { h: 3.65, pts: mapPoly1([[868, 293], [907, 299], [907, 331], [868, 323]]) },
+  bottlingRearM: { h: 3.65, pts: mapPoly1([[840, 290], [868, 293], [868, 323], [840, 319]]) },
+  bottlingRearE: { h: 3.65, pts: mapPoly1([[813, 290], [840, 290], [840, 319], [813, 318]]) },
+  wineStore:     { h: 3.35, pts: mapPoly1([[735, 289], [813, 290], [813, 318], [735, 316]]) },
+  spiritLoft:    { h: 4.88, pts: mapPoly1([[651, 288], [735, 289], [735, 316], [651, 314]]) },
+  office:        { h: 4.88, pts: mapPoly1([[621, 276], [645, 278], [651, 288], [651, 314], [621, 313]]) },
+  beerStore:     { h: 6.10, pts: mapPoly1([[456, 264], [621, 276], [621, 313], [456, 306]]) },
+
+  // South-East Production Range — exact trapezoidal footprints widening steadily toward Market Place!
+  caskWashing:   { h: 3.05, pts: mapPoly1([[795, 183], [829, 180], [826, 216], [795, 216]]) },
+  boilerShed:    { h: 3.15, pts: mapPoly1([[698, 191], [795, 183], [795, 216], [698, 217]]) },
+  copperRoom:    { h: 4.65, pts: mapPoly1([[698, 217], [744, 217], [743, 224], [740, 231], [735, 237], [728, 240], [720, 241], [698, 241]]) },
+  brewhouse:     { h: 10.6, pts: mapPoly1([[655, 194], [698, 191], [698, 241], [654, 241]]) },
+  engineRoom:    { h: 8.32, pts: mapPoly1([[623, 196], [655, 194], [654, 241], [622, 242]]) },
+  mashTun:       { h: 8.20, pts: mapPoly1([[548, 200], [623, 196], [622, 242], [548, 242]]) },
+  fermenting:    { h: 5.49, pts: mapPoly1([[456, 204], [548, 200], [548, 242], [456, 238]]) },
+  tunWingL:      { h: 5.18, pts: mapPoly1([[454, 184], [482, 184], [482, 203], [456, 204]]) }
+};
+
+// Exact Brewery North-West Range bounding reference (retained for compatibility)
+export const BREWERY_NW_BLOCKS = {
+  residence:   { xStart: 0.0,   xEnd: 9.4,   zStart: -11.9, zEnd: -3.7,  h: 8.4  },
+  garden:      { xStart: 9.4,   xEnd: 16.4,  zStart: -8.2,  zEnd: -1.8,  h: 1.65 },
+  bottlingH:   { xStart: 16.4,  xEnd: 27.6,  zStart: -8.2,  zEnd: -3.6,  h: 3.65 },
+  wineStore:   { xStart: 27.6,  xEnd: 39.0,  zStart: -7.8,  zEnd: -4.14, h: 3.35 },
+  spiritLoft:  { xStart: 39.0,  xEnd: 49.55, zStart: -7.8,  zEnd: -4.14, h: 4.88 },
+  officeL:     { xStart: 49.55, xEnd: 53.70, zStart: -7.8,  zEnd: -2.47, h: 4.88 },
+  beerStoreM:  { xStart: 53.70, xEnd: 76.56, zStart: -7.8,  zEnd: -2.47, h: 6.10 }
+};
+
+// Legacy SE-range local reference (retained for compatibility)
 export const BREWERY_SE_LOCAL = {
-  lx: 28.5,
-  lz: 11.2,
-  rotOffset: 0.085
+  lx: 24.4,
+  lz: 3.4,
+  rotOffset: 0.038
+};
+
+export const BREWERY_SE_BLOCKS = {
+  caskWashing:  { xStart: 0.0,   xEnd: 4.85,  zStart: 3.05, zEnd: 8.20, h: 3.05 },
+  boilerShed:   { xStart: 4.85,  xEnd: 18.05, zStart: 3.05, zEnd: 7.80, h: 3.05 },
+  copperRoom:   { xStart: 12.0,  xEnd: 18.05, zStart: 0.0,  zEnd: 3.05, h: 4.65 },
+  brewhouse:    { xStart: 18.05, xEnd: 24.00, zStart: 0.0,  zEnd: 6.90, h: 10.6 },
+  engineRoom:   { xStart: 24.00, xEnd: 28.15, zStart: 0.0,  zEnd: 6.35, h: 8.23 },
+  mashTun:      { xStart: 28.15, xEnd: 38.40, zStart: 0.0,  zEnd: 5.95, h: 8.23 },
+  fermenting:   { xStart: 38.40, xEnd: 51.70, zStart: 0.0,  zEnd: 5.10, h: 5.49 },
+  tunWingL:     { xStart: 47.80, xEnd: 51.70, zStart: 5.10, zEnd: 8.20, h: 5.18 }
 };
 
 // Helper: convert brewery SE-range local (sx, sz) to world (x, z)
@@ -84,16 +197,45 @@ export function brewerySeLocalToWorld(sx, sz) {
   };
 }
 
-// Stables (N), Harness Room (P) & Dray/Cart Sheds (O — 10'x22' return + 115'x16' main) — ACROSS BACK LANE (NE side!)
-// Local +X points NE away from Back Lane; Local +Z points SE parallel to Back Lane.
-// Anchor (804, 24) puts O's 115ft length dead on the OS map hatched shed (912..962, 0..50) ending flush at the fence (949, 51)!
+// Lot Two: Exact 1899 Peyer & Miles Survey Plan polygons across Back Lane (NE side)
+export const STABLES_PLAN_POLYS = {
+  stables:     { h: 5.49, pts: mapPoly2([[279, 343], [414, 344], [414, 394], [277, 392]]) },
+  cartShed:    { h: 4.65, pts: mapPoly2([[250, 342], [279, 343], [277, 392], [248, 391]]) },
+  storeRoom:   { h: 4.82, pts: mapPoly2([[199, 340], [250, 342], [248, 391], [195, 390]]) },
+  mensRoom:    { h: 2.74, pts: mapPoly2([[400, 305], [414, 305], [414, 344], [405, 344], [400, 339]]) },
+  sugarStore:  { h: 3.66, pts: mapPoly2([[200, 314], [241, 315], [241, 341], [199, 340]]) },
+  coveredOpen: { h: 3.66, pts: mapPoly2([[201, 266], [242, 267], [241, 315], [200, 314]]) },
+  coopersShop: { h: 3.66, pts: mapPoly2([[201, 242], [243, 243], [242, 267], [201, 266]]) },
+  draySheds:   { h: 3.66, pts: mapPoly2([[203, 121], [244, 122], [243, 243], [201, 242]]) },
+  shedRangeAll:{ h: 3.66, pts: mapPoly2([[203, 121], [244, 122], [241, 341], [199, 340]]) },
+  yard: {
+    pts: mapPoly2([
+      [244, 122], [275, 119], [312, 120], [352, 127], [385, 137], [412, 148],
+      [414, 305], [400, 305], [400, 339], [405, 344], [241, 341]
+    ]),
+    curvedWallPts: mapPoly2([[244, 122], [275, 119], [312, 120], [352, 127], [385, 137], [412, 148]])
+  },
+  garden: {
+    pts: mapPoly2([
+      [57, 98], [215, 79], [407, 79], [412, 148], [385, 137], [352, 127],
+      [312, 120], [275, 119], [244, 122], [203, 121], [202, 212], [55, 207]
+    ])
+  }
+};
+
+const _stablesAnchorBrew = plan1899ToBreweryLocal(414, 344);
 export const STABLES_YARD_LAYOUT = {
-  ...mapToWorld(804, 24),
-  rotY: 0.664,
-  stablesN:    { xStart: 0.0,   xEnd: 19.51, zStart: -6.71, zEnd: 0.0,   h: 5.49 }, // 64' x 22' x H18'
-  harnessP:    { xStart: 0.0,   xEnd: 2.59,  zStart: 0.0,   zEnd: 4.57,  h: 2.74 }, // 8'6" x 15' x H9'
-  shedsOReturn:{ xStart: 19.51, xEnd: 22.56, zStart: -6.71, zEnd: 0.0,   h: 3.66 }, // 10' x 22' x H12'
-  shedsO:      { xStart: 22.56, xEnd: 27.44, zStart: -6.71, zEnd: 28.34, h: 3.66 }  // 16' x 115' x H12'
+  ...breweryLocalToWorld(_stablesAnchorBrew[0], _stablesAnchorBrew[1]),
+  rotY: BREWERY_LAYOUT.rotY,
+  stablesN:     { xStart: 0.0,   xEnd: 19.80, zStart: -6.71, zEnd: 0.0,   h: 5.49 },
+  cartShed:     { xStart: 19.80, xEnd: 23.65, zStart: -6.71, zEnd: 0.0,   h: 4.65 },
+  storeRoom:    { xStart: 23.65, xEnd: 29.15, zStart: -6.71, zEnd: 0.0,   h: 4.65 },
+  harnessP:     { xStart: 0.0,   xEnd: 2.59,  zStart: 0.0,   zEnd: 4.57,  h: 2.74 },
+  sugarStore:   { xStart: 23.65, xEnd: 29.15, zStart: 0.0,   zEnd: 3.75,  h: 3.66 },
+  coveredOpen:  { xStart: 23.65, xEnd: 29.15, zStart: 3.75,  zEnd: 9.85,  h: 3.66 },
+  coopersShop:  { xStart: 23.65, xEnd: 29.15, zStart: 9.85,  zEnd: 13.45, h: 3.66 },
+  draySheds:    { xStart: 23.65, xEnd: 29.15, zStart: 13.45, zEnd: 30.65, h: 3.66 },
+  shedsOFull:   { xStart: 23.65, xEnd: 29.15, zStart: 0.0,   zEnd: 30.65, h: 3.66 }
 };
 
 export function stablesLocalToWorld(nx, nz) {
@@ -114,30 +256,72 @@ export const MALTHOUSE_LAYOUT = {
   kilnWorld: mapToWorld(182.5, 208.5),
   kilnR: 4.5,
   wing: {
-    ...mapToWorld(290, 272),
+    ...mapToWorld(254, 242),
     rotY: -0.67,
-    w: 27.0,
+    w: 15.0,
     d: 5.2
   }
 };
 
-// Surrounding Market Square, Duke Street, High Street & Church End Buildings
-export const SQUARE_BUILDINGS = {
-  // NW diagonal frontage of Market Square (from Duke St corner SW to Church End)
-  bank: { ...mapToWorld(434, 178), rotY: 0.72, w: 14.0, d: 7.6 },
-  tudor: { ...mapToWorld(391, 216), rotY: 0.72, w: 14.5, d: 7.2 },
-  ivy: { ...mapToWorld(353, 249), rotY: 0.72, w: 12.2, d: 6.6 },
+// Exact OSM rear-wing polygons in world coordinates (matching modern Market Square plan behind main facades!)
+export const OSM_MARKET_REAR_POLYS = {
+  // Strutt & Parker rear brick wing extending NW behind Michael Graham (bankLink)
+  struttRear: {
+    h: 5.4,
+    pts: [[355, 145], [446, 86], [386, 0], [286, 0]].map(([ox, oy]) => {
+      const p = osmToWorld(ox, oy);
+      return [p.x, p.z];
+    })
+  },
+  // Stratfords ("The Gables") rear-left L-wing behind the twin-gabled front block
+  stratfordsRear: {
+    h: 4.9,
+    pts: [[229, 232], [280, 185], [308, 215], [257, 262]].map(([ox, oy]) => {
+      const p = osmToWorld(ox, oy);
+      return [p.x, p.z];
+    })
+  },
+  // The Old Vicarage stepped rear garden wing extending NW behind the hipped Georgian house
+  oldVicarageRear1: {
+    h: 5.5,
+    pts: [[209, 433], [302, 344], [230, 270], [156, 342]].map(([ox, oy]) => {
+      const p = osmToWorld(ox, oy);
+      return [p.x, p.z];
+    })
+  },
+  oldVicarageRear2: {
+    h: 4.8,
+    pts: [[178, 398], [218, 360], [158, 282], [118, 320]].map(([ox, oy]) => {
+      const p = osmToWorld(ox, oy);
+      return [p.x, p.z];
+    })
+  }
+};
 
-  // East frontage of Market Square / High Street (flush with Lion Arch south pier)
-  frontCottages: { ...mapToWorld(554, 246), rotY: -1.07, w: 16.5, d: 6.4 },
+// Surrounding Market Square, Duke Street, High Street & Church End Buildings
+// West, North-West & South Market Square buildings mapped 1:1 to exact modern OSM positions, sizes & angles;
+// East side (Lion Brewery, frontCottages, High St East, Duke St East) preserved untouched for 1914 Brewery!
+export const SQUARE_BUILDINGS = {
+  // NW Market Square frontage (Duke St corner SW to Church Street) — exact OSM geometry!
+  bank: { x: -2.28, z: -22.67, rotY: 0.765, w: 13.31, d: 6.53 },
+  bankLink: { x: -11.52, z: -15.41, rotY: 0.727, w: 10.40, d: 8.45 },
+  tudor: { x: -21.19, z: -6.00, rotY: 0.739, w: 11.82, d: 7.39 },
+  ivy: { x: -24.30, z: 8.50, rotY: 0.768, w: 15.34, d: 7.30 },
+  radhuniGable: { x: -31.85, z: 13.57, rotY: 0.335, w: 6.71, d: 6.20 },
+  radhuniCott: { x: -42.06, z: 16.89, rotY: 0.330, w: 14.82, d: 8.83 },
+  // Creeper-clad whitewashed front-gabled cottage facing straight back up Church Street at the bend (exact Francis Frith photo!)
+  churchEndGable: { x: -67.50, z: 35.20, rotY: 1.25, w: 7.80, d: 11.20 },
+
+  // East frontage of Market Square / High Street (flush with Lion Arch south pier; exact proportions from historic photos!)
+  frontCottages: { ...mapToWorld(550, 240), rotY: -1.07, w: 13.8, d: 6.6 },
   highStEast: [
-    { ...mapToWorld(600, 314), rotY: -1.02, w: 21.0, d: 6.6, h: 5.6, brickType: 'brickWarm', hasAwning: true, isRender: false, label: '439' },
+    { ...mapToWorld(593, 303), rotY: -1.02, w: 25.0, d: 6.6, h: 6.2, brickType: 'brickWarm', hasAwning: true, isRender: false, label: '439' },
     { ...mapToWorld(644, 382), rotY: -1.00, w: 18.5, d: 6.6, h: 5.3, brickType: 'brickRed', hasAwning: false, isRender: true, label: '436' }
   ],
 
   // Duke Street West & East frontages heading NNW from Market Square
   dukeWest: [
-    { ...mapToWorld(450, 118), rotY: 1.72, w: 13.0, d: 6.8, h: 5.8, isRender: false, hasAwning: false },
+    { ...mapToWorld(450, 114), rotY: 1.72, w: 12.2, d: 6.8, h: 5.8, isRender: false, hasAwning: false },
     { ...mapToWorld(441, 62), rotY: 1.72, w: 14.5, d: 6.8, h: 5.4, isRender: true, hasAwning: false },
     { ...mapToWorld(433, 10), rotY: 1.72, w: 11.5, d: 6.8, h: 5.6, isRender: false, hasAwning: false }
   ],
@@ -150,19 +334,22 @@ export const SQUARE_BUILDINGS = {
   // Plot 451 range directly north of Brewery NW range
   plot451: { ...mapToWorld(606, 112), rotY: 0.455, w: 29.0, d: 6.2, h: 5.0, isRender: false, hasAwning: false },
 
-  // South side of Market Square, High Street West & Church End
+  // South side of Market Square, High Street West & Church Street South (exact modern OSM positions & sizes!)
   southAndChurchEnd: [
-    // South side of Market Square (Ref 546)
-    { ...mapToWorld(432, 378), rotY: Math.PI + 0.16, w: 21.0, d: 7.6, h: 5.8, isRender: false, hasAwning: true, label: '546' },
-    { ...mapToWorld(348, 393), rotY: Math.PI + 0.18, w: 21.0, d: 7.6, h: 5.4, isRender: true, hasAwning: false, label: 'S-W' },
-    // West side of High Street heading SSE (Refs 544, 555)
-    { ...mapToWorld(504, 405), rotY: 2.38, w: 17.5, d: 7.6, h: 5.6, isRender: false, hasAwning: false, label: '544' },
-    { ...mapToWorld(558, 446), rotY: 2.38, w: 16.0, d: 7.6, h: 5.4, isRender: true, hasAwning: true, label: '555' },
-    // Church End North cottages (Refs 423-426)
-    { ...mapToWorld(264, 333), rotY: 0.36, w: 25.0, d: 6.0, h: 4.8, isRender: false, hasAwning: false, label: '423' },
-    // Church End South cottages opposite Malthouse
-    { ...mapToWorld(255, 410), rotY: Math.PI + 0.10, w: 22.0, d: 7.2, h: 5.1, isRender: true, hasAwning: false, label: 'CE-S' },
-    { ...mapToWorld(150, 416), rotY: Math.PI + 0.02, w: 22.0, d: 7.2, h: 5.0, isRender: false, hasAwning: false, label: 'CE-S2' }
+    // South Market Square — Princes Original Fish & Chips (NE corner of Ref 546)
+    { x: -3.05, z: 28.83, rotY: 3.079, w: 9.23, d: 10.75, h: 5.8, isRender: false, hasAwning: true, label: 'FishChips' },
+    // South Market Square — The Whiteleaf (wide central building)
+    { x: -13.17, z: 30.87, rotY: -3.046, w: 13.12, d: 14.21, h: 6.1, isRender: true, hasAwning: false, label: 'Whiteleaf' },
+    // South Market Square — Town Farm (SW corner turning onto Church Street South)
+    { x: -25.30, z: 31.56, rotY: -2.865, w: 13.37, d: 11.04, h: 5.6, isRender: false, hasAwning: false, label: 'TownFarm' },
+    // Angled High Street West corner shop (Ref 544 turning SE from Fish & Chips)
+    { x: 6.47, z: 29.17, rotY: 2.861, w: 11.79, d: 7.87, h: 5.7, isRender: false, hasAwning: true, label: '544' },
+    // Continuing High Street West terrace heading SSE (Ref 555)
+    { x: 18.20, z: 36.60, rotY: 2.40, w: 19.5, d: 7.6, h: 5.4, isRender: true, hasAwning: true, label: '555' },
+    // Church Street South — 2.5-story weathered red-brick corner house & dark timber yard gates (left foreground in Francis Frith photo!)
+    { x: -43.03, z: 35.98, rotY: -2.898, w: 15.93, d: 10.75, h: 6.4, isRender: false, hasAwning: false, isChurchStBrickCorner: true, label: 'CE-S' },
+    // Continuing Church Street South cottages heading West past the Church End bend
+    { ...mapToWorld(122, 412), rotY: Math.PI + 0.04, w: 22.0, d: 7.2, h: 5.0, isRender: false, hasAwning: false, label: 'CE-S2' }
   ]
 };
 
@@ -170,19 +357,22 @@ export const SQUARE_BUILDINGS = {
 export const ROAD_POLYGONS_PX = {
   // Continuous road network: Market Square + Duke Street + High Street + Church End
   mainRoads: [
-    // Duke Street West curb heading South -> NW Market Square curb -> Church End North curb
+    // Duke Street West curb heading South -> NW Market Square curb (wrapping cleanly into Stratfords P courtyard!) -> Church Street North
     [448, -20],
-    [475, 178],
-    [336, 294],
-    [310, 326],
-    [206, 364],
+    [469, 164],
+    [401, 228],
+    [360, 265],
+    [386, 285],
+    [343, 327],
+    [263, 354],
     [70, 374],
-    // Church End South curb heading East -> South Market Square curb -> High St West curb
+    // Church Street South curb heading East -> South Market Square curb (Town Farm / Whiteleaf / Fish & Chips / High St West)
     [70, 400],
-    [215, 394],
-    [315, 378],
-    [478, 352],
-    [522, 388],
+    [246, 390],
+    [320, 372],
+    [370, 358],
+    [457, 355],
+    [502, 368],
     [588, 466],
     // Across High Street to East curb heading North -> Lion Arch -> Duke Street East curb
     [662, 422],
@@ -193,24 +383,31 @@ export const ROAD_POLYGONS_PX = {
     [504, 100],
     [496, -20]
   ],
-  // Back Lane (yellow diagonal lane behind Brewery & High Street burgage plots)
+  // Back Lane — aligned 1:1 flush between Lot One (Beer Store & Fermenting/Tun) and Lot Two (Stables, Men's Room & Curved Yard Wall)!
   backLane: [
-    [728, -20],
-    [774, 42],
-    [830, 114],
-    [910, 210],
-    [985, 296],
-    [1018, 272],
-    [942, 186],
-    [860, 92],
-    [774, -20]
+    [722, -60],
+    [740, -20],
+    [772, 51],
+    [788, 84],
+    [800, 111],
+    [824, 163],
+    [895, 225],
+    [975, 296],
+    [1008, 272],
+    [925, 200],
+    [845, 153],
+    [829, 119],
+    [794, 42],
+    [785, 22],
+    [761, -30],
+    [745, -66]
   ]
 };
 
 // Raised flagstone sidewalk strips aligned to dotted pavement lines on the 1910s OS map
 export const SIDEWALKS = [
-  // NW Market Square (Bank, Tudor Houses, Ivy House)
-  { ...mapToWorld(404, 222), rotY: 0.72, w: 45.0, d: 2.3 },
+  // NW Market Square (Bank, Link Building & Stratfords; stops cleanly before The Old Vicarage projecting flank)
+  { ...osmToWorld(455, 198), rotY: 0.74, w: 34.0, d: 2.1 },
   // East side of Market Square / High Street (Front Cottages, 439, 436)
   { ...mapToWorld(546, 251), rotY: -1.07, w: 17.5, d: 2.1 },
   { ...mapToWorld(588, 321), rotY: -1.02, w: 22.0, d: 2.1 },
@@ -218,8 +415,8 @@ export const SIDEWALKS = [
   // Duke Street West & East sidewalks
   { ...mapToWorld(464, 80), rotY: 1.72, w: 42.0, d: 1.7 },
   { ...mapToWorld(509, 78), rotY: -1.49, w: 42.0, d: 1.7 },
-  // South side of Market Square (546 & S-W)
-  { ...mapToWorld(392, 369), rotY: Math.PI + 0.17, w: 42.0, d: 2.2 },
+  // South side of Market Square (Town Farm, Whiteleaf, Fish & Chips)
+  { ...osmToWorld(412, 562), rotY: Math.PI + 0.08, w: 30.0, d: 2.1 },
   // High Street West sidewalk (544 & 555)
   { ...mapToWorld(526, 405), rotY: 2.38, w: 28.0, d: 2.0 }
 ];
@@ -236,19 +433,19 @@ export const GARDEN_POLYGONS_PX = [
     color: '#5a6e42',
     pts: [[102, 128], [194, 42], [326, 234], [242, 236], [190, 186]]
   },
-  // Plot 451 (B.M. 358.2) green yard/garden strip NW of Brewery M (Beer Store)
+  // Plot 451 (B.M. 358.2) green yard/garden strip NW of Brewery M (Beer Store), flush to Back Lane SW curb
   {
     color: '#546b40',
-    pts: [[645, 58], [748, 10], [776, 48], [662, 102]]
+    pts: [[645, 58], [754, 12], [772, 51], [662, 102]]
   },
-  // High Street East burgage gardens (439, 436, 434, 432) reaching Back Lane
+  // High Street East burgage gardens (439, 436, 434, 432) meeting Back Lane SW curb cleanly
   {
     color: '#4e663a',
-    pts: [[598, 258], [802, 114], [912, 232], [682, 420]]
+    pts: [[598, 258], [800, 111], [824, 163], [895, 225], [682, 420]]
   },
-  // Meadow beyond Back Lane (SE of the Brewery Stables & Cart Yard)
+  // Meadow beyond Back Lane (SE of Lot Two Curved Yard Wall & Dray Sheds)
   {
     color: '#556c3e',
-    pts: [[846, 76], [960, 52], [1055, 175], [965, 210]]
+    pts: [[830, 119], [945, 86], [1055, 195], [935, 215], [845, 153]]
   }
 ];

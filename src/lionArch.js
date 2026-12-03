@@ -200,6 +200,18 @@ export function buildLionArchway(mats, colliders) {
   archShape.absarc(0, springY, archR, Math.PI, 0, true);
   archShape.lineTo(archR, 0);
 
+  // Authentic open arched aperture directly beneath the Lion plinth (sky visible right through the upper archway!)
+  const holeR = 0.34;
+  const holeBotY = 5.14;
+  const holeSpringY = 5.56;
+  const topHole = new THREE.Path();
+  topHole.moveTo(-holeR, holeBotY);
+  topHole.lineTo(holeR, holeBotY);
+  topHole.lineTo(holeR, holeSpringY);
+  topHole.absarc(0, holeSpringY, holeR, 0, Math.PI, false);
+  topHole.lineTo(-holeR, holeBotY);
+  archShape.holes.push(topHole);
+
   const archGeo = new THREE.ExtrudeGeometry(archShape, {
     depth,
     bevelEnabled: false,
@@ -286,20 +298,40 @@ export function buildLionArchway(mats, colliders) {
   friezeSign.position.set(-depth / 2 - 0.105, 4.74, 0);
   root.add(friezeSign);
 
-  // Iconic square/arched white recessed panel directly beneath the stone Lion (seen in 015.png & Photo 2!)
-  const plaqueOuter = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.94, 0.96), mats.stone);
-  plaqueOuter.position.set(-depth / 2 - 0.03, 5.52, 0);
-  root.add(plaqueOuter);
+  // Authentic Open Arched Aperture with Square Carved Limestone Surround & Corner Spandrels directly beneath the Lion!
+  {
+    const frameW = 1.04;
+    const frameBotY = 5.06;
+    const frameTopY = 5.98;
+    const fShape = new THREE.Shape();
+    fShape.moveTo(-frameW / 2, frameBotY);
+    fShape.lineTo(frameW / 2, frameBotY);
+    fShape.lineTo(frameW / 2, frameTopY);
+    fShape.lineTo(-frameW / 2, frameTopY);
+    fShape.closePath();
 
-  const plaqueFace = new THREE.Mesh(new THREE.PlaneGeometry(0.78, 0.78), mats.signArchPlaque);
-  plaqueFace.rotation.y = -Math.PI / 2;
-  plaqueFace.position.set(-depth / 2 - 0.115, 5.52, 0);
-  root.add(plaqueFace);
+    // Inner arched cutout matching the brick opening cleanly (sky shines straight through!)
+    const fHole = new THREE.Path();
+    fHole.moveTo(-holeR, holeBotY);
+    fHole.lineTo(holeR, holeBotY);
+    fHole.lineTo(holeR, holeSpringY);
+    fHole.absarc(0, holeSpringY, holeR, 0, Math.PI, false);
+    fHole.lineTo(-holeR, holeBotY);
+    fShape.holes.push(fHole);
 
-  // Matching plaque on rear (Brewery Yard) face
-  const rearPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.88, 0.88), mats.stone);
-  rearPlaque.position.set(depth / 2 + 0.02, 5.52, 0);
-  root.add(rearPlaque);
+    const surroundDepth = depth + 0.14; // lines the entire interior reveal & projects crisply on both Market Sq & Yard faces!
+    const surroundGeo = new THREE.ExtrudeGeometry(fShape, {
+      depth: surroundDepth,
+      bevelEnabled: false,
+      curveSegments: 24
+    });
+    surroundGeo.translate(0, 0, -surroundDepth / 2);
+    surroundGeo.rotateY(Math.PI / 2);
+    const stoneSurround = new THREE.Mesh(surroundGeo, mats.stone);
+    stoneSurround.castShadow = true;
+    stoneSurround.receiveShadow = true;
+    root.add(stoneSurround);
+  }
 
   // 5. THE HERO RECUMBENT LIMESTONE LION STATUE atop the central plinth (facing right / SSE along High Street!)
   const lion = createRecumbentLionStatue(mats);
@@ -377,19 +409,24 @@ export function buildLionArchway(mats, colliders) {
   root.add(leftGatePivot);
   root.add(rightGatePivot);
 
-  // 7. Organic Climbing Ivy creeping up the left pier & edge (evoking 014.png while keeping Lion & steps clear!)
+  // 7. Realistic Semi-Transparent Climbing Ivy flowing from the curved wall up the left pier & crow-steps (matching archival panorama!)
   const ivyPts = [
-    [-0.54, 1.4, -3.2, 0.9],
-    [-0.56, 2.1, -3.0, 1.1],
-    [-0.55, 2.8, -2.8, 1.15],
-    [-0.56, 3.3, -2.55, 1.0],
-    [-0.55, 3.7, -2.25, 0.9],
-    [-0.52, 2.3, -2.15, 0.85],
-    [-0.54, 1.6, 3.15, 0.85],
-    [-0.55, 2.4, 2.95, 0.95],
-    [-0.54, 3.05, 2.75, 0.8]
+    [-0.56, 2.55, -3.45, 1.25],
+    [-0.58, 3.05, -3.22, 1.32],
+    [-0.58, 3.52, -2.90, 1.28],
+    [-0.56, 4.02, -2.55, 1.22],
+    [-0.55, 4.55, -2.15, 1.15],
+    [-0.54, 5.08, -1.72, 1.05],
+    [-0.54, 5.55, -1.32, 0.92],
+    [-0.55, 2.25, -2.85, 1.00],
+    [-0.54, 1.65, -3.15, 0.88],
+    // Subtle natural climbing ivy accent on the right pier (clear of notice board!)
+    [-0.55, 1.55, 3.30, 0.90],
+    [-0.56, 2.30, 3.18, 1.00],
+    [-0.55, 3.05, 3.02, 0.95],
+    [-0.54, 3.60, 2.82, 0.85]
   ];
-  root.add(createIvyCluster(ivyPts, mats, 0.28, 41));
+  root.add(createIvyCluster(ivyPts, mats, 0.31, 41));
 
   // Vintage white brewery notice board mounted on right pier (visible in 014.png!)
   const pierNotice = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.72), mats.noticePoster);

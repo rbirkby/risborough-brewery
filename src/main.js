@@ -15,12 +15,14 @@ import { VIEWPOINTS, createWalkerController } from './controls.js';
 import {
   MARKET_HALL_LAYOUT,
   BREWERY_LAYOUT,
-  BREWERY_SE_LOCAL,
-  brewerySeLocalToWorld,
+  BREWERY_PLAN_POLYS,
+  STABLES_PLAN_POLYS,
   STABLES_YARD_LAYOUT,
   stablesLocalToWorld,
+  polyCentroid,
   MALTHOUSE_LAYOUT,
   SQUARE_BUILDINGS,
+  OSM_MARKET_REAR_POLYS,
   ROAD_POLYGONS_PX,
   GARDEN_POLYGONS_PX,
   worldToMapPx
@@ -42,7 +44,7 @@ renderer.toneMappingExposure = 1.08;
 
 const scene = new THREE.Scene();
 
-const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.15, 1200);
+const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.30, 1200);
 
 // Cinematic Post-Processing Pipeline (Render + Subtle UnrealBloom + ACES Output)
 const composer = new EffectComposer(renderer);
@@ -116,30 +118,33 @@ const archToWorld = (lx, ly, lz) => {
   return v.applyMatrix4(breweryRoot.matrixWorld);
 };
 
-const seToWorld = (sx, y, sz) => {
-  const p = brewerySeLocalToWorld(sx, sz);
-  return new THREE.Vector3(p.x, y, p.z);
+const archPolyPin = (poly, y) => {
+  const [cx, cz] = polyCentroid(poly.pts);
+  return archToWorld(cx, y, cz);
 };
-const stToWorld = (nx, y, nz) => {
-  const p = stablesLocalToWorld(nx, nz);
+const stPolyPin = (poly, y) => {
+  const [cx, cz] = polyCentroid(poly.pts);
+  const p = stablesLocalToWorld(cx, cz);
   return new THREE.Vector3(p.x, y, p.z);
 };
 
 const SURVEY_PINS = [
   { pos: new THREE.Vector3(MARKET_HALL_LAYOUT.x, 10.6, MARKET_HALL_LAYOUT.z), title: 'Market Hall (Ref 509)', sub: 'Brick arcade, veranda & bell cupola' },
   { pos: archToWorld(0, 8.1, 0), title: 'Lion Brewery Entrance Arch', sub: 'Red brick arch, red terra cotta lion & solid panelled doors' },
-  { pos: archToWorld(4.6, 12.2, -7.8), title: "Manager's Residence (3 fls)", sub: 'Brewery House (Ref 441 — Wm. Chalfont, 1914)' },
-  { pos: seToWorld(14.5, 19.6, 10.2), title: 'Chimney Shaft (60 ft)', sub: "1914 Survey: Shaft 60' high beside Boiler House (b)" },
-  { pos: seToWorld(14.5, 14.5, 4.4), title: 'c: Main Brewhouse (3 fls)', sub: "29' × 25' × 27' — Welch Ale Brewery Ltd." },
-  { pos: seToWorld(26.2, 11.5, 2.75), title: 'd & e: Brewery Range', sub: "d: 52'×18'×27' (3 fls) • e: 9'×17'×19' (2 fls)" },
-  { pos: seToWorld(43.0, 8.2, 3.0), title: 'f & g: Washing Floors (2 fls)', sub: "f: 25'×13'×17' • g: 15'×22'×17' at Back Lane" },
-  { pos: archToWorld(13.0, 5.2, -3.5), title: 'h: Bottling Store (1 fl)', sub: "20'×11'6\" & 25'×15' × 10' (13' ridge) — Cement floor" },
-  { pos: archToWorld(25.6, 5.2, -7.3), title: 'I: Wine & Spirit Store (1 fl)', sub: "58' × 12' × 11' (B & T) — Iron bottle racks & stillages" },
-  { pos: archToWorld(41.5, 7.6, -7.2), title: "k & l: Hop Loft & Offices (2 fls)", sub: "k: 34'×12'×16' (loft step-ladder) • l: 17'6\"×13'×16'" },
-  { pos: archToWorld(60.2, 8.8, -6.5), title: 'm: Beer Store Range (2 fls)', sub: "75' × 17'6\" × 20' (B & T) — Denner Hill stone floor" },
-  { pos: stToWorld(9.75, 8.6, -3.35), title: 'n: Stables & Hayloft (2 fls)', sub: "64' × 22' × 18' (B & T) — Across Back Lane" },
-  { pos: stToWorld(1.3, 4.8, 2.3), title: 'p: Harness Room (1 fl)', sub: "15' × 8'6\" × 9' (B & T) — On Back Lane" },
-  { pos: stToWorld(25.0, 6.2, 10.8), title: 'o: Dray & Cart Sheds', sub: "10'×22'×12' + 115'×16'×12' (B & T) — NE side of Back Lane" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.residence, 12.2), title: "Manager's Residence (3 fls)", sub: "Rotated flush with Market Place • South 1st-fl balcony & side bay" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.garden, 3.6), title: 'Walled Flower Garden', sub: "Exact 1899 Plan angled polygon • Lawn, paths, sundial & roses" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.copperRoom, 7.6), title: 'Copper & Hop Back Room', sub: "Rounded SW corner brick & iron Copper Room + 43' Boiler Shed" },
+  { pos: archToWorld(39.4, 19.6, 9.4), title: 'Chimney Shaft (60 ft)', sub: "1914 Survey: Shaft 60' high beside Galloway & Cornish Boilers" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.brewhouse, 16.5), title: 'c: 4-Story Brewhouse Tower', sub: "Brewhouse with Arches Under • Refrigerator Room & Tank Lofts" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.mashTun, 11.5), title: 'd: Engine Room & Mash Tun', sub: "10 HP Ramsden Steam Engine, Meal Room & Malt Hopper (3 fls)" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.fermenting, 8.2), title: 'f/g: Fermenting & Tun Room', sub: "60-bbl & 15-bbl vats + Back Lane L-wing • Closed gates" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.wineStore, 6.2), title: 'I & k: Wine & Spirit Stores', sub: "72' brick & tiled range • Iron racks & exterior loft ladder" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.office, 7.6), title: "l: Manager's & Lofty Office", sub: "Chamfered 2-story Office • Wall safe, desks & shelving" },
+  { pos: archPolyPin(BREWERY_PLAN_POLYS.beerStore, 8.8), title: 'm: Bottling / Beer Stores (2 fls)', sub: "Tapered 75' brick & tiled range reaching Back Lane" },
+  { pos: stPolyPin(STABLES_PLAN_POLYS.stables, 8.8), title: 'n: Modern 7-Stall Stables (2 fls)', sub: "Iron lattice windows, Loose Boxes & Hayloft Sack Hoist" },
+  { pos: stPolyPin(STABLES_PLAN_POLYS.mensRoom, 4.8), title: "p: Men's / Harness Room", sub: "Chamfered 1-story room at Lot Two Back Lane entrance" },
+  { pos: stPolyPin(STABLES_PLAN_POLYS.storeRoom, 7.2), title: 'Cart Shed & Corner Store Room', sub: "Two-division sliding-door Cart Shed + Store Room (Loft)" },
+  { pos: stPolyPin(STABLES_PLAN_POLYS.coopersShop, 6.2), title: 'o: Sugar, Open, Coopers & Dray Sheds', sub: "Exact 1899 Plan bay order • Curved Yard wall & Grass Garden" },
   { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 16.5, MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & wind cowl' },
   { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6, SQUARE_BUILDINGS.bank.z), title: 'Capital & Counties Bank', sub: 'NW corner of Market Square & Duke Street' }
 ];
@@ -259,10 +264,25 @@ function drawMinimap() {
   // Market Hall (509)
   drawRectWorld(MARKET_HALL_LAYOUT.x, MARKET_HALL_LAYOUT.z, MARKET_HALL_LAYOUT.verW, MARKET_HALL_LAYOUT.verD, MARKET_HALL_LAYOUT.rotY, '#e5b262');
 
-  // NW Market Square (Bank, Tudor Houses, Ivy House)
+  // NW Market Square (Bank, Bank Link, Stratfords Tudor House, The Old Vicarage, Radhuni) — exact OSM footprints!
   drawRectWorld(SQUARE_BUILDINGS.bank.x, SQUARE_BUILDINGS.bank.z, SQUARE_BUILDINGS.bank.w, SQUARE_BUILDINGS.bank.d, SQUARE_BUILDINGS.bank.rotY, '#8b755d');
+  drawRectWorld(SQUARE_BUILDINGS.bankLink.x, SQUARE_BUILDINGS.bankLink.z, SQUARE_BUILDINGS.bankLink.w, SQUARE_BUILDINGS.bankLink.d, SQUARE_BUILDINGS.bankLink.rotY, '#8b755d');
   drawRectWorld(SQUARE_BUILDINGS.tudor.x, SQUARE_BUILDINGS.tudor.z, SQUARE_BUILDINGS.tudor.w, SQUARE_BUILDINGS.tudor.d, SQUARE_BUILDINGS.tudor.rotY, '#8b755d');
   drawRectWorld(SQUARE_BUILDINGS.ivy.x, SQUARE_BUILDINGS.ivy.z, SQUARE_BUILDINGS.ivy.w, SQUARE_BUILDINGS.ivy.d, SQUARE_BUILDINGS.ivy.rotY, '#7b6f5b');
+  drawRectWorld(SQUARE_BUILDINGS.radhuniGable.x, SQUARE_BUILDINGS.radhuniGable.z, SQUARE_BUILDINGS.radhuniGable.w, SQUARE_BUILDINGS.radhuniGable.d, SQUARE_BUILDINGS.radhuniGable.rotY, '#7b6f5b');
+  drawRectWorld(SQUARE_BUILDINGS.radhuniCott.x, SQUARE_BUILDINGS.radhuniCott.z, SQUARE_BUILDINGS.radhuniCott.w, SQUARE_BUILDINGS.radhuniCott.d, SQUARE_BUILDINGS.radhuniCott.rotY, '#7b6f5b');
+  drawRectWorld(SQUARE_BUILDINGS.churchEndGable.x, SQUARE_BUILDINGS.churchEndGable.z, SQUARE_BUILDINGS.churchEndGable.w, SQUARE_BUILDINGS.churchEndGable.d, SQUARE_BUILDINGS.churchEndGable.rotY, '#7b6f5b');
+  for (const wing of Object.values(OSM_MARKET_REAR_POLYS)) {
+    mmCtx.fillStyle = '#736555';
+    mmCtx.beginPath();
+    wing.pts.forEach(([wx, wz], idx) => {
+      const [mx, my] = worldToMap(wx, wz);
+      if (idx === 0) mmCtx.moveTo(mx, my);
+      else mmCtx.lineTo(mx, my);
+    });
+    mmCtx.closePath();
+    mmCtx.fill();
+  }
 
   // Duke Street, High Street East, Plot 451, South Square & Church End cottages
   for (const b of [
@@ -285,39 +305,52 @@ function drawMinimap() {
   mmCtx.arc(kx, ky, MALTHOUSE_LAYOUT.kilnR * mToMini, 0, Math.PI * 2);
   mmCtx.fill();
 
-  // Brewery Complex ranges (441 — SW side of Back Lane: BH, h/I/k/l/m, converging a–g)
-  const bRot = BREWERY_LAYOUT.rotY;
-  const seRot = bRot + BREWERY_SE_LOCAL.rotOffset;
-  const bh = archToWorld(4.6, 0, -7.8);
-  const nwH1 = archToWorld(13.0, 0, -6.9);
-  const nwH2 = archToWorld(13.0, 0, -3.3);
-  const nwIK = archToWorld(30.8, 0, -7.37);
-  const nwLM = archToWorld(58.3, 0, -6.53);
-  drawRectWorld(bh.x, bh.z, 9.2, 8.2, bRot, '#c86848');
-  drawRectWorld(nwH1.x, nwH1.z, 7.6, 4.6, bRot, '#c46444');
-  drawRectWorld(nwH2.x, nwH2.z, 7.5, 2.7, bRot, '#c46444');
-  drawRectWorld(nwIK.x, nwIK.z, 28.0, 3.66, bRot, '#b85c40');
-  drawRectWorld(nwLM.x, nwLM.z, 26.8, 5.33, bRot, '#b85c40');
+  // Brewery Complex & Lot Two — exact 1:1 non-rectangular polygons from the 1899 Peyer & Miles Survey Plan!
+  const drawLocalPoly = (pts, toWorldFn, color) => {
+    mmCtx.fillStyle = color;
+    mmCtx.beginPath();
+    pts.forEach(([lx, lz], i) => {
+      const w = toWorldFn(lx, lz);
+      const [mx, my] = worldToMap(w.x, w.z);
+      if (i === 0) mmCtx.moveTo(mx, my);
+      else mmCtx.lineTo(mx, my);
+    });
+    mmCtx.closePath();
+    mmCtx.fill();
+  };
+  const nwToW = (lx, lz) => archToWorld(lx, 0, lz);
+  const P = BREWERY_PLAN_POLYS;
+  drawLocalPoly(P.garden.pts, nwToW, 'rgba(95, 156, 72, 0.78)');
+  drawLocalPoly(P.residence.pts, nwToW, '#cf6e4c');
+  drawLocalPoly(P.residenceWing.pts, nwToW, '#c26242');
+  drawLocalPoly(P.bottlingRearW.pts, nwToW, '#c46444');
+  drawLocalPoly(P.bottlingRearM.pts, nwToW, '#c46444');
+  drawLocalPoly(P.bottlingRearE.pts, nwToW, '#c46444');
+  drawLocalPoly(P.wineStore.pts, nwToW, '#b85c40');
+  drawLocalPoly(P.spiritLoft.pts, nwToW, '#b85c40');
+  drawLocalPoly(P.office.pts, nwToW, '#c46444');
+  drawLocalPoly(P.beerStore.pts, nwToW, '#b85c40');
 
-  const seAB = brewerySeLocalToWorld(5.3, 4.6);
-  const seC = brewerySeLocalToWorld(14.5, 4.4);
-  const seDF = brewerySeLocalToWorld(31.4, 2.5);
-  const seG = brewerySeLocalToWorld(46.8, 3.35);
-  drawRectWorld(seAB.x, seAB.z, 10.7, 5.6, seRot, '#c86848');
-  drawRectWorld(seC.x, seC.z, 7.6, 8.8, seRot, '#d6734f');
-  drawRectWorld(seDF.x, seDF.z, 26.2, 4.9, seRot, '#c86848');
-  drawRectWorld(seG.x, seG.z, 4.6, 6.7, seRot, '#c86848');
+  drawLocalPoly(P.caskWashing.pts, nwToW, '#c86848');
+  drawLocalPoly(P.boilerShed.pts, nwToW, '#c86848');
+  drawLocalPoly(P.copperRoom.pts, nwToW, '#b87654');
+  drawLocalPoly(P.brewhouse.pts, nwToW, '#df7b52');
+  drawLocalPoly(P.engineRoom.pts, nwToW, '#c86848');
+  drawLocalPoly(P.mashTun.pts, nwToW, '#c86848');
+  drawLocalPoly(P.fermenting.pts, nwToW, '#c86848');
+  drawLocalPoly(P.tunWingL.pts, nwToW, '#c86848');
 
-  // Cross-Back-Lane Brewery Stables (n), Harness Room (p) & Dray Sheds (o: 10x22 + 115x16) on NE side of Back Lane!
-  const stRot = STABLES_YARD_LAYOUT.rotY;
-  const stN = stablesLocalToWorld(9.75, -3.35);
-  const stP = stablesLocalToWorld(1.3, 2.3);
-  const stORet = stablesLocalToWorld(21.03, -3.35);
-  const stO = stablesLocalToWorld(25.0, 10.82);
-  drawRectWorld(stN.x, stN.z, 19.51, 6.71, stRot, '#c86848');
-  drawRectWorld(stP.x, stP.z, 2.59, 4.57, stRot, '#c86848');
-  drawRectWorld(stORet.x, stORet.z, 3.05, 6.71, stRot, '#b86246');
-  drawRectWorld(stO.x, stO.z, 4.88, 35.05, stRot, '#a66246');
+  const S = STABLES_PLAN_POLYS;
+  drawLocalPoly(S.garden.pts, stablesLocalToWorld, 'rgba(95, 138, 72, 0.36)');
+  drawLocalPoly(S.yard.pts, stablesLocalToWorld, 'rgba(210, 195, 162, 0.28)');
+  drawLocalPoly(S.stables.pts, stablesLocalToWorld, '#c86848');
+  drawLocalPoly(S.cartShed.pts, stablesLocalToWorld, '#b86246');
+  drawLocalPoly(S.storeRoom.pts, stablesLocalToWorld, '#b86246');
+  drawLocalPoly(S.mensRoom.pts, stablesLocalToWorld, '#c86848');
+  drawLocalPoly(S.sugarStore.pts, stablesLocalToWorld, '#b86246');
+  drawLocalPoly(S.coveredOpen.pts, stablesLocalToWorld, '#9c5d43');
+  drawLocalPoly(S.coopersShop.pts, stablesLocalToWorld, '#c46444');
+  drawLocalPoly(S.draySheds.pts, stablesLocalToWorld, '#9c5d43');
 
   // Lion Arch dot
   const [ax, ay] = worldToMap(BREWERY_LAYOUT.x, BREWERY_LAYOUT.z);
@@ -366,7 +399,12 @@ let activeVpId = VIEWPOINTS[0].id;
 
 const controller = createWalkerController(camera, canvas, colliders, (vp) => {
   activeVpId = vp.id;
-  env.setAerialView(vp.mode === 'aerial');
+  const isAerial = vp.mode === 'aerial';
+  env.setAerialView(isAerial);
+  // Raise near clip plane in aerial view for ~10x higher depth-buffer precision (eliminates aerial Z-fighting!)
+  camera.near = isAerial ? 2.5 : 0.30;
+  camera.far = isAerial ? 950 : 1200;
+  camera.updateProjectionMatrix();
   subtitleEl.textContent = vp.subtitle;
   document.querySelectorAll('.vp-btn').forEach((btn) => {
     btn.classList.toggle('active', btn.dataset.vp === vp.id);

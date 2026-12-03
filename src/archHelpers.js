@@ -287,42 +287,134 @@ export function createGableRoof({
     0.05
   );
 
-  // Two roof slopes
-  const slopeGeo = new THREE.BoxGeometry(slopeLen, 0.16, fullLen);
+  // Two roof slopes (trimmed slightly at the ridge apex so left & right slopes meet cleanly inside the ridge beam without Z-fighting)
+  const slopeGeo = new THREE.BoxGeometry(Math.max(0.2, slopeLen - 0.04), 0.16, fullLen);
   const leftSlope = new THREE.Mesh(slopeGeo, roofMat);
-  leftSlope.position.set(-halfW / 2, pitchHeight / 2 + 0.04, 0);
+  leftSlope.position.set(-halfW / 2 - 0.01, pitchHeight / 2 + 0.05, 0);
   leftSlope.rotation.z = angle;
   g.add(leftSlope);
 
   const rightSlope = new THREE.Mesh(slopeGeo, roofMat);
-  rightSlope.position.set(halfW / 2, pitchHeight / 2 + 0.04, 0);
+  rightSlope.position.set(halfW / 2 + 0.01, pitchHeight / 2 + 0.05, 0);
   rightSlope.rotation.z = -angle;
   g.add(rightSlope);
 
   // Ridge beam / tiles
   const ridge = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.14, 0.14, fullLen + 0.06, 6),
+    new THREE.CylinderGeometry(0.145, 0.145, fullLen + 0.04, 6),
     roofSet === 'slateTile' ? mats.ironDark : mats.terracotta
   );
   ridge.rotation.x = Math.PI / 2;
-  ridge.position.set(0, pitchHeight + 0.1, 0);
+  ridge.position.set(0, pitchHeight + 0.11, 0);
   g.add(ridge);
 
-  // Gable brick triangles (front & back)
+  // Gable brick triangles (inset slightly inside roof slopes & end walls so zero coplanar Z-fighting occurs from aerial view!)
+  const gw = Math.max(0.2, width - 0.04);
+  const gh = Math.max(0.1, pitchHeight - 0.06);
+  const gl = Math.max(0.1, length - 0.03);
   const triShape = new THREE.Shape();
-  triShape.moveTo(-width / 2, 0);
-  triShape.lineTo(width / 2, 0);
-  triShape.lineTo(0, pitchHeight);
+  triShape.moveTo(-gw / 2, 0.01);
+  triShape.lineTo(gw / 2, 0.01);
+  triShape.lineTo(0, gh);
   triShape.closePath();
 
   const gableMat = halfTimberGable
     ? mats.halfTimber
     : mats.makeScaledBrick(mats.sets[gableBrickType] || mats.sets.brickRed, 0.45, 0.45);
 
-  const gableGeo = new THREE.ExtrudeGeometry(triShape, { depth: length, bevelEnabled: false });
-  gableGeo.translate(0, 0, -length / 2);
+  const gableGeo = new THREE.ExtrudeGeometry(triShape, { depth: gl, bevelEnabled: false });
+  gableGeo.translate(0, 0, -gl / 2);
   const gableMesh = new THREE.Mesh(gableGeo, gableMat);
   g.add(gableMesh);
+
+  setShadow(g, true, true);
+  return g;
+}
+
+// 4-Sided Georgian Hipped Roof with overhanging boxed eaves, ridge roll & 4 diagonal hip rolls
+export function createHipRoof({
+  width, // frontage along X
+  depth, // depth along Z
+  pitchHeight,
+  ridgeLength = null,
+  overhang = 0.40,
+  mats,
+  roofSet = 'slateTile'
+}) {
+  const g = new THREE.Group();
+  const hw = width / 2 + overhang;
+  const hd = depth / 2 + overhang;
+  const rh = Math.max(0.05, Math.min(hw - 0.6, (ridgeLength ?? Math.max(0.4, width - depth)) / 2));
+  const ph = pitchHeight;
+
+  // Boxed Georgian painted timber eaves soffit / cornice beneath the hipped slate overhang
+  const soffit = new THREE.Mesh(
+    new THREE.BoxGeometry(hw * 2, 0.16, hd * 2),
+    mats.whitePaint
+  );
+  soffit.position.y = -0.06;
+  g.add(soffit);
+
+  // 4 planar hipped roof slopes with world-meter UVs for crisp tile scaling & zero Z-fighting
+  const FL = [-hw, 0.02, hd];
+  const FR = [hw, 0.02, hd];
+  const BR = [hw, 0.02, -hd];
+  const BL = [-hw, 0.02, -hd];
+  const RL = [-rh, ph + 0.02, 0];
+  const RR = [rh, ph + 0.02, 0];
+
+  const pos = [];
+  const uvs = [];
+  const tileU = 2.4;
+  const tileV = 2.1;
+  const slopeFB = Math.hypot(hd, ph);
+  const slopeLR = Math.hypot(hw - rh, ph);
+
+  const pushTri = (a, b, c, ua, ub, uc) => {
+    pos.push(...a, ...b, ...c);
+    uvs.push(...ua, ...ub, ...uc);
+  };
+
+  // Front slope (FL -> FR -> RR -> RL)
+  pushTri(FL, FR, RR, [0, 0], [(hw * 2) / tileU, 0], [(hw + rh) / tileU, slopeFB / tileV]);
+  pushTri(FL, RR, RL, [0, 0], [(hw + rh) / tileU, slopeFB / tileV], [(hw - rh) / tileU, slopeFB / tileV]);
+
+  // Back slope (BR -> BL -> RL -> RR)
+  pushTri(BR, BL, RL, [0, 0], [(hw * 2) / tileU, 0], [(hw + rh) / tileU, slopeFB / tileV]);
+  pushTri(BR, RL, RR, [0, 0], [(hw + rh) / tileU, slopeFB / tileV], [(hw - rh) / tileU, slopeFB / tileV]);
+
+  // Right hip triangle (FR -> BR -> RR)
+  pushTri(FR, BR, RR, [0, 0], [(hd * 2) / tileU, 0], [hd / tileU, slopeLR / tileV]);
+
+  // Left hip triangle (BL -> FL -> RL)
+  pushTri(BL, FL, RL, [0, 0], [(hd * 2) / tileU, 0], [hd / tileU, slopeLR / tileV]);
+
+  const roofGeo = new THREE.BufferGeometry();
+  roofGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  roofGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  roofGeo.computeVertexNormals();
+
+  const set = mats.sets[roofSet] || mats.sets.slateTile;
+  const roofMat = mats.makeTiledMat(set, 1, 1, roofSet === 'slateTile' ? 0.74 : 0.84, 0.05);
+  const roofMesh = new THREE.Mesh(roofGeo, roofMat);
+  g.add(roofMesh);
+
+  // Lead / terracotta main ridge beam & 4 diagonal hip rolls
+  const rollMat = roofSet === 'slateTile' ? mats.ironDark : mats.terracotta;
+  const addRoll = (p1, p2, r = 0.095) => {
+    const v1 = new THREE.Vector3(...p1);
+    const v2 = new THREE.Vector3(...p2);
+    const len = v1.distanceTo(v2);
+    const cyl = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 6), rollMat);
+    cyl.position.copy(v1).add(v2).multiplyScalar(0.5);
+    cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v2.clone().sub(v1).normalize());
+    g.add(cyl);
+  };
+  addRoll(RL, RR, 0.115);
+  addRoll(FL, RL, 0.085);
+  addRoll(BL, RL, 0.085);
+  addRoll(FR, RR, 0.085);
+  addRoll(BR, RR, 0.085);
 
   setShadow(g, true, true);
   return g;
@@ -384,7 +476,7 @@ export function createDownpipe(height, mats) {
   return g;
 }
 
-// Organic 3D Climbing Ivy Cluster
+// Realistic Semi-Transparent Botanical Climbing Ivy Cluster (matches the feathery leaf-sprig foliage style!)
 export function createIvyCluster(points, mats, radiusBase = 0.32, seed = 11) {
   const g = new THREE.Group();
   let s = seed >>> 0;
@@ -392,21 +484,25 @@ export function createIvyCluster(points, mats, radiusBase = 0.32, seed = 11) {
     s = (s * 1664525 + 1013904223) >>> 0;
     return s / 4294967296;
   };
-  const leafGeo = new THREE.DodecahedronGeometry(1, 0);
-  const ivyMats = [mats.ivyDark, mats.ivyMid, mats.ivyLight];
+  const leafPlane = new THREE.PlaneGeometry(1, 1);
+  const ivyMats = [mats.foliageDark, mats.foliageMid, mats.hedgeLeafDark, mats.hedgeLeafMid];
 
   for (const [px, py, pz, scaleMult = 1.0] of points) {
-    const count = 8 + Math.floor(rand() * 5);
+    const count = 7 + Math.floor(rand() * 4);
     for (let i = 0; i < count; i++) {
-      const m = new THREE.Mesh(leafGeo, ivyMats[Math.floor(rand() * ivyMats.length)]);
-      const r = radiusBase * 0.56 * scaleMult * (0.65 + rand() * 0.65);
-      m.scale.set(r * (0.9 + rand() * 0.45), r * (0.8 + rand() * 0.4), r * (0.55 + rand() * 0.35));
+      const m = new THREE.Mesh(leafPlane, ivyMats[Math.floor(rand() * ivyMats.length)]);
+      const sz = radiusBase * 2.25 * scaleMult * (0.72 + rand() * 0.56);
+      m.scale.set(sz, sz * (0.84 + rand() * 0.32), 1);
       m.position.set(
-        px + (rand() - 0.5) * radiusBase * 1.65,
-        py + (rand() - 0.5) * radiusBase * 1.65,
-        pz + (rand() - 0.5) * radiusBase * 0.45
+        px + (rand() - 0.5) * radiusBase * 1.15,
+        py + (rand() - 0.5) * radiusBase * 1.45,
+        pz + (rand() - 0.5) * radiusBase * 1.35
       );
-      m.rotation.set(rand() * Math.PI, rand() * Math.PI, rand() * Math.PI);
+      m.rotation.set(
+        (rand() - 0.5) * 0.72,
+        rand() * Math.PI * 2,
+        (rand() - 0.5) * 0.62
+      );
       m.castShadow = true;
       m.receiveShadow = true;
       g.add(m);
@@ -507,4 +603,350 @@ export function createGasLamp(mats, { isWallBracket = false } = {}) {
   g.add(lanternGroup);
   setShadow(g, true, false);
   return { group: g, light };
+}
+
+// =========================================================================
+// EXACT POLYGONAL / TRAPEZOIDAL ARCHITECTURAL BUILDING & PITCHED ROOF BUILDERS
+// Enables 1:1 3D reconstruction of non-rectangular historic survey plans!
+// =========================================================================
+
+// Ensure 2D (x, z) polygon is clockwise in screen-space (+X right, +Z down) so (+dz, -dx) is ALWAYS outward normal!
+export function ensureCW_XZ(pts) {
+  let area2 = 0;
+  for (let i = 0; i < pts.length; i++) {
+    const [x0, z0] = pts[i];
+    const [x1, z1] = pts[(i + 1) % pts.length];
+    area2 += x0 * z1 - x1 * z0;
+  }
+  return area2 >= 0 ? pts.map((p) => [p[0], p[1]]) : pts.slice().reverse().map((p) => [p[0], p[1]]);
+}
+
+// Inset a CW (x, z) polygon slightly inward (meters) so abutting buildings never Z-fight
+export function insetPolyXZ(pts, inset = 0.015) {
+  if (inset <= 0) return pts;
+  const cw = ensureCW_XZ(pts);
+  let cx = 0, cz = 0;
+  for (const [x, z] of cw) { cx += x; cz += z; }
+  cx /= cw.length; cz /= cw.length;
+  return cw.map(([x, z]) => {
+    const dx = x - cx, dz = z - cz;
+    const d = Math.hypot(dx, dz) || 1;
+    const f = Math.max(0.5, (d - inset) / d);
+    return [cx + dx * f, cz + dz * f];
+  });
+}
+
+// Build a watertight, distortion-free masonry prism from ANY 2D (x, z) polygon with world-scale brick coursing!
+export function createPolygonPrism(pts, height, mats, brickType = 'brickBrewery', inset = 0.015) {
+  const g = new THREE.Group();
+  const poly = insetPolyXZ(pts, inset);
+  const set = mats.sets[brickType] || mats.sets.brickRed;
+
+  // One quad per exterior wall edge with world-scale UV tiling (2.2m horiz x 1.9m vert per tile)
+  for (let i = 0; i < poly.length; i++) {
+    const [x0, z0] = poly[i];
+    const [x1, z1] = poly[(i + 1) % poly.length];
+    const len = Math.hypot(x1 - x0, z1 - z0);
+    if (len < 0.02) continue;
+    const nx = (z1 - z0) / len;
+    const nz = -(x1 - x0) / len;
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', new THREE.Float32BufferAttribute([
+      x0, 0, z0,
+      x0, height, z0,
+      x1, height, z1,
+      x1, 0, z1
+    ], 3));
+    geo.setAttribute('normal', new THREE.Float32BufferAttribute([
+      nx, 0, nz,
+      nx, 0, nz,
+      nx, 0, nz,
+      nx, 0, nz
+    ], 3));
+    const uMax = Math.max(0.4, len / 2.2);
+    const vMax = Math.max(0.4, height / 1.9);
+    geo.setAttribute('uv', new THREE.Float32BufferAttribute([
+      0, 0,
+      0, vMax,
+      uMax, vMax,
+      uMax, 0
+    ], 2));
+    geo.setIndex([0, 1, 2, 0, 2, 3]);
+
+    const mat = mats.makeScaledBrick(set, 1, 1);
+    const wall = new THREE.Mesh(geo, mat);
+    wall.castShadow = true;
+    wall.receiveShadow = true;
+    g.add(wall);
+  }
+
+  // Solid interior top cap tucked 2cm below eaves
+  const capShape = new THREE.Shape();
+  poly.forEach(([x, z], idx) => {
+    if (idx === 0) capShape.moveTo(x, -z);
+    else capShape.lineTo(x, -z);
+  });
+  capShape.closePath();
+  const capGeo = new THREE.ShapeGeometry(capShape);
+  const cap = new THREE.Mesh(capGeo, mats.stone);
+  cap.rotation.x = -Math.PI / 2;
+  cap.position.y = height - 0.02;
+  cap.receiveShadow = true;
+  g.add(cap);
+
+  return g;
+}
+
+// Helper: build a thickened 3D quad roof slope slab from 4 corner Vector3s (eave0, eave1, ridge1, ridge0) with planar world-meter UVs!
+function createRoofSlabMesh(p0, p1, p2, p3, thickness, mat) {
+  const e1 = new THREE.Vector3().subVectors(p1, p0);
+  const e2 = new THREE.Vector3().subVectors(p3, p0);
+  const n = new THREE.Vector3().crossVectors(e1, e2).normalize();
+  let a = p0, b = p1, c = p2, d = p3;
+  if (n.y < 0) {
+    n.negate();
+    a = p0; b = p3; c = p2; d = p1;
+  }
+  const off = n.clone().multiplyScalar(thickness);
+  const aT = a.clone().add(off), bT = b.clone().add(off), cT = c.clone().add(off), dT = d.clone().add(off);
+
+  const uAxis = new THREE.Vector3().subVectors(p1, p0).normalize();
+  const vAxis = new THREE.Vector3().crossVectors(n, uAxis).normalize();
+  const uvOf = (pt) => {
+    const rel = new THREE.Vector3().subVectors(pt, p0);
+    return [rel.dot(uAxis) / 2.2, rel.dot(vAxis) / 2.0];
+  };
+
+  const pos = [];
+  const uvs = [];
+  const idx = [];
+  const pushQuad = (q0, q1, q2, q3) => {
+    const base = pos.length / 3;
+    for (const q of [q0, q1, q2, q3]) {
+      pos.push(q.x, q.y, q.z);
+      const [u, v] = uvOf(q);
+      uvs.push(u, v);
+    }
+    idx.push(base, base + 1, base + 2, base, base + 2, base + 3);
+  };
+
+  pushQuad(aT, bT, cT, dT);
+  pushQuad(d, c, b, a);
+  pushQuad(a, b, bT, aT);
+  pushQuad(b, c, cT, bT);
+  pushQuad(c, d, dT, cT);
+  pushQuad(d, a, aT, dT);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geo.setIndex(idx);
+  geo.computeVertexNormals();
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+// Build an EXACT fitted pitched gable roof over ANY 4-corner quadrilateral (trapezoid, skewed quad, rectangle)!
+// gableA = [pA0, pA1], gableB = [pB0, pB1] so eaves run pA0->pB0 and pA1->pB1, ridge runs mid(A)->mid(B)
+export function createQuadGableRoof({
+  pA0, pA1, pB0, pB1,
+  yBase,
+  pitchH = 1.8,
+  overhangEave = 0.22,
+  overhangGable = 0.02,
+  roofSet = 'clayTile',
+  gableBrickType = 'brickBrewery',
+  mats
+}) {
+  const g = new THREE.Group();
+  const rA = new THREE.Vector3((pA0[0] + pA1[0]) / 2, yBase + pitchH, (pA0[1] + pA1[1]) / 2);
+  const rB = new THREE.Vector3((pB0[0] + pB1[0]) / 2, yBase + pitchH, (pB0[1] + pB1[1]) / 2);
+  const ridgeDir = new THREE.Vector3().subVectors(rB, rA);
+  const ridgeLen = ridgeDir.length();
+  const rUnit = ridgeDir.clone().divideScalar(ridgeLen || 1);
+
+  const vA0 = new THREE.Vector3(pA0[0], yBase, pA0[1]);
+  const vA1 = new THREE.Vector3(pA1[0], yBase, pA1[1]);
+  const vB0 = new THREE.Vector3(pB0[0], yBase, pB0[1]);
+  const vB1 = new THREE.Vector3(pB1[0], yBase, pB1[1]);
+
+  const extendSlope = (eavePt, ridgePt, isA) => {
+    const downSlope = new THREE.Vector3().subVectors(eavePt, ridgePt);
+    const sLen = downSlope.length() || 1;
+    const out = eavePt.clone().addScaledVector(downSlope, overhangEave / sLen);
+    out.addScaledVector(rUnit, isA ? -overhangGable : overhangGable);
+    return out;
+  };
+  const extendRidge = (ridgePt, eavePt, isA) => {
+    const downSlope = new THREE.Vector3().subVectors(eavePt, ridgePt).normalize();
+    const out = ridgePt.clone().addScaledVector(downSlope, 0.03);
+    out.addScaledVector(rUnit, isA ? -overhangGable : overhangGable);
+    return out;
+  };
+
+  const set = mats.sets[roofSet] || mats.sets.clayTile;
+  const roofMat = mats.makeTiledMat(set, 1, 1, roofSet === 'slateTile' ? 0.72 : 0.84, 0.05);
+
+  // Slope 1 (eave A0 -> B0) & Slope 2 (eave A1 -> B1)
+  const s1 = createRoofSlabMesh(
+    extendSlope(vA0, rA, true),
+    extendSlope(vB0, rB, false),
+    extendRidge(rB, vB0, false),
+    extendRidge(rA, vA0, true),
+    0.15,
+    roofMat
+  );
+  g.add(s1);
+
+  const s2 = createRoofSlabMesh(
+    extendSlope(vB1, rB, false),
+    extendSlope(vA1, rA, true),
+    extendRidge(rA, vA1, true),
+    extendRidge(rB, vB1, false),
+    0.15,
+    roofMat
+  );
+  g.add(s2);
+
+  // Ridge tile cylinder along exact centerline from rA to rB
+  const ridgeCyl = new THREE.Mesh(
+    new THREE.CylinderGeometry(0.145, 0.145, ridgeLen + overhangGable * 2 + 0.06, 6),
+    roofSet === 'slateTile' ? mats.ironDark : mats.terracotta
+  );
+  ridgeCyl.position.copy(rA).addScaledVector(ridgeDir, 0.5);
+  ridgeCyl.position.y += 0.10;
+  ridgeCyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rUnit);
+  ridgeCyl.castShadow = true;
+  g.add(ridgeCyl);
+
+  // Two brick gable triangles (inset slightly inward along ridge & below roof so zero Z-fighting!)
+  const gableMat = mats.makeScaledBrick(mats.sets[gableBrickType] || mats.sets.brickRed, 0.45, 0.45);
+  gableMat.side = THREE.DoubleSide;
+  const addGableTri = (p0, p1, rTop, insetDirSign) => {
+    const shift = rUnit.clone().multiplyScalar(insetDirSign * 0.03);
+    const a = p0.clone().lerp(p1, 0.015).add(shift);
+    const b = p1.clone().lerp(p0, 0.015).add(shift);
+    const c = rTop.clone().add(shift);
+    c.y -= 0.05;
+    const tGeo = new THREE.BufferGeometry();
+    tGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+      a.x, a.y, a.z,
+      b.x, b.y, b.z,
+      c.x, c.y, c.z
+    ], 3));
+    const span = a.distanceTo(b);
+    tGeo.setAttribute('uv', new THREE.Float32BufferAttribute([
+      0, 0,
+      span / 2.2, 0,
+      span / 4.4, pitchH / 1.9
+    ], 2));
+    tGeo.computeVertexNormals();
+    const tri = new THREE.Mesh(tGeo, gableMat);
+    tri.castShadow = true;
+    tri.receiveShadow = true;
+    g.add(tri);
+  };
+  addGableTri(vA0, vA1, rA, +1);
+  addGableTri(vB0, vB1, rB, -1);
+
+  return g;
+}
+
+// Helper: attach windows, doorway & downpipe aligned cleanly to ANY angled wall segment p0 -> p1 (CW order!)
+export function decoratePolygonEdge(group, p0, p1, {
+  height,
+  floors = 1,
+  windowStyle = 'diamond',
+  windowLights = 2,
+  hasDoors = true,
+  doorIndex = 0,
+  mats
+}) {
+  const dx = p1[0] - p0[0];
+  const dz = p1[1] - p0[1];
+  const len = Math.hypot(dx, dz);
+  if (len < 1.5) return;
+
+  // Outward normal for CW (x, z) polygon edge
+  const nx = dz / len;
+  const nz = -dx / len;
+  const rotY = Math.atan2(nx, nz);
+
+  const numBays = Math.max(1, Math.floor(len / 3.4));
+  const spacing = len / (numBays + 0.35);
+
+  for (let f = 0; f < floors; f++) {
+    const wy = f === 0 ? 1.75 : (f * (height / floors) + (height / floors) * 0.52);
+    if (wy > height - 0.72) continue;
+
+    for (let i = 0; i < numBays; i++) {
+      const dist = (i + 0.68) * spacing;
+      const t = dist / len;
+      const wx = p0[0] + dx * t + nx * 0.02;
+      const wz = p0[1] + dz * t + nz * 0.02;
+
+      if (f === 0 && hasDoors && i === doorIndex) {
+        const door = createDoor({ w: 1.42, h: 2.32, mats, isDouble: true, doorMat: mats.woodDark });
+        door.position.set(wx, 0, wz);
+        door.rotation.y = rotY;
+        group.add(door);
+      } else {
+        const win = createWindow({
+          w: windowLights === 3 ? 1.60 : 1.12,
+          h: f === 0 ? 1.68 : 1.44,
+          style: windowStyle,
+          lights: windowLights,
+          mats
+        });
+        win.position.set(wx, wy, wz);
+        win.rotation.y = rotY;
+        group.add(win);
+      }
+    }
+  }
+
+  // Cast-iron rainwater downpipe tucked near edge start
+  const pipeT = Math.min(0.18, 0.55 / len);
+  const pipe = createDownpipe(height, mats);
+  pipe.position.set(p0[0] + dx * pipeT + nx * 0.08, 0, p0[1] + dz * pipeT + nz * 0.08);
+  group.add(pipe);
+}
+
+// Helper: create an invisible oriented collider box fitted cleanly to any polygon's principal axis
+export function createPolygonCollider(pts, height, flagName = 'isBreweryCollider', label = 'Building') {
+  const cw = ensureCW_XZ(pts);
+  let bestLen = 0, bestAng = 0;
+  for (let i = 0; i < cw.length; i++) {
+    const a = cw[i], b = cw[(i + 1) % cw.length];
+    const d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    if (d > bestLen) {
+      bestLen = d;
+      bestAng = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
+    }
+  }
+  const c = Math.cos(bestAng), s = Math.sin(bestAng);
+  let minU = Infinity, maxU = -Infinity, minV = Infinity, maxV = -Infinity;
+  for (const [x, z] of cw) {
+    const u = x * c - z * s;
+    const v = x * s + z * c;
+    if (u < minU) minU = u;
+    if (u > maxU) maxU = u;
+    if (v < minV) minV = v;
+    if (v > maxV) maxV = v;
+  }
+  const cu = (minU + maxU) / 2;
+  const cv = (minV + maxV) / 2;
+  const cx = cu * c + cv * s;
+  const cz = -cu * s + cv * c;
+  const mesh = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.2, maxU - minU), height, Math.max(0.2, maxV - minV)));
+  mesh.position.set(cx, height / 2, cz);
+  mesh.rotation.y = bestAng;
+  mesh.visible = false;
+  mesh.userData[flagName] = true;
+  mesh.userData.label = label;
+  return mesh;
 }
