@@ -286,58 +286,142 @@ function createHerringboneBrickSet(seed = 509) {
   };
 }
 
-// 6C. Arched Edwardian Harness Maker Signboard over the Carriage Archway (J.W. 1908 drawing!)
+// 6C. Arched Edwardian Harness Maker Signboard over the Trap Entrance (exact archival photograph!)
+//     Line 1 curved UPWARD ("W. M. HARRIS."), Line 2 straight ("HARNESS MAKER"), Line 3 curved DOWNWARD ("HORSES & TRAPS FOR HIRE.")
 function createHarnessMakerSignTex() {
-  const W = 512, H = 256;
+  const W = 512, H = 280;
   const c = createCanvas(W, H);
   const ctx = c.getContext('2d');
 
-  // Weathered cream signboard with arched black outer frame
-  ctx.fillStyle = '#e7dfcd';
+  // Weathered warm cream/plaster archival signboard
+  ctx.fillStyle = '#e5dcc8';
   ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#2d241c';
-  ctx.lineWidth = 6;
-  ctx.strokeRect(8, 8, W - 16, H - 16);
+  ctx.strokeStyle = '#3a3026';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(6, 6, W - 12, H - 12);
 
-  // Subtle decorative inner arch border matching the 1908 pen-and-ink drawing
-  ctx.strokeStyle = '#4a3d30';
+  // Subtle top arch curve framing the signboard (matches the curved timber arch top in the photo!)
+  ctx.strokeStyle = '#5a4c3d';
   ctx.lineWidth = 3;
   ctx.beginPath();
-  ctx.moveTo(22, H - 18);
-  ctx.quadraticCurveTo(W / 2, -28, W - 22, H - 18);
+  ctx.moveTo(16, H - 14);
+  ctx.quadraticCurveTo(W / 2, -34, W - 16, H - 14);
   ctx.stroke();
 
-  ctx.fillStyle = '#1e1915';
+  ctx.fillStyle = '#201a15';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
 
-  // Curved top lettering: "W. M. HARRIS"
-  const topText = 'W. M. HARRIS';
-  ctx.font = 'bold 34px Georgia, serif';
-  for (let i = 0; i < topText.length; i++) {
-    const t = (i / (topText.length - 1)) - 0.5;
-    const ang = t * 0.62;
-    ctx.save();
-    ctx.translate(W / 2 + Math.sin(ang) * 235, 248 - Math.cos(ang) * 182);
-    ctx.rotate(ang);
-    ctx.fillText(topText[i], 0, 0);
-    ctx.restore();
-  }
+  // Helper to render crisp curved serif text along an arc (upward arch or downward smile curve)
+  const drawArcText = (text, radius, centerY, totalAngle, font, upward = true) => {
+    ctx.font = font;
+    const n = text.length;
+    for (let i = 0; i < n; i++) {
+      const t = n === 1 ? 0 : (i / (n - 1)) - 0.5;
+      const ang = t * totalAngle;
+      ctx.save();
+      if (upward) {
+        ctx.translate(W / 2 + Math.sin(ang) * radius, centerY - Math.cos(ang) * radius);
+        ctx.rotate(ang);
+      } else {
+        ctx.translate(W / 2 + Math.sin(ang) * radius, centerY + Math.cos(ang) * radius);
+        ctx.rotate(-ang);
+      }
+      ctx.fillText(text[i], 0, 0);
+      ctx.restore();
+    }
+  };
 
-  // Bold center title
-  ctx.font = 'bold 42px Georgia, serif';
+  // Line 1: Curved UPWARD ("W. M. HARRIS.")
+  drawArcText('W. M. HARRIS.', 245, 298, 1.08, 'bold 40px Georgia, serif', true);
+
+  // Line 2: Straight horizontal across center ("HARNESS MAKER")
+  ctx.font = 'bold 34px Georgia, serif';
   ctx.fillText('HARNESS MAKER', W / 2, 134);
 
-  // Lower location line
-  ctx.font = 'bold 28px Georgia, serif';
-  ctx.fillText('MARKET & HIGH ST.', W / 2, 198);
+  // Line 3: Curved DOWNWARD the other way ("HORSES & TRAPS FOR HIRE.")
+  drawArcText('HORSES & TRAPS FOR HIRE.', 295, -56, 1.18, 'bold 24px Georgia, serif', false);
 
-  // Light Edwardian age patina
+  // Light Edwardian patina & grain
   const rand = seededRand(1908);
-  for (let i = 0; i < 900; i++) {
+  for (let i = 0; i < 1100; i++) {
     ctx.fillStyle = rand() > 0.5 ? 'rgba(60,48,36,0.07)' : 'rgba(255,250,240,0.08)';
     ctx.fillRect(rand() * W, rand() * H, 3, 2);
   }
+
+  return configureTex(c, 1, 1, true);
+}
+
+// 6D. Semi-transparent gold/cream "POST OFFICE" glass lettering for the bay window (exact archival photo!)
+function createPostOfficeWindowTex() {
+  const W = 512, H = 96;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+  ctx.font = 'bold 44px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = 'rgba(25, 20, 16, 0.55)';
+  ctx.fillText('POST OFFICE', W / 2 + 2, H / 2 + 2);
+  ctx.fillStyle = '#efe5c8';
+  ctx.fillText('POST OFFICE', W / 2, H / 2);
+  return configureTex(c, 1, 1, true);
+}
+
+// 6E. Curved semicircular wooden crest board with arched "POST OFFICE" lettering above the Post Office doorway!
+function createPostOfficeCrestTex() {
+  const W = 512, H = 256;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const cx = W / 2;
+  const cy = H - 4;
+  const R = H - 10;
+
+  // Semicircular dark wooden crest board fill
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(cx, cy, R, Math.PI, 0, false);
+  ctx.closePath();
+  ctx.fillStyle = '#27221d';
+  ctx.fill();
+  ctx.clip();
+
+  // Subtle horizontal weathered timber grain
+  const rand = seededRand(1914);
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(255,245,225,0.04)' : 'rgba(10,8,6,0.08)';
+    ctx.fillRect(rand() * W, rand() * H, 18 + rand() * 34, 2);
+  }
+
+  // Fine gilt/cream inner arch border molding
+  ctx.beginPath();
+  ctx.arc(cx, cy, R - 14, Math.PI, 0, false);
+  ctx.strokeStyle = '#a89572';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  // Arched "POST OFFICE" lettering curving cleanly around the wooden crest board
+  const text = 'POST OFFICE';
+  const textR = R - 68;
+  const totalAngle = 1.68;
+  ctx.font = 'bold 50px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (let i = 0; i < text.length; i++) {
+    const t = i / (text.length - 1) - 0.5;
+    const ang = t * totalAngle;
+    ctx.save();
+    ctx.translate(cx + Math.sin(ang) * textR, cy - Math.cos(ang) * textR);
+    ctx.rotate(ang);
+    ctx.fillStyle = 'rgba(12, 9, 6, 0.55)';
+    ctx.fillText(text[i], 2, 2);
+    ctx.fillStyle = '#f0e7d0';
+    ctx.fillText(text[i], 0, 0);
+    ctx.restore();
+  }
+  ctx.restore();
 
   return configureTex(c, 1, 1, true);
 }
@@ -410,7 +494,7 @@ function createCobbleSet(seed = 202) {
   };
 }
 
-// 4. Compacted Edwardian Gravel / Macadam Market Square
+// 4. Compacted Edwardian Country Dirt Road (Market Square, Duke Street, High Street & Church Street)
 function createMarketGroundSet(seed = 303) {
   const W = 512, H = 512;
   const colC = createCanvas(W, H);
@@ -421,46 +505,62 @@ function createMarketGroundSet(seed = 303) {
   const rctx = roughC.getContext('2d');
   const rand = seededRand(seed);
 
-  ctx.fillStyle = '#9c9282';
+  // Warm compacted Chiltern brown/ochre dirt base
+  ctx.fillStyle = '#8b7152';
   ctx.fillRect(0, 0, W, H);
-  bctx.fillStyle = '#808080';
+  bctx.fillStyle = '#7c7c7c';
   bctx.fillRect(0, 0, W, H);
-  rctx.fillStyle = '#cfcfcf';
+  rctx.fillStyle = '#e0e0e0';
   rctx.fillRect(0, 0, W, H);
 
-  // Subtle patchy earth, wheel-worn gravel & damp areas
-  for (let i = 0; i < 160; i++) {
+  // Organic patchy earth, damp brown clay hollows & sun-baked dusty ochre dirt
+  for (let i = 0; i < 210; i++) {
     const x = rand() * W;
     const y = rand() * H;
-    const rad = 18 + rand() * 68;
-    const dark = rand() > 0.48;
-    const grad = ctx.createRadialGradient(x, y, 1, x, y, rad);
-    grad.addColorStop(0, dark ? 'rgba(72,64,53,0.22)' : 'rgba(195,184,166,0.20)');
-    grad.addColorStop(1, 'rgba(130,120,105,0)');
+    const rad = 18 + rand() * 74;
+    const dark = rand() > 0.45;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, rad);
+    grad.addColorStop(0, dark ? 'rgba(84,62,40,0.28)' : 'rgba(182,152,112,0.24)');
+    grad.addColorStop(1, 'rgba(139,113,82,0)');
     ctx.fillStyle = grad;
     ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
 
-    // Subtle damp puddles roughness variation
-    if (dark && rand() < 0.22) {
-      const rg = rctx.createRadialGradient(x, y, 2, x, y, rad * 0.7);
-      rg.addColorStop(0, 'rgba(95,95,95,0.45)');
-      rg.addColorStop(1, 'rgba(205,205,205,0)');
+    if (dark && rand() < 0.25) {
+      const rg = rctx.createRadialGradient(x, y, 2, x, y, rad * 0.65);
+      rg.addColorStop(0, 'rgba(145,145,145,0.35)');
+      rg.addColorStop(1, 'rgba(224,224,224,0)');
       rctx.fillStyle = rg;
       rctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
     }
   }
 
-  // Fine flint & chalk gravel speckles (classic Chilterns road gravel!)
-  for (let i = 0; i < 6500; i++) {
+  // Subtle soft-edged horse-and-cart wheel track wear streaks across the dirt surface
+  for (let i = 0; i < 16; i++) {
+    const y = rand() * H;
+    const h = 10 + rand() * 22;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(92,69,44,0.10)' : 'rgba(176,147,108,0.09)';
+    ctx.fillRect(0, y, W, h);
+    bctx.fillStyle = 'rgba(65,65,65,0.14)';
+    bctx.fillRect(0, y, W, h * 0.6);
+  }
+
+  // Fine compacted earth crumbs, dry loam speckles & scattered tiny Chiltern flint grit
+  for (let i = 0; i < 8500; i++) {
     const x = rand() * W;
     const y = rand() * H;
-    const s = 1 + rand() * 2.8;
-    const v = 90 + Math.round(rand() * 115);
-    ctx.fillStyle = `rgb(${v},${v - 5},${v - 14})`;
+    const s = 1 + rand() * 2.6;
+    const isPebble = rand() < 0.08;
+    if (isPebble) {
+      const pv = 135 + Math.round(rand() * 65);
+      ctx.fillStyle = `rgb(${pv},${pv - 10},${pv - 24})`;
+      bctx.fillStyle = '#d8d8d8';
+    } else {
+      const d = Math.round((rand() - 0.5) * 48);
+      ctx.fillStyle = `rgb(${132 + d},${106 + Math.round(d * 0.85)},${76 + Math.round(d * 0.7)})`;
+      const bv = Math.max(30, Math.min(220, 122 + d * 2));
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+    }
     ctx.fillRect(x, y, s, s);
-
-    const bv = 90 + Math.round(rand() * 140);
-    bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
     bctx.fillRect(x, y, s, s);
   }
 
@@ -513,6 +613,165 @@ function createFlagstoneSet(seed = 404) {
     map: configureTex(colC, 1, 1, true),
     bumpMap: configureTex(bumpC, 1, 1, false)
   };
+}
+
+// 5B. Historic Princes Risborough Pavement: Central Strip of Weathered Paving Bricks Flanked by Cobbles on Both Sides & Granite Curb!
+function createBrickCobblePavementSet(seed = 412) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const roughC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rctx = roughC.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Dark earthy/sandy bedding mortar base
+  ctx.fillStyle = '#4e463b';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#202020';
+  bctx.fillRect(0, 0, W, H);
+  rctx.fillStyle = '#ececec';
+  rctx.fillRect(0, 0, W, H);
+
+  // Helper: fill a horizontal cobble band (y0..y1) with authentic rounded Denner Hill cobbles / setts
+  const drawCobbleBand = (y0, y1, rows) => {
+    const bandH = y1 - y0;
+    const rh = bandH / rows;
+    for (let r = 0; r < rows; r++) {
+      const y = y0 + r * rh;
+      let x = (r % 2) * -14;
+      while (x < W) {
+        const sw = 24 + rand() * 14;
+        const sh = rh - 5;
+        const gx = x + 2.5;
+        const gy = y + 2.5;
+        const tone = 122 + Math.round((rand() - 0.5) * 46);
+        const warm = Math.round((rand() - 0.35) * 20);
+        const col = `rgb(${tone + warm}, ${tone + Math.round(warm * 0.5)}, ${tone - 6})`;
+
+        const drawStone = (ox) => {
+          const sx = gx + ox;
+          ctx.fillStyle = col;
+          ctx.beginPath();
+          ctx.roundRect(sx, gy, sw - 4.5, sh, 7);
+          ctx.fill();
+          ctx.fillStyle = 'rgba(248, 240, 224, 0.22)';
+          ctx.beginPath();
+          ctx.roundRect(sx + 2, gy + 1.5, Math.max(2, sw - 9), Math.max(2, sh * 0.42), 5);
+          ctx.fill();
+
+          const bv = 165 + Math.round((rand() - 0.5) * 45);
+          bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+          bctx.beginPath();
+          bctx.roundRect(sx + 1, gy + 1, Math.max(2, sw - 6.5), Math.max(2, sh - 2), 6);
+          bctx.fill();
+
+          const rv = 172 + Math.round((rand() - 0.5) * 32);
+          rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+          rctx.fillRect(sx, gy, sw - 4.5, sh);
+        };
+
+        drawStone(0);
+        if (gx + sw > W) drawStone(-W);
+        if (gx < 0) drawStone(W);
+        x += sw;
+      }
+    }
+  };
+
+  // Band 1 (v = 0.91..1.00, y = 0..46): Dressed pale-grey granite curbstone top edge
+  const curbBlocks = 4;
+  const curbW = W / curbBlocks;
+  for (let c = 0; c < curbBlocks; c++) {
+    const bx = c * curbW;
+    const lum = 158 + Math.round((rand() - 0.5) * 20);
+    ctx.fillStyle = `rgb(${lum + 4}, ${lum + 1}, ${lum - 7})`;
+    ctx.fillRect(bx + 2, 2, curbW - 4, 41);
+    ctx.fillStyle = 'rgba(255, 250, 238, 0.22)';
+    ctx.fillRect(bx + 3, 3, curbW - 6, 10);
+    bctx.fillStyle = '#dcdcdc';
+    bctx.fillRect(bx + 2, 2, curbW - 4, 41);
+    rctx.fillStyle = '#c8c8c8';
+    rctx.fillRect(bx + 2, 2, curbW - 4, 41);
+  }
+
+  // Band 2 (v = 0.71..0.91, y = 46..150): Street-side cobbles
+  drawCobbleBand(46, 150, 4);
+
+  // Band 3 (v = 0.24..0.71, y = 150..388): Central strip of weathered Edwardian red/russet paving bricks!
+  // Sandy mortar bed for brick walkway
+  ctx.fillStyle = '#7f7565';
+  ctx.fillRect(0, 150, W, 238);
+  bctx.fillStyle = '#484848';
+  bctx.fillRect(0, 150, W, 238);
+
+  const drawBrick = (x, y, bw, bh) => {
+    const isClinker = rand() < 0.14;
+    const shift = Math.round((rand() - 0.5) * 26);
+    const r = isClinker ? 104 + shift : 162 + shift;
+    const g = isClinker ? 68 + Math.round(shift * 0.7) : 84 + Math.round(shift * 0.65);
+    const b = isClinker ? 54 + Math.round(shift * 0.6) : 58 + Math.round(shift * 0.5);
+    const col = `rgb(${Math.max(40, Math.min(220, r))},${Math.max(30, Math.min(180, g))},${Math.max(25, Math.min(150, b))})`;
+
+    const paint = (ox) => {
+      const bx = x + ox;
+      ctx.fillStyle = col;
+      ctx.fillRect(bx + 1.5, y + 1.5, bw - 3, bh - 3);
+      ctx.fillStyle = 'rgba(248, 224, 198, 0.14)';
+      ctx.fillRect(bx + 2.5, y + 2, bw - 5, Math.max(2, bh * 0.3));
+      const bv = 190 + Math.round((rand() - 0.5) * 28);
+      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
+      bctx.fillRect(bx + 1.5, y + 1.5, bw - 3, bh - 3);
+      const rv = 196 + Math.round((rand() - 0.5) * 24);
+      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
+      rctx.fillRect(bx + 1.5, y + 1.5, bw - 3, bh - 3);
+    };
+    paint(0);
+    if (x + bw > W) paint(-W);
+    if (x < 0) paint(W);
+  };
+
+  // Neat brick border edging courses flanking the central brick strip
+  const edgeCount = 12;
+  const edgeW = W / edgeCount;
+  for (let c = 0; c < edgeCount; c++) {
+    drawBrick(c * edgeW, 151, edgeW, 24);
+    drawBrick(c * edgeW, 363, edgeW, 24);
+  }
+
+  // 6 running-bond courses of paving bricks down the center of the walkway
+  const brickRows = 6;
+  const brickY0 = 176;
+  const brickH = (362 - brickY0) / brickRows;
+  const brickCols = 8;
+  const brickW = W / brickCols;
+  for (let r = 0; r < brickRows; r++) {
+    const off = (r % 2) * (brickW * 0.5);
+    for (let c = 0; c < brickCols; c++) {
+      drawBrick(c * brickW + off, brickY0 + r * brickH, brickW, brickH);
+    }
+  }
+
+  // Band 4 (v = 0.00..0.24, y = 388..512): Building-side cobbles
+  drawCobbleBand(388, 512, 4);
+
+  // Subtle foot-traffic patina & dust speckle across the entire pavement
+  for (let i = 0; i < 3200; i++) {
+    const x = rand() * W, y = rand() * H;
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(38, 32, 24, 0.11)' : 'rgba(235, 224, 202, 0.09)';
+    ctx.fillRect(x, y, 2.5, 2.5);
+  }
+
+  const map = configureTex(colC, 1, 1, true);
+  const bumpMap = configureTex(bumpC, 1, 1, false);
+  const roughnessMap = configureTex(roughC, 1, 1, false);
+  // Repeat along footpath length (U), clamp cleanly across wall-to-curb width (V)!
+  for (const t of [map, bumpMap, roughnessMap]) {
+    t.wrapS = THREE.RepeatWrapping;
+    t.wrapT = THREE.ClampToEdgeWrapping;
+  }
+  return { map, bumpMap, roughnessMap };
 }
 
 // 6. Half-Timbered Tudor Brick-Nogging Wall (Twin-gabled cottages in Photo 1!)
@@ -1236,29 +1495,34 @@ function createClockFaceTex() {
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
   for (let i = 0; i < 12; i++) {
-    const a = (i / 12) * Math.PI * 2 - Math.PI / 2;
-    const nx = cx + Math.cos(a) * (r - 56);
-    const ny = cy + Math.sin(a) * (r - 56);
-    ctx.fillText(numerals[i], nx, ny);
+    const theta = (i / 12) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(theta);
+    // Radially oriented Roman numerals (bases pointing inward toward center; VI upside down at 6 o'clock)
+    ctx.fillText(numerals[i], 0, -(r - 58));
+    ctx.restore();
   }
 
-  // Clock hands (~4:10 Golden Hour!)
-  ctx.strokeStyle = '#f0d68a';
-  ctx.lineCap = 'round';
-  ctx.lineWidth = 14;
-  ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(0.6) * (r * 0.48), cy + Math.sin(0.6) * (r * 0.48));
-  ctx.stroke();
+  // Subtle golden minute chapter ticks around the dial perimeter
+  ctx.strokeStyle = '#c8a656';
+  for (let m = 0; m < 60; m++) {
+    const isHour = m % 5 === 0;
+    const a = (m / 60) * Math.PI * 2;
+    ctx.save();
+    ctx.translate(cx, cy);
+    ctx.rotate(a);
+    ctx.lineWidth = isHour ? 5 : 2;
+    ctx.beginPath();
+    ctx.moveTo(0, -(r - 24));
+    ctx.lineTo(0, -(r - (isHour ? 11 : 16)));
+    ctx.stroke();
+    ctx.restore();
+  }
 
-  ctx.lineWidth = 9;
+  // Dial rendered without static painted hands — live 3D gilded hands in marketHall.js show real local time!
   ctx.beginPath();
-  ctx.moveTo(cx, cy);
-  ctx.lineTo(cx + Math.cos(-0.5) * (r * 0.72), cy + Math.sin(-0.5) * (r * 0.72));
-  ctx.stroke();
-
-  ctx.beginPath();
-  ctx.arc(cx, cy, 14, 0, Math.PI * 2);
+  ctx.arc(cx, cy, 12, 0, Math.PI * 2);
   ctx.fillStyle = '#d4b362';
   ctx.fill();
 
@@ -1373,6 +1637,7 @@ export function createMaterialLibrary() {
   const cobble = createCobbleSet(202);
   const marketGround = createMarketGroundSet(303);
   const flagstone = createFlagstoneSet(404);
+  const brickCobblePavement = createBrickCobblePavementSet(412);
   const halfTimber = createHalfTimberSet(505);
   const herringboneBrick = createHerringboneBrickSet(509);
   const woodDark = createWoodSet({ seed: 606, baseR: 72, baseG: 50, baseB: 35 });
@@ -1437,23 +1702,40 @@ export function createMaterialLibrary() {
     return mat;
   };
 
-  // Materials whose emissive intensity can be boosted smoothly at Dusk/Gaslight mode!
+  // Semi-transparent reflective Edwardian window glass (lets warm dim interiors & parallax show softly through!)
   const windowGlassSash = new THREE.MeshStandardMaterial({
     map: sashGlassMap,
+    color: new THREE.Color('#c6e0f0'),
     emissive: new THREE.Color('#ffaa44'),
     emissiveMap: sashGlassEmissive,
-    emissiveIntensity: 0.14,
-    roughness: 0.14,
-    metalness: 0.25
+    emissiveIntensity: 0.10,
+    transparent: true,
+    opacity: 0.48,
+    roughness: 0.08,
+    metalness: 0.28,
+    depthWrite: false
   });
 
   const windowGlassDiamond = new THREE.MeshStandardMaterial({
     map: diamondGlassMap,
+    color: new THREE.Color('#c2d8e8'),
     emissive: new THREE.Color('#ff9d3b'),
     emissiveMap: diamondGlassEmissive,
-    emissiveIntensity: 0.18,
-    roughness: 0.18,
-    metalness: 0.22
+    emissiveIntensity: 0.12,
+    transparent: true,
+    opacity: 0.52,
+    roughness: 0.10,
+    metalness: 0.26,
+    depthWrite: false
+  });
+
+  // Soft warm dimly-lit Edwardian room interior seen behind semi-transparent window glass
+  const windowInteriorBacking = new THREE.MeshStandardMaterial({
+    color: '#3f3429',
+    emissive: new THREE.Color('#d89a52'),
+    emissiveIntensity: 0.14,
+    roughness: 0.90,
+    metalness: 0.02
   });
 
   // Procedural furrowed bark & 3-tone semi-transparent botanical leaf sprig materials
@@ -1687,10 +1969,20 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, clayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, clayTile, slateTile, cobble, marketGround, flagstone, brickCobblePavement, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,
+
+    // Continuous curved pavement material: central weathered red-brick strip flanked by cobbles & granite curb!
+    pavementRibbon: new THREE.MeshStandardMaterial({
+      map: brickCobblePavement.map,
+      bumpMap: brickCobblePavement.bumpMap,
+      bumpScale: 0.045,
+      roughnessMap: brickCobblePavement.roughnessMap,
+      roughness: 0.90,
+      metalness: 0.02
+    }),
 
     // Shared standard materials
     brickRed: makeScaledBrick(brickRed, 2, 2),
@@ -1752,8 +2044,11 @@ export function createMaterialLibrary() {
       metalness: 0.04
     }),
     woodGreen: new THREE.MeshStandardMaterial({
-      color: '#2a4031',
-      roughness: 0.75,
+      map: woodDark.map,
+      bumpMap: woodDark.bumpMap,
+      bumpScale: 0.032,
+      color: '#426b4e',
+      roughness: 0.72,
       metalness: 0.04
     }),
     ironDark: new THREE.MeshStandardMaterial({
@@ -1811,6 +2106,7 @@ export function createMaterialLibrary() {
 
     windowGlassSash,
     windowGlassDiamond,
+    windowInteriorBacking,
     lampGlowMat,
 
     clockFace: new THREE.MeshStandardMaterial({
@@ -1856,10 +2152,54 @@ export function createMaterialLibrary() {
       roughness: 0.84,
       metalness: 0.02
     }),
+    signPostOfficeFascia: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['PRINCES RISBOROUGH'], {
+        w: 768, h: 128, bg: '#27221d', border: '#a49272',
+        textColor: '#efe7d2', fontMain: 'bold 48px Georgia, serif', weathered: true
+      }),
+      roughness: 0.78,
+      metalness: 0.04
+    }),
+    signPostOfficeCrest: new THREE.MeshStandardMaterial({
+      map: createPostOfficeCrestTex(),
+      transparent: true,
+      alphaTest: 0.15,
+      roughness: 0.78,
+      metalness: 0.04
+    }),
+    signPostOfficeWindow: new THREE.MeshStandardMaterial({
+      map: createPostOfficeWindowTex(),
+      transparent: true,
+      roughness: 0.35,
+      metalness: 0.1
+    }),
+    signPostOfficeNotice: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['POST OFFICE', 'HOURS OF BUSINESS'], {
+        w: 256, h: 160, bg: '#eee8d8', border: '#2e2924',
+        textColor: '#221d18', fontMain: 'bold 26px Georgia, serif', fontSub: '600 18px Georgia, serif', weathered: true
+      }),
+      roughness: 0.85
+    }),
     signMarketSquare: new THREE.MeshStandardMaterial({
       map: createSignTexture(['MARKET SQUARE'], {
         w: 512, h: 112, bg: '#f2eee4', border: '#2e2b27',
         textColor: '#1f1d1a', fontMain: 'bold 46px Georgia, serif', weathered: true
+      }),
+      roughness: 0.78,
+      metalness: 0.04
+    }),
+    signCommercialHotel: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['COMMERCIAL', 'HOTEL'], {
+        w: 512, h: 200, bg: '#26201b', border: '#9c8b6d',
+        textColor: '#ece4d0', fontMain: 'bold 54px Georgia, serif', fontSub: 'bold 52px Georgia, serif', weathered: true
+      }),
+      roughness: 0.80,
+      metalness: 0.04
+    }),
+    signHangingInn: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['GEORGE', '& DRAGON'], {
+        w: 256, h: 256, bg: '#2b241e', border: '#c4b18e',
+        textColor: '#eee5d2', fontMain: 'bold 38px Georgia, serif', fontSub: 'bold 30px Georgia, serif', weathered: true
       }),
       roughness: 0.78,
       metalness: 0.04

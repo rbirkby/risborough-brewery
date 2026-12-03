@@ -87,15 +87,21 @@ export const VIEWPOINTS = [
     radius: 185,
     theta: 0.0,
     phi: 0.34
+  },
+  {
+    id: 'grandtour',
+    name: 'Grand Tour',
+    subtitle: 'Aerial overview → Market Hall & W. M. Harris → Lion Brewery → Stable Yard → Return & repeat',
+    mode: 'tour'
   }
 ];
 
-export function createWalkerController(camera, domElement, colliders, onViewChange) {
+export function createWalkerController(camera, domElement, colliders, onViewChange, tourCallbacks = {}) {
   const EYE_HEIGHT = 1.70;
   const WALK_SPEED = 5.4;
   const RUN_SPEED = 9.8;
 
-  let mode = 'walk'; // 'walk' | 'aerial'
+  let mode = 'walk'; // 'walk' | 'aerial' | 'tour'
   let yaw = 0;
   let pitch = 0;
   let bobTimer = 0;
@@ -108,6 +114,308 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   // Smooth transition state between viewpoints
   let transition = null;
+
+  // =========================================================================
+  // CINEMATIC GRAND TOUR TIMELINE (Continuous C2 Splines + Steadicam Damping:
+  // Aerial → Market Hall / W. M. Harris → Brewery Yard → Stable Yard [gates open!]
+  // → Return → Aerial 5s pause on subsequent loops → Repeat)
+  // =========================================================================
+  const AERIAL_POS = new THREE.Vector3(14.0, 88.0, 52.0);
+  const AERIAL_LOOK = new THREE.Vector3(18.0, 2.0, -12.0);
+  const MS_START_POS = new THREE.Vector3(-12.2, 1.75, 4.2);
+  const MS_START_LOOK = new THREE.Vector3(-7.5, 3.2, -3.5);
+  const LION_APPROACH_POS = new THREE.Vector3(9.5, 1.75, -9.8);
+  const LION_APPROACH_LOOK = vBrew(0.0, 3.6, 0.0);
+  const STABLE_CENTER_POS = vStables(10.8, 1.78, 10.6);
+  const STABLE_ARRIVE_LOOK = vStables(11.5, 2.0, -0.5);
+  const STABLE_EXIT_LOOK = vStables(-1.5, 1.85, 12.75);
+  const MS_RETURN_POS = new THREE.Vector3(4.2, 1.85, -3.5);
+  const MS_RETURN_LOOK = new THREE.Vector3(-4.0, 3.6, -1.5);
+
+  const makeCurve = (pts) => new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+  const smoothstep = (e0, e1, x) => {
+    const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
+    return t * t * (3 - 2 * t);
+  };
+  const easeInOutSine = (t) => 0.5 - 0.5 * Math.cos(Math.PI * t);
+
+  // Build a smooth C1-continuous time-warp lookup table mapping normalized time [0..1] -> curve u [0..1]
+  // according to a smooth desired speed profile speedFn(u) (faster during high flight, calm walking pace on ground!)
+  const buildSmoothWarp = (speedFn, samples = 240) => {
+    const cumTime = [0];
+    for (let i = 1; i <= samples; i++) {
+      const uMid = (i - 0.5) / samples;
+      const spd = Math.max(0.08, speedFn(uMid));
+      cumTime.push(cumTime[i - 1] + (1 / samples) / spd);
+    }
+    const total = cumTime[samples];
+    for (let i = 0; i <= samples; i++) cumTime[i] /= total;
+    return (tNorm) => {
+      const t = Math.max(0, Math.min(1, tNorm));
+      let lo = 0, hi = samples;
+      while (lo + 1 < hi) {
+        const mid = (lo + hi) >> 1;
+        if (cumTime[mid] <= t) lo = mid;
+        else hi = mid;
+      }
+      const span = cumTime[hi] - cumTime[lo] || 1;
+      const frac = (t - cumTime[lo]) / span;
+      return (lo + frac) / samples;
+    };
+  };
+
+  // Compute approximate arc-length fraction u in [0..1] of a waypoint index along a polyline
+  const waypointFraction = (pts, idx) => {
+    let total = 0, atIdx = 0;
+    for (let i = 1; i < pts.length; i++) {
+      const d = pts[i].distanceTo(pts[i - 1]);
+      total += d;
+      if (i <= idx) atIdx += d;
+    }
+    return total > 0 ? atIdx / total : 0;
+  };
+
+  // ONE unified C2-continuous outbound path: Aerial -> Descent -> Market Hall (W. M. Harris side) -> Lion Arch -> Brewery Yard -> Back Lane -> Stable Yard!
+  const outboundPosPts = [
+    AERIAL_POS,                               // 0: Aerial overview
+    new THREE.Vector3(-2.0, 44.0, 28.0),      // 1: Mid descent
+    new THREE.Vector3(-10.5, 13.0, 14.0),     // 2: Low descent into Market Square
+    MS_START_POS,                             // 3: Ground arrival SW of Market Hall
+    new THREE.Vector3(-11.8, 1.75, -1.0),     // 4: Between Market Hall & Stratfords
+    new THREE.Vector3(-10.2, 1.75, -5.6),     // 5: Passing W. M. Harris entrance & horse trap
+    new THREE.Vector3(-6.2, 1.75, -10.2),     // 6: Passing Princes Risborough Post Office
+    new THREE.Vector3(1.5, 1.75, -11.6),      // 7: Rounding NE side of Market Hall
+    LION_APPROACH_POS,                        // 8: Facing Lion Brewery Archway
+    vBrew(0.0, 1.75, 0.0),                    // 9: Entering Lion Arch
+    vBrew(14.0, 1.75, 0.2),                   // 10: Past Flower Garden
+    vBrew(23.5, 1.75, -0.8),                  // 11: Brewery Yard
+    vBrew(30.5, 1.75, -2.8),                  // 12: Passing Brewery Dray Cart
+    vBrew(39.5, 1.75, -2.5),                  // 13: Passing Copper Room & Brewhouse
+    vBrew(49.0, 1.75, -2.0),                  // 14: Past 4-story Brewhouse Tower
+    vBrew(60.0, 1.75, -1.4),                  // 15: Past Offices & Mash Tun
+    vBrew(69.5, 1.75, -0.5),                  // 16: Approaching Back Lane passage (gates open!)
+    vBrew(75.5, 1.75, -0.1),                  // 17: Exiting Brewery Back Lane passage
+    vBrew(80.2, 1.75, -0.1),                  // 18: Crossing Back Lane toward open Stable Gates
+    vStables(3.8, 1.75, 12.5),                // 19: Stepping through Stable Yard gates
+    STABLE_CENTER_POS                         // 20: Center of Stable Yard
+  ];
+  const outboundLookPts = [
+    AERIAL_LOOK,
+    new THREE.Vector3(4.0, 5.5, -5.5),
+    new THREE.Vector3(-6.5, 3.6, -4.0),
+    MS_START_LOOK,
+    new THREE.Vector3(-13.8, 2.0, -7.8),      // W. M. Harris entrance & horse trap
+    new THREE.Vector3(-12.6, 2.2, -9.2),      // Post Office bow window & doorway sign
+    new THREE.Vector3(-3.0, 3.0, -14.5),      // Commercial Hotel & Duke St corner
+    new THREE.Vector3(11.5, 3.4, -13.0),      // Sweeping toward Lion Arch
+    LION_APPROACH_LOOK,
+    vBrew(16.0, 2.5, 0.0),
+    vBrew(28.0, 2.6, -0.2),
+    vBrew(36.0, 3.2, 0.0),
+    vBrew(44.0, 4.0, -0.2),
+    vBrew(52.0, 4.2, -0.5),
+    vBrew(62.0, 3.0, -0.6),
+    vBrew(72.0, 2.2, -0.3),
+    vStables(-0.3, 1.8, 12.75),               // Watching Stable Yard gates swing open!
+    vStables(4.5, 1.9, 12.2),
+    vStables(10.0, 2.0, 10.5),
+    vStables(11.2, 2.0, 4.0),
+    STABLE_ARRIVE_LOOK
+  ];
+
+  const uGroundStart = waypointFraction(outboundPosPts, 3);
+  const uLionStart = waypointFraction(outboundPosPts, 8);
+  const uStableGateTrigger = waypointFraction(outboundPosPts, 15);
+
+  const outboundWarp = buildSmoothWarp((u) => {
+    // Gentle ease-in out of Aerial View, brisk smooth aerial descent, calm ground walking pace, soft ease-out into Stable Yard!
+    const startRamp = 0.25 + 0.75 * smoothstep(0.0, 0.06, u);
+    const aerialBoost = 1.0 + 1.85 * (1.0 - smoothstep(uGroundStart * 0.55, uGroundStart * 1.08, u));
+    const endRamp = 0.22 + 0.78 * (1.0 - smoothstep(0.92, 1.0, u));
+    return startRamp * aerialBoost * endRamp;
+  });
+
+  // ONE unified C2-continuous return path: Stable Yard -> Stable Gates -> Back Lane -> Brewery Yard ->
+  // Lion Arch -> Market Square -> Sweeping look down Church Street (Old Vicarage climbers on the right!) -> Smooth Aerial Rise!
+  const returnPosPts = [
+    STABLE_CENTER_POS,                        // 0: Departing Stable Yard
+    vStables(3.8, 1.75, 12.5),                // 1: Exiting Stable Yard gates
+    vBrew(80.2, 1.75, -0.1),                  // 2: Back Lane
+    vBrew(75.5, 1.75, -0.1),                  // 3: Re-entering Brewery passage
+    vBrew(69.5, 1.75, -0.5),                  // 4: Inside Brewery Yard (gates close gently!)
+    vBrew(60.0, 1.75, -1.4),                  // 5
+    vBrew(49.0, 1.75, -2.0),                  // 6
+    vBrew(39.5, 1.75, -2.5),                  // 7
+    vBrew(30.5, 1.75, -2.8),                  // 8
+    vBrew(23.5, 1.75, -0.8),                  // 9
+    vBrew(14.0, 1.75, 0.2),                   // 10
+    vBrew(0.0, 1.75, 0.0),                    // 11: Exiting Lion Arch
+    LION_APPROACH_POS,                        // 12: Emerging back into Market Square
+    new THREE.Vector3(8.4, 1.80, 3.8),        // 13: Sweeping cleanly past Market Hall's SE side
+    new THREE.Vector3(2.2, 1.85, 11.8),       // 14: Entering south side of Market Square
+    new THREE.Vector3(-5.8, 1.88, 15.2),      // 15: Framing Church Street with The Old Vicarage climbers on the right!
+    new THREE.Vector3(-12.2, 1.95, 16.8),     // 16: Lingering look straight down Church Street before rising
+    new THREE.Vector3(-6.5, 16.0, 26.0),      // 17: Smooth curved climb out of Market Square
+    new THREE.Vector3(4.5, 48.0, 40.0),       // 18: Mid aerial rise
+    AERIAL_POS                                // 19: Aerial overview
+  ];
+  const returnLookPts = [
+    STABLE_EXIT_LOOK,
+    vBrew(74.0, 2.0, -0.2),
+    vBrew(66.0, 2.2, -0.4),
+    vBrew(58.0, 2.5, -0.8),
+    vBrew(48.0, 2.8, -1.2),
+    vBrew(40.0, 3.0, -1.2),
+    vBrew(30.0, 2.6, -0.8),
+    vBrew(20.0, 2.4, -0.2),
+    vBrew(10.0, 2.4, 0.0),
+    vBrew(0.0, 2.6, 0.0),
+    vBrew(-6.0, 2.8, 0.0),
+    new THREE.Vector3(1.0, 3.2, -2.0),
+    new THREE.Vector3(-5.5, 3.4, 2.0),
+    new THREE.Vector3(-18.0, 3.4, 9.5),       // Sweeping onto The Old Vicarage (climbers) & Church St
+    new THREE.Vector3(-34.0, 3.4, 18.5),      // Looking down Church Street with Old Vicarage climbers on the right!
+    new THREE.Vector3(-54.0, 3.5, 27.5),      // Full Church Street vista (climbers on right, Church End ahead!)
+    new THREE.Vector3(-56.0, 3.6, 28.5),      // Holding the Church Street vista gently as climb begins
+    new THREE.Vector3(-14.0, 4.5, 10.0),
+    new THREE.Vector3(8.0, 3.0, -5.0),
+    AERIAL_LOOK
+  ];
+
+  const uReturnCloseGates = waypointFraction(returnPosPts, 5);
+  const uReturnChurchStVista = waypointFraction(returnPosPts, 14);
+  const uReturnRiseStart = waypointFraction(returnPosPts, 16);
+
+  const returnWarp = buildSmoothWarp((u) => {
+    const startRamp = 0.22 + 0.78 * smoothstep(0.0, 0.06, u);
+    // Slight unhurried slow-down while gazing down Church Street before smoothly accelerating up into the Aerial View!
+    const churchStPause = 1.0 - 0.35 * smoothstep(uReturnChurchStVista - 0.04, uReturnChurchStVista + 0.03, u) * (1.0 - smoothstep(uReturnRiseStart - 0.01, uReturnRiseStart + 0.05, u));
+    const aerialBoost = 1.0 + 1.85 * smoothstep(uReturnRiseStart, Math.min(0.96, uReturnRiseStart + 0.14), u);
+    const endRamp = 0.22 + 0.78 * (1.0 - smoothstep(0.92, 1.0, u));
+    return startRamp * churchStPause * aerialBoost * endRamp;
+  });
+
+  const TOUR_STAGES = [
+    {
+      name: 'outbound',
+      duration: 44.0,
+      warp: outboundWarp,
+      caption: 'Grand Tour — Descending into Market Square toward the Market Hall & W. M. Harris',
+      posCurve: makeCurve(outboundPosPts),
+      lookCurve: makeCurve(outboundLookPts)
+    },
+    {
+      name: 'stableYardLookAround',
+      duration: 11.5,
+      ease: easeInOutSine,
+      caption: 'Grand Tour — Looking around the Stable Yard, Shire Horses & Dray Sheds',
+      posCurve: makeCurve([
+        STABLE_CENTER_POS,
+        vStables(11.7, 1.78, 9.7),
+        vStables(12.0, 1.78, 11.2),
+        STABLE_CENTER_POS
+      ]),
+      lookCurve: makeCurve([
+        STABLE_ARRIVE_LOOK,
+        vStables(21.5, 2.4, 2.2),
+        vStables(25.5, 2.0, 16.5),
+        vStables(10.0, 1.9, 23.0),
+        STABLE_EXIT_LOOK
+      ])
+    },
+    {
+      name: 'returnJourney',
+      duration: 36.0,
+      warp: returnWarp,
+      caption: 'Grand Tour — Returning through the Brewery Yard back into Market Square',
+      posCurve: makeCurve(returnPosPts),
+      lookCurve: makeCurve(returnLookPts)
+    },
+    {
+      name: 'aerialPause',
+      duration: 5.0,
+      caption: 'Grand Tour — Aerial View (pausing 5 seconds before repeating…)',
+      holdPos: AERIAL_POS,
+      holdLook: AERIAL_LOOK
+    }
+  ];
+
+  const tourState = {
+    stageIdx: 0,
+    stageTime: 0,
+    openedStableGatesThisLoop: false,
+    closedStableGatesThisLoop: false,
+    lastCaption: '',
+    lastWasHigh: false
+  };
+  const tmpTourPos = new THREE.Vector3();
+  const tmpTourLook = new THREE.Vector3();
+  const smoothedTourPos = new THREE.Vector3();
+  const smoothedTourLook = new THREE.Vector3();
+  const tmpTourTargetQuat = new THREE.Quaternion();
+
+  function exitTourToManual() {
+    if (mode !== 'tour') return;
+    transition = null;
+    if (camera.position.y > 18) {
+      mode = 'aerial';
+      aerialTarget.copy(AERIAL_LOOK);
+      const off = camera.position.clone().sub(aerialTarget);
+      aerialRadius = Math.max(22, Math.min(220, off.length()));
+      aerialPhi = Math.max(0.18, Math.min(1.38, Math.acos(Math.max(-1, Math.min(1, off.y / aerialRadius)))));
+      aerialTheta = Math.atan2(off.x, off.z);
+    } else {
+      mode = 'walk';
+      euler.setFromQuaternion(camera.quaternion, 'YXZ');
+      yaw = euler.y;
+      pitch = Math.max(-1.25, Math.min(1.25, euler.x));
+    }
+    if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(true, false);
+  }
+
+  function startGrandTour(instant = false) {
+    mode = 'tour';
+    if (document.pointerLockElement === domElement) {
+      document.exitPointerLock();
+    }
+    // Start moving immediately from the initial aerial shot (only pause 5s on subsequent aerial views!)
+    tourState.stageIdx = 0;
+    tourState.stageTime = 0;
+    tourState.openedStableGatesThisLoop = false;
+    tourState.closedStableGatesThisLoop = false;
+    tourState.lastCaption = '';
+    tourState.lastWasHigh = true;
+
+    smoothedTourPos.copy(AERIAL_POS);
+    smoothedTourLook.copy(AERIAL_LOOK);
+
+    // Ensure Lion Arch gates are open and Stable Yard gates start closed so they swing open dramatically on arrival!
+    if (tourCallbacks.setLionGatesOpen) tourCallbacks.setLionGatesOpen(true);
+    if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(false, true);
+    if (tourCallbacks.onDynamicAltitude) tourCallbacks.onDynamicAltitude(true);
+
+    const endQuat = new THREE.Quaternion().setFromRotationMatrix(
+      new THREE.Matrix4().lookAt(AERIAL_POS, AERIAL_LOOK, new THREE.Vector3(0, 1, 0))
+    );
+    if (instant) {
+      camera.position.copy(AERIAL_POS);
+      camera.quaternion.copy(endQuat);
+      transition = null;
+    } else {
+      transition = {
+        t: 0,
+        duration: 0.95,
+        startPos: camera.position.clone(),
+        endPos: AERIAL_POS.clone(),
+        startQuat: camera.quaternion.clone(),
+        endQuat
+      };
+    }
+    if (tourCallbacks.onTourStatus) {
+      tourCallbacks.onTourStatus(TOUR_STAGES[0].caption);
+      tourState.lastCaption = TOUR_STAGES[0].caption;
+    }
+  }
 
   // Input state
   const keys = new Set();
@@ -131,6 +439,17 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   function goToViewpoint(id, instant = false) {
     const vp = VIEWPOINTS.find((v) => v.id === id) || VIEWPOINTS[0];
+
+    if (vp.mode === 'tour') {
+      startGrandTour(instant);
+      if (onViewChange) onViewChange(vp);
+      return;
+    }
+
+    // Leaving Grand Tour: restore Stable Yard gates to open for free exploration
+    if (mode === 'tour' && tourCallbacks.setStableGatesOpen) {
+      tourCallbacks.setStableGatesOpen(true, false);
+    }
 
     if (vp.mode === 'aerial') {
       mode = 'aerial';
@@ -194,6 +513,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   // Keyboard listeners
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (mode === 'tour' && (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD' || e.code.startsWith('Arrow'))) {
+      exitTourToManual();
+    }
     keys.add(e.code);
   });
   window.addEventListener('keyup', (e) => {
@@ -203,6 +525,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   // Mouse drag look + Pointer Lock support
   domElement.addEventListener('mousedown', (e) => {
     if (e.button !== 0) return;
+    if (mode === 'tour') exitTourToManual();
     transition = null;
     isDragging = true;
     lastMouseX = e.clientX;
@@ -241,6 +564,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   // Mouse wheel zoom in Aerial Mode
   domElement.addEventListener('wheel', (e) => {
+    if (mode === 'tour' && camera.position.y > 18) {
+      exitTourToManual();
+    }
     if (mode === 'aerial') {
       e.preventDefault();
       transition = null;
@@ -286,6 +612,91 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
           pitch = transition.endPitch;
         }
         transition = null;
+      }
+      return;
+    }
+
+    if (mode === 'tour') {
+      const stage = TOUR_STAGES[tourState.stageIdx];
+      tourState.stageTime += dt;
+      const rawU = Math.min(1, tourState.stageTime / stage.duration);
+      const u = stage.warp ? stage.warp(rawU) : (stage.ease ? stage.ease(rawU) : rawU);
+
+      const setCaption = (msg) => {
+        if (tourCallbacks.onTourStatus && msg !== tourState.lastCaption) {
+          tourCallbacks.onTourStatus(msg);
+          tourState.lastCaption = msg;
+        }
+      };
+
+      // Contextual live tour captions & Stable Yard gate choreography along the continuous splines
+      if (stage.name === 'outbound') {
+        if (u >= uStableGateTrigger && !tourState.openedStableGatesThisLoop) {
+          tourState.openedStableGatesThisLoop = true;
+          if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(true, false);
+          setCaption('Grand Tour — Opening Stable Yard gates & entering Lot Two');
+        } else if (u >= uLionStart && !tourState.openedStableGatesThisLoop) {
+          setCaption('Grand Tour — Entering Lion Brewery Yard & heading toward the Stable Yard');
+        } else if (u >= uGroundStart && u < uLionStart) {
+          setCaption('Grand Tour — Walking past W. M. Harris, the Post Office & around the Market Hall');
+        }
+      } else if (stage.name === 'returnJourney') {
+        if (u >= uReturnCloseGates && !tourState.closedStableGatesThisLoop) {
+          tourState.closedStableGatesThisLoop = true;
+          if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(false, false);
+        }
+        if (u >= uReturnRiseStart) {
+          setCaption('Grand Tour — Rising back to the Aerial Overview of Princes Risborough');
+        } else if (u >= uReturnChurchStVista) {
+          setCaption('Grand Tour — Looking down Church Street past The Old Vicarage');
+        }
+      }
+
+      if (stage.holdPos) {
+        tmpTourPos.copy(stage.holdPos);
+        tmpTourLook.copy(stage.holdLook);
+      } else {
+        stage.posCurve.getPointAt(u, tmpTourPos);
+        stage.lookCurve.getPointAt(u, tmpTourLook);
+      }
+
+      // Subtle natural walking head-bob fading cleanly in/out only when moving near ground level
+      const bobWeight = stage.holdPos ? 0 : (1 - smoothstep(2.0, 4.5, tmpTourPos.y)) * (stage.name === 'stableYardLookAround' ? 0.25 : 1.0);
+      if (bobWeight > 0.01) {
+        bobTimer += dt * 7.0;
+        tmpTourPos.y += Math.sin(bobTimer) * 0.018 * bobWeight;
+      }
+
+      // Framerate-independent Steadicam damping on position & gaze eliminates every kink or sudden turn!
+      const posAlpha = 1 - Math.exp(-5.8 * dt);
+      const lookAlpha = 1 - Math.exp(-3.4 * dt);
+      smoothedTourPos.lerp(tmpTourPos, posAlpha);
+      smoothedTourLook.lerp(tmpTourLook, lookAlpha);
+
+      camera.position.copy(smoothedTourPos);
+      tmpLookMat.lookAt(smoothedTourPos, smoothedTourLook, new THREE.Vector3(0, 1, 0));
+      tmpTourTargetQuat.setFromRotationMatrix(tmpLookMat);
+      camera.quaternion.slerp(tmpTourTargetQuat, 1 - Math.exp(-4.8 * dt));
+
+      // Keep aerial fog & near-plane dynamically matched to current altitude
+      const isHigh = camera.position.y > 18;
+      if (isHigh !== tourState.lastWasHigh) {
+        tourState.lastWasHigh = isHigh;
+        if (tourCallbacks.onDynamicAltitude) tourCallbacks.onDynamicAltitude(isHigh);
+      }
+
+      // Advance smoothly to next stage (after 5s aerialPause, repeat immediately from outbound!)
+      if (tourState.stageTime >= stage.duration) {
+        tourState.stageTime -= stage.duration;
+        tourState.stageIdx += 1;
+        if (tourState.stageIdx >= TOUR_STAGES.length) {
+          tourState.stageIdx = 0; // Loop straight from 5s aerialPause back into outbound descent!
+          tourState.openedStableGatesThisLoop = false;
+          tourState.closedStableGatesThisLoop = false;
+          if (tourCallbacks.setLionGatesOpen) tourCallbacks.setLionGatesOpen(true);
+          if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(false, true);
+        }
+        setCaption(TOUR_STAGES[tourState.stageIdx].caption);
       }
       return;
     }

@@ -18,11 +18,20 @@ export function buildMarketHall(mats, colliders) {
   const upperH = 2.35;
   const pierSize = 0.68;
 
-  // 1. Stone cobble / flagstone raised platform under the Market Hall & veranda (11.64m x 9.88m)
+  // 1. Cobblestone raised platform under the Market Hall & veranda (11.64m x 9.88m — exact same Denner Hill cobbles as the Brewery Yard!)
   const verW = coreW + 4.00;
   const verD = coreD + 3.70;
-  const plinthMat = mats.makeTiledMat(mats.sets.flagstone, 3, 2.5, 0.85, 0.03);
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.14, verD), plinthMat);
+  const plinthCobbleMat = mats.makeTiledMat(mats.sets.cobble, 3.5, 3.0, 0.82, 0.055).clone();
+  plinthCobbleMat.color = new THREE.Color('#d2c7b2');
+  const plinthMats = [
+    mats.stone,
+    mats.stone,
+    plinthCobbleMat,
+    mats.stone,
+    mats.stone,
+    mats.stone
+  ];
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.14, verD), plinthMats);
   plinth.position.y = 0.07;
   plinth.receiveShadow = true;
   root.add(plinth);
@@ -288,26 +297,67 @@ export function buildMarketHall(mats, colliders) {
   clockBox.position.y = 0.54;
   cupola.add(clockBox);
 
-  // Circular Clock Faces on 4 sides (gold Roman numerals on black!)
+  // Single Circular Clock Face on the Market Square (+Z) front face only (all other 3 faces remain plain dark wood/lead!)
   const clockGeo = new THREE.CircleGeometry(0.46, 24);
   const clockRimGeo = new THREE.TorusGeometry(0.46, 0.04, 8, 24);
-  const faceDirs = [
-    [0, 0.56, 0.70, 0],
-    [0, 0.56, -0.70, Math.PI],
-    [-0.70, 0.56, 0, -Math.PI / 2],
-    [0.70, 0.56, 0, Math.PI / 2]
-  ];
-  for (const [fx, fy, fz, ry] of faceDirs) {
-    const face = new THREE.Mesh(clockGeo, mats.clockFace);
-    face.position.set(fx, fy, fz);
-    face.rotation.y = ry;
-    cupola.add(face);
+  const face = new THREE.Mesh(clockGeo, mats.clockFace);
+  face.position.set(0, 0.56, 0.70);
+  cupola.add(face);
 
-    const rim = new THREE.Mesh(clockRimGeo, mats.ironDark);
-    rim.position.set(fx, fy, fz);
-    rim.rotation.y = ry;
-    cupola.add(rim);
+  const rim = new THREE.Mesh(clockRimGeo, mats.ironDark);
+  rim.position.set(0, 0.56, 0.70);
+  cupola.add(rim);
+
+  // Live 3D Gilded Turret Clock Hands (continuously synced to current local time!)
+  const handGoldMat = new THREE.MeshStandardMaterial({
+    color: '#efd17a',
+    emissive: new THREE.Color('#5a4212'),
+    emissiveIntensity: 0.25,
+    roughness: 0.28,
+    metalness: 0.78
+  });
+
+  const hourHandPivot = new THREE.Group();
+  hourHandPivot.position.set(0, 0.56, 0.713);
+  {
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.275, 0.012), handGoldMat);
+    shaft.position.y = 0.082; // extends from -0.055 (counterweight tail) to +0.22 (tip)
+    hourHandPivot.add(shaft);
+    const spade = new THREE.Mesh(new THREE.ConeGeometry(0.032, 0.068, 4), handGoldMat);
+    spade.position.y = 0.235;
+    spade.scale.set(1, 1, 0.35);
+    hourHandPivot.add(spade);
   }
+  cupola.add(hourHandPivot);
+
+  const minuteHandPivot = new THREE.Group();
+  minuteHandPivot.position.set(0, 0.56, 0.724);
+  {
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.405, 0.010), handGoldMat);
+    shaft.position.y = 0.128; // extends from -0.075 (tail) to +0.33 (tip)
+    minuteHandPivot.add(shaft);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.020, 0.062, 4), handGoldMat);
+    tip.position.y = 0.345;
+    tip.scale.set(1, 1, 0.35);
+    minuteHandPivot.add(tip);
+  }
+  cupola.add(minuteHandPivot);
+
+  const clockCenterBoss = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, 0.024, 12), handGoldMat);
+  clockCenterBoss.rotation.x = Math.PI / 2;
+  clockCenterBoss.position.set(0, 0.56, 0.728);
+  cupola.add(clockCenterBoss);
+
+  const updateClock = () => {
+    const now = new Date();
+    const secs = now.getSeconds() + now.getMilliseconds() / 1000;
+    const mins = now.getMinutes() + secs / 60;
+    const hrs = (now.getHours() % 12) + mins / 60;
+    // Clockwise around +Z facing Market Square is negative rotation.z
+    minuteHandPivot.rotation.z = -(mins / 60) * Math.PI * 2;
+    hourHandPivot.rotation.z = -(hrs / 12) * Math.PI * 2;
+  };
+  updateClock();
 
   // Moulded cornice ledge between clock box and open belfry
   const cShelf = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.12, 1.62), mats.whitePaint);
@@ -397,6 +447,7 @@ export function buildMarketHall(mats, colliders) {
   return {
     group: root,
     lights: [bracketLamp.light],
+    update: updateClock,
     registerColliders: () => {
       root.updateWorldMatrix(true, true);
       root.traverse((child) => {

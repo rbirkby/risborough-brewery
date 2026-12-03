@@ -40,7 +40,7 @@ renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.08;
+renderer.toneMappingExposure = 1.04;
 
 const scene = new THREE.Scene();
 
@@ -51,7 +51,7 @@ const composer = new EffectComposer(renderer);
 composer.addPass(new RenderPass(scene, camera));
 const bloomPass = new UnrealBloomPass(
   new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.24, // strength
+  0.15, // strength
   0.55, // radius
   0.86  // threshold
 );
@@ -146,7 +146,7 @@ const SURVEY_PINS = [
   { pos: stPolyPin(STABLES_PLAN_POLYS.storeRoom, 7.2), title: 'Cart Shed & Corner Store Room', sub: "Two-division sliding-door Cart Shed + Store Room (Loft)" },
   { pos: stPolyPin(STABLES_PLAN_POLYS.coopersShop, 6.2), title: 'o: Sugar, Open, Coopers & Dray Sheds', sub: "Exact 1899 Plan bay order • Curved Yard wall & Grass Garden" },
   { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 16.5, MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & wind cowl' },
-  { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6, SQUARE_BUILDINGS.bank.z), title: 'Capital & Counties Bank', sub: 'NW corner of Market Square & Duke Street' }
+  { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6, SQUARE_BUILDINGS.bank.z), title: 'Commercial Hotel (George & Dragon)', sub: 'NW corner of Market Square & Duke Street' }
 ];
 
 const labelsLayer = document.getElementById('labels-layer');
@@ -397,19 +397,42 @@ const subtitleEl = document.getElementById('view-subtitle');
 const vpListEl = document.getElementById('viewpoints-list');
 let activeVpId = VIEWPOINTS[0].id;
 
-const controller = createWalkerController(camera, canvas, colliders, (vp) => {
-  activeVpId = vp.id;
-  const isAerial = vp.mode === 'aerial';
+const setAerialCameraTuning = (isAerial) => {
   env.setAerialView(isAerial);
   // Raise near clip plane in aerial view for ~10x higher depth-buffer precision (eliminates aerial Z-fighting!)
   camera.near = isAerial ? 2.5 : 0.30;
   camera.far = isAerial ? 950 : 1200;
   camera.updateProjectionMatrix();
-  subtitleEl.textContent = vp.subtitle;
-  document.querySelectorAll('.vp-btn').forEach((btn) => {
-    btn.classList.toggle('active', btn.dataset.vp === vp.id);
-  });
-});
+};
+
+const controller = createWalkerController(
+  camera,
+  canvas,
+  colliders,
+  (vp) => {
+    activeVpId = vp.id;
+    setAerialCameraTuning(vp.mode === 'aerial' || vp.mode === 'tour');
+    subtitleEl.textContent = vp.subtitle;
+    document.querySelectorAll('.vp-btn').forEach((btn) => {
+      btn.classList.toggle('active', btn.dataset.vp === vp.id);
+    });
+  },
+  {
+    setStableGatesOpen: (open, instant = false) => stablesAcrossBackLane.setStableGatesOpen(open, instant),
+    setLionGatesOpen: (open) => {
+      lionArch.setGatesOpen(open);
+      const btn = document.getElementById('btn-gates');
+      if (btn) {
+        btn.textContent = open ? 'Gates: Open' : 'Gates: Closed';
+        btn.classList.toggle('active', !open);
+      }
+    },
+    onTourStatus: (text) => {
+      subtitleEl.textContent = text;
+    },
+    onDynamicAltitude: (isHigh) => setAerialCameraTuning(isHigh)
+  }
+);
 
 // Build Viewpoints Buttons
 VIEWPOINTS.forEach((vp, idx) => {
@@ -500,7 +523,9 @@ window.addEventListener('resize', () => {
 
 // Render first frame synchronously so scene is ready immediately (including headless screenshots!)
 controller.update(0.016);
+marketHall.update();
 lionArch.update(0.016);
+stablesAcrossBackLane.update(0.016, 0.5);
 squareAndMalthouse.update(0.016, 0.5);
 env.update(0.016, 0.5, renderer, bloomPass);
 composer.render();
@@ -540,7 +565,9 @@ function animate() {
   elapsed += dt;
 
   controller.update(dt);
+  marketHall.update();
   lionArch.update(dt);
+  stablesAcrossBackLane.update(dt, elapsed);
   squareAndMalthouse.update(dt, elapsed);
   env.update(dt, elapsed, renderer, bloomPass);
 

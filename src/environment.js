@@ -86,11 +86,11 @@ function createSmokeTexture() {
 export function createEnvironment(scene, mats, gasLights, chimneyTopPos) {
   // 1. Procedural Painterly Atmospheric Sky Dome Shader
   const skyUniforms = {
-    uTopColor: { value: ATMOSPHERES.golden.skyTop.clone() },
-    uMidColor: { value: ATMOSPHERES.golden.skyMid.clone() },
-    uHorizonColor: { value: ATMOSPHERES.golden.skyHorizon.clone() },
-    uSunColor: { value: ATMOSPHERES.golden.sunGlow.clone() },
-    uSunDir: { value: ATMOSPHERES.golden.sunPos.clone().normalize() },
+    uTopColor: { value: ATMOSPHERES.morning.skyTop.clone() },
+    uMidColor: { value: ATMOSPHERES.morning.skyMid.clone() },
+    uHorizonColor: { value: ATMOSPHERES.morning.skyHorizon.clone() },
+    uSunColor: { value: ATMOSPHERES.morning.sunGlow.clone() },
+    uSunDir: { value: ATMOSPHERES.morning.sunPos.clone().normalize() },
     uTime: { value: 0 }
   };
 
@@ -170,12 +170,12 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos) {
   scene.add(skyDome);
 
   // 2. Fog
-  const fog = new THREE.FogExp2(ATMOSPHERES.golden.fogColor, ATMOSPHERES.golden.fogDensity);
+  const fog = new THREE.FogExp2(ATMOSPHERES.morning.fogColor, ATMOSPHERES.morning.fogDensity);
   scene.fog = fog;
 
   // 3. Key Sun Directional Light with crisp high-res PCF Shadows
-  const sunLight = new THREE.DirectionalLight(ATMOSPHERES.golden.sunColor, ATMOSPHERES.golden.sunIntensity);
-  sunLight.position.copy(ATMOSPHERES.golden.sunPos);
+  const sunLight = new THREE.DirectionalLight(ATMOSPHERES.morning.sunColor, ATMOSPHERES.morning.sunIntensity);
+  sunLight.position.copy(ATMOSPHERES.morning.sunPos);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(2048, 2048);
   sunLight.shadow.camera.near = 5;
@@ -190,14 +190,14 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos) {
 
   // Sky/Ground Hemisphere bounce light
   const hemiLight = new THREE.HemisphereLight(
-    ATMOSPHERES.golden.hemiSky,
-    ATMOSPHERES.golden.hemiGround,
-    ATMOSPHERES.golden.hemiIntensity
+    ATMOSPHERES.morning.hemiSky,
+    ATMOSPHERES.morning.hemiGround,
+    ATMOSPHERES.morning.hemiIntensity
   );
   scene.add(hemiLight);
 
   // Subtle architectural bounce fill light from opposite angle
-  const fillLight = new THREE.DirectionalLight(ATMOSPHERES.golden.fillColor, ATMOSPHERES.golden.fillIntensity);
+  const fillLight = new THREE.DirectionalLight(ATMOSPHERES.morning.fillColor, ATMOSPHERES.morning.fillIntensity);
   fillLight.position.set(40, 18, -32);
   scene.add(fillLight);
 
@@ -223,8 +223,8 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos) {
     smokeSprites.push(sp);
   }
 
-  let currentMode = 'golden';
-  let targetPreset = ATMOSPHERES.golden;
+  let currentMode = 'morning';
+  let targetPreset = ATMOSPHERES.morning;
   let aerialFogMult = 1.0;
 
   function setAerialView(isAerial) {
@@ -320,6 +320,9 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos) {
       }
     }
   }
+
+  // Apply Edwardian Morning window emissives & gaslight levels immediately on startup
+  setAtmosphere('morning', true);
 
   return {
     setAtmosphere,

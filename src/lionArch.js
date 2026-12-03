@@ -446,6 +446,10 @@ export function buildLionArchway(mats, colliders) {
       gatesOpen = !gatesOpen;
       return gatesOpen;
     },
+    setGatesOpen: (open) => {
+      gatesOpen = !!open;
+      return gatesOpen;
+    },
     isGatesOpen: () => gatesOpen,
     update: (dt) => {
       const target = gatesOpen ? openAngle : 0.0;

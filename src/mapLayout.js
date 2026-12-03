@@ -302,15 +302,15 @@ export const OSM_MARKET_REAR_POLYS = {
 // West, North-West & South Market Square buildings mapped 1:1 to exact modern OSM positions, sizes & angles;
 // East side (Lion Brewery, frontCottages, High St East, Duke St East) preserved untouched for 1914 Brewery!
 export const SQUARE_BUILDINGS = {
-  // NW Market Square frontage (Duke St corner SW to Church Street) — exact OSM geometry!
+  // NW Market Square frontage (Duke St corner SW to Church Street) — exact zero-gap historic frontage!
   bank: { x: -2.28, z: -22.67, rotY: 0.765, w: 13.31, d: 6.53 },
-  bankLink: { x: -11.52, z: -15.41, rotY: 0.727, w: 10.40, d: 8.45 },
-  tudor: { x: -21.19, z: -6.00, rotY: 0.739, w: 11.82, d: 7.39 },
+  bankLink: { x: -11.537, z: -15.346, rotY: 0.7326, w: 10.468, d: 8.45 },
+  tudor: { x: -20.307, z: -6.743, rotY: 0.7326, w: 14.08, d: 7.39 },
   ivy: { x: -24.30, z: 8.50, rotY: 0.768, w: 15.34, d: 7.30 },
   radhuniGable: { x: -31.85, z: 13.57, rotY: 0.335, w: 6.71, d: 6.20 },
   radhuniCott: { x: -42.06, z: 16.89, rotY: 0.330, w: 14.82, d: 8.83 },
-  // Creeper-clad whitewashed front-gabled cottage facing straight back up Church Street at the bend (exact Francis Frith photo!)
-  churchEndGable: { x: -67.50, z: 35.20, rotY: 1.25, w: 7.80, d: 11.20 },
+  // Creeper-clad whitewashed front-gabled cottage facing straight back ENE up Church Street at the bend (exact Francis Frith photo!)
+  churchEndGable: { x: -67.00, z: 32.80, rotY: 1.89, w: 7.80, d: 11.20 },
 
   // East frontage of Market Square / High Street (flush with Lion Arch south pier; exact proportions from historic photos!)
   frontCottages: { ...mapToWorld(550, 240), rotY: -1.07, w: 13.8, d: 6.6 },
@@ -404,21 +404,114 @@ export const ROAD_POLYGONS_PX = {
   ]
 };
 
-// Raised flagstone sidewalk strips aligned to dotted pavement lines on the 1910s OS map
+// Helper: generate a raised stone flagstone pavement flush along the front (+Z) face of any building!
+function makeFrontPavement(b, depth = 2.0, frontOffset = 0.0, extraW = 0.8) {
+  const nx = Math.sin(b.rotY);
+  const nz = Math.cos(b.rotY);
+  const dist = b.d / 2 + frontOffset + depth / 2;
+  return {
+    x: b.x + nx * dist,
+    z: b.z + nz * dist,
+    rotY: b.rotY,
+    w: b.w + extraW,
+    d: depth
+  };
+}
+
+// Raised flagstone pavements running cleanly in front of EVERY building around Market Square, Duke St, High St & Church St!
 export const SIDEWALKS = [
-  // NW Market Square (Bank, Link Building & Stratfords; stops cleanly before The Old Vicarage projecting flank)
-  { ...osmToWorld(455, 198), rotY: 0.74, w: 34.0, d: 2.1 },
-  // East side of Market Square / High Street (Front Cottages, 439, 436)
-  { ...mapToWorld(546, 251), rotY: -1.07, w: 17.5, d: 2.1 },
-  { ...mapToWorld(588, 321), rotY: -1.02, w: 22.0, d: 2.1 },
-  { ...mapToWorld(632, 389), rotY: -1.00, w: 19.0, d: 2.1 },
-  // Duke Street West & East sidewalks
-  { ...mapToWorld(464, 80), rotY: 1.72, w: 42.0, d: 1.7 },
-  { ...mapToWorld(509, 78), rotY: -1.49, w: 42.0, d: 1.7 },
-  // South side of Market Square (Town Farm, Whiteleaf, Fish & Chips)
-  { ...osmToWorld(412, 562), rotY: Math.PI + 0.08, w: 30.0, d: 2.1 },
-  // High Street West sidewalk (544 & 555)
-  { ...mapToWorld(526, 405), rotY: 2.38, w: 28.0, d: 2.0 }
+  // NW Market Square & Church Street North (Bank, Bank Link, Stratfords, The Old Vicarage, Radhuni gable & jettied cottages, Church End gable)
+  makeFrontPavement(SQUARE_BUILDINGS.bank, 2.2, 0.0, 1.2),
+  makeFrontPavement(SQUARE_BUILDINGS.bankLink, 2.2, 0.0, 1.2),
+  makeFrontPavement(SQUARE_BUILDINGS.tudor, 2.5, 0.0, 1.2),
+  makeFrontPavement(SQUARE_BUILDINGS.ivy, 1.95, 2.22, 1.6),
+  makeFrontPavement(SQUARE_BUILDINGS.radhuniGable, 2.1, 0.0, 1.0),
+  makeFrontPavement(SQUARE_BUILDINGS.radhuniCott, 2.1, 0.0, 1.0),
+  makeFrontPavement(SQUARE_BUILDINGS.churchEndGable, 2.0, 0.0, 1.4),
+  // East side of Market Square & High Street East (Manager's Residence + curved wall, Front Cottages right of Lion Arch, High St East 439 & 436)
+  { x: 11.78, z: -22.25, rotY: -1.356, w: 13.4, d: 2.1 },
+  makeFrontPavement(SQUARE_BUILDINGS.frontCottages, 2.55, 0.0, 0.9),
+  ...SQUARE_BUILDINGS.highStEast.map((b) => makeFrontPavement(b, 2.1, 0.0, 0.8)),
+  // Duke Street West & East frontages
+  ...SQUARE_BUILDINGS.dukeWest.map((b) => makeFrontPavement(b, 1.85, 0.0, 0.8)),
+  ...SQUARE_BUILDINGS.dukeEast.map((b) => makeFrontPavement(b, 1.85, 0.0, 0.8)),
+  // South Market Square, High Street West & Church Street South (Fish & Chips, Whiteleaf, Town Farm, 544, 555, CE-S, CE-S2)
+  ...SQUARE_BUILDINGS.southAndChurchEnd.map((b) => makeFrontPavement(b, 2.1, 0.0, 0.9))
+];
+
+// Continuous smoothly curved street-side pavement ribbons joining adjacent building frontages cleanly around corners!
+// Each ribbon runs along the building-side back edge with the street/curb on the right-hand outward normal (+width).
+export const PAVEMENT_RIBBONS = [
+  {
+    name: 'NW_MarketSq_to_DukeStW',
+    width: 2.35,
+    pts: [
+      [-48.0, 23.60],   // Church Street North (west end of jettied cottages)
+      [-33.8, 18.40],   // Radhuni cottages / gable house seam
+      [-25.74, 18.05],  // The Old Vicarage privet hedge SW corner
+      [-14.71, 7.39],   // The Old Vicarage privet hedge NE corner (smooth convex curve!)
+      [-23.07, 0.71],   // Stratfords / Twin-Gabled Tudor left corner (smooth concave sweep!)
+      [-4.82, -15.71],  // Post Office / Commercial Hotel seam
+      [4.78, -24.92],   // Commercial Hotel / Duke St West corner (sweeping corner curve!)
+      [4.27, -32.21],   // Duke Street West south start
+      [-1.85, -70.60]   // Duke Street West north end
+    ],
+    radii: [3.2, 3.6, 1.8, 3.2, 3.2, 2.8, 3.2]
+  },
+  {
+    name: 'DukeStE_to_LionArchNorth',
+    width: 2.10,
+    pts: [
+      [12.60, -71.90],  // Duke Street East north end
+      [16.46, -31.50],  // Duke Street East south end
+      [11.38, -29.02],  // Manager's Residence curved wall north corner
+      [14.23, -15.93]   // Lion Arch north pier
+    ],
+    radii: [3.0, 2.8]
+  },
+  {
+    name: 'LionArchSouth_to_HighStE',
+    width: 2.35,
+    pts: [
+      [19.29, -10.08],  // Lion Arch south pier (steep-roofed cottage FL)
+      [25.92, 2.03],    // Front Cottages / High St East 439 seam
+      [40.20, 22.83],   // High St East 439 / 436 seam
+      [51.90, 40.50]    // High St East 436 SE end
+    ],
+    radii: [3.2, 2.8]
+  },
+  {
+    name: 'HighStW_to_SouthSquare_to_ChurchStS',
+    width: 2.18,
+    pts: [
+      [28.20, 40.60],   // High Street West 555 SE end
+      [13.45, 27.10],   // High Street West 555 / 544 bend
+      [1.90, 23.76],    // Iconic sweeping curve from High St West 544 into Market Square South!
+      [-7.32, 23.18],   // Fish & Chips / Whiteleaf seam
+      [-20.38, 24.42],  // Whiteleaf / Town Farm seam
+      [-33.24, 28.08],  // Town Farm / Church Street South seam
+      [-52.30, 32.75]   // Church Street South CE-S west end
+    ],
+    radii: [4.5, 4.2, 3.4, 3.4, 3.4]
+  },
+  {
+    name: 'ChurchEndGable',
+    width: 2.05,
+    pts: [
+      [-60.24, 35.41],
+      [-63.13, 26.68]
+    ],
+    radii: []
+  },
+  {
+    name: 'ChurchStSFar',
+    width: 2.10,
+    pts: [
+      [-72.60, 34.20],
+      [-95.00, 35.10]
+    ],
+    radii: []
+  }
 ];
 
 // Green garden / paddock plots shown on the 1910s OS map (507, 508, 451 B.M. 358.2, High St 439/436/434)

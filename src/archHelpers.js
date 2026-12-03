@@ -183,8 +183,17 @@ export function createWindow({
       g.add(slat);
     }
   } else {
+    // Recessed warm dim room interior behind the semi-transparent glass (gives visible depth & parallax without bricks bleeding through!)
+    const backing = new THREE.Mesh(
+      new THREE.PlaneGeometry(w - 0.10, h - 0.10),
+      mats.windowInteriorBacking || mats.ironDark
+    );
+    backing.position.set(0, 0, 0.004);
+    g.add(backing);
+
+    // Semi-transparent reflective glass pane seated 4cm proud of the recessed interior for real visible depth
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, h - 0.12), glassMat);
-    pane.position.set(0, 0, 0.01);
+    pane.position.set(0, 0, 0.044);
     g.add(pane);
 
     // Extra vertical mullions for multi-light windows (e.g., 3-light brewery window in 016.png!)
@@ -192,7 +201,7 @@ export function createWindow({
       for (let i = 1; i < lights; i++) {
         const mx = -w / 2 + (i / lights) * w;
         const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.075, h - 0.06, 0.11), fMat);
-        mullion.position.set(mx, 0, 0.03);
+        mullion.position.set(mx, 0, 0.048);
         g.add(mullion);
       }
     }
@@ -202,7 +211,7 @@ export function createWindow({
   return g;
 }
 
-// Recessed Wooden Doorway
+// Recessed Sculpted 3D Edwardian Paneled Wooden Doorway (real stiles, rails, beveled panels, kickplate & brass hardware!)
 export function createDoor({
   w = 1.15,
   h = 2.25,
@@ -214,22 +223,166 @@ export function createDoor({
 }) {
   const g = new THREE.Group();
   const dMat = doorMat || mats.woodDark;
+  const frameDepth = 0.17;
+  const jambW = 0.095;
 
-  // Frame
-  const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.18, h + 0.1, 0.16), mats.whitePaint);
-  frame.position.set(0, h / 2, 0.02);
-  g.add(frame);
+  // 1. Deep 3D Recessed Timber Door Frame (separate left/right jambs + head architrave so the door sits genuinely recessed!)
+  const leftJamb = new THREE.Mesh(new THREE.BoxGeometry(jambW, h + 0.08, frameDepth), mats.whitePaint);
+  leftJamb.position.set(-w / 2 - jambW / 2 + 0.01, (h + 0.08) / 2, frameDepth / 2 - 0.01);
+  g.add(leftJamb);
 
-  // Door leaf
-  const leaf = new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, h - 0.04, 0.10), dMat);
-  leaf.position.set(0, h / 2, 0.06);
-  g.add(leaf);
+  const rightJamb = new THREE.Mesh(new THREE.BoxGeometry(jambW, h + 0.08, frameDepth), mats.whitePaint);
+  rightJamb.position.set(w / 2 + jambW / 2 - 0.01, (h + 0.08) / 2, frameDepth / 2 - 0.01);
+  g.add(rightJamb);
 
-  // Subtle recessed panels / center split
+  const headFrame = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2, 0.10, frameDepth + 0.02), mats.whitePaint);
+  headFrame.position.set(0, h + 0.04, frameDepth / 2);
+  g.add(headFrame);
+
+  // Subtle dark shadow-gap reveal around the recessed door leaf
+  const backGap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, h + 0.01, 0.03), mats.ironDark);
+  backGap.position.set(0, h / 2, 0.025);
+  g.add(backGap);
+
+  // Helper to sculpt one authentic raised-and-fielded 4-panel (or 6-panel) Edwardian wooden door leaf
+  const addPaneledLeaf = (cx, lw, lh, isRightLeaf) => {
+    const lg = new THREE.Group();
+    lg.position.set(cx, 0, 0);
+
+    // Recessed inner core slab (sits slightly back so stiles & rails cast real shadows into every panel!)
+    const coreZ = 0.052;
+    const core = new THREE.Mesh(new THREE.BoxGeometry(lw, lh, 0.055), dMat);
+    core.position.set(0, lh / 2, coreZ);
+    lg.add(core);
+
+    const stileW = Math.min(0.145, lw * 0.155);
+    const midStileW = Math.min(0.115, lw * 0.13);
+    const topRailH = Math.min(0.145, lh * 0.07);
+    const lockRailH = Math.min(0.185, lh * 0.085);
+    const botRailH = Math.min(0.24, lh * 0.11);
+    const railZ = coreZ + 0.036;
+    const railD = 0.034;
+
+    // Raised outer left & right vertical stiles
+    for (const side of [-1, 1]) {
+      const stile = new THREE.Mesh(new THREE.BoxGeometry(stileW, lh, railD), dMat);
+      stile.position.set(side * (lw / 2 - stileW / 2), lh / 2, railZ);
+      lg.add(stile);
+    }
+
+    // Raised top rail, middle lock rail, & tall bottom rail
+    const lockY = lh * 0.44;
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(lw - stileW * 2 + 0.01, topRailH, railD), dMat);
+    topRail.position.set(0, lh - topRailH / 2, railZ);
+    lg.add(topRail);
+
+    const lockRail = new THREE.Mesh(new THREE.BoxGeometry(lw - stileW * 2 + 0.01, lockRailH, railD), dMat);
+    lockRail.position.set(0, lockY, railZ);
+    lg.add(lockRail);
+
+    const botRail = new THREE.Mesh(new THREE.BoxGeometry(lw - stileW * 2 + 0.01, botRailH, railD), dMat);
+    botRail.position.set(0, botRailH / 2, railZ);
+    lg.add(botRail);
+
+    // Determine 2-column (4-panel) vs 1-column (for narrow leaves) layout
+    const twoCols = lw >= 0.72;
+    const upperBot = lockY + lockRailH / 2;
+    const upperTop = lh - topRailH;
+    const lowerBot = botRailH;
+    const lowerTop = lockY - lockRailH / 2;
+
+    if (twoCols) {
+      // Central vertical muntin dividing left & right panels cleanly
+      const upMuntin = new THREE.Mesh(new THREE.BoxGeometry(midStileW, upperTop - upperBot + 0.01, railD), dMat);
+      upMuntin.position.set(0, (upperBot + upperTop) / 2, railZ);
+      lg.add(upMuntin);
+      const loMuntin = new THREE.Mesh(new THREE.BoxGeometry(midStileW, lowerTop - lowerBot + 0.01, railD), dMat);
+      loMuntin.position.set(0, (lowerBot + lowerTop) / 2, railZ);
+      lg.add(loMuntin);
+    }
+
+    // Raised chamfered inner field panels nestled inside each recessed bay (catches raking light like real joinery!)
+    const addFieldPanel = (px, py, pw, ph) => {
+      if (pw < 0.08 || ph < 0.10) return;
+      // Dark subtle shadow molding groove around panel perimeter
+      const groove = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.01, ph - 0.01, 0.008), mats.ironDark);
+      groove.position.set(px, py, coreZ + 0.029);
+      lg.add(groove);
+      // Raised central beveled wood panel
+      const raised = new THREE.Mesh(new THREE.BoxGeometry(pw - 0.055, ph - 0.055, 0.022), dMat);
+      raised.position.set(px, py, coreZ + 0.036);
+      lg.add(raised);
+    };
+
+    if (twoCols) {
+      const colW = (lw - stileW * 2 - midStileW) / 2;
+      const colOff = midStileW / 2 + colW / 2;
+      for (const side of [-1, 1]) {
+        addFieldPanel(side * colOff, (upperBot + upperTop) / 2, colW, upperTop - upperBot);
+        addFieldPanel(side * colOff, (lowerBot + lowerTop) / 2, colW, lowerTop - lowerBot);
+      }
+    } else {
+      const colW = lw - stileW * 2;
+      addFieldPanel(0, (upperBot + upperTop) / 2, colW, upperTop - upperBot);
+      addFieldPanel(0, (lowerBot + lowerTop) / 2, colW, lowerTop - lowerBot);
+    }
+
+    // Dark brass/iron bottom kickplate along foot of door leaf
+    const kick = new THREE.Mesh(new THREE.BoxGeometry(lw - 0.04, 0.12, 0.012), mats.ironDark);
+    kick.position.set(0, 0.08, railZ + railD / 2 + 0.004);
+    lg.add(kick);
+
+    // Gleaming Brass Door Hardware (escutcheon backplate + round doorknob + letterbox + ring knocker!)
+    const knobSide = isDouble ? (isRightLeaf ? -1 : 1) : 1;
+    const knobX = knobSide * (lw / 2 - stileW * 0.52);
+    const hwZ = railZ + railD / 2;
+
+    const backplate = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.14, 0.012), mats.bronzeBell);
+    backplate.position.set(knobX, lockY, hwZ + 0.006);
+    lg.add(backplate);
+
+    const knobStem = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.04, 8), mats.bronzeBell);
+    knobStem.rotation.x = Math.PI / 2;
+    knobStem.position.set(knobX, lockY + 0.015, hwZ + 0.025);
+    lg.add(knobStem);
+
+    const knobBall = new THREE.Mesh(new THREE.SphereGeometry(0.032, 10, 8), mats.bronzeBell);
+    knobBall.scale.set(1.0, 1.0, 0.78);
+    knobBall.position.set(knobX, lockY + 0.015, hwZ + 0.048);
+    lg.add(knobBall);
+
+    // Classic brass horizontal letterbox & upper ring knocker on single residential/shop doors
+    if (!isDouble && lw >= 0.75) {
+      const letterPlate = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.068, 0.014), mats.bronzeBell);
+      letterPlate.position.set(0, lockY, hwZ + 0.007);
+      lg.add(letterPlate);
+      const letterSlot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.022, 0.018), mats.ironDark);
+      letterSlot.position.set(0, lockY, hwZ + 0.009);
+      lg.add(letterSlot);
+
+      // Brass ring door knocker on upper center muntin
+      const knockerPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.014, 8), mats.bronzeBell);
+      knockerPlate.rotation.x = Math.PI / 2;
+      knockerPlate.position.set(0, lh * 0.68, hwZ + 0.007);
+      lg.add(knockerPlate);
+      const knockerRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.009, 6, 12), mats.bronzeBell);
+      knockerRing.position.set(0, lh * 0.68 - 0.04, hwZ + 0.018);
+      lg.add(knockerRing);
+    }
+
+    g.add(lg);
+  };
+
   if (isDouble) {
-    const split = new THREE.Mesh(new THREE.BoxGeometry(0.04, h - 0.04, 0.12), mats.ironDark);
-    split.position.set(0, h / 2, 0.065);
+    const leafW = (w - 0.06) / 2;
+    addPaneledLeaf(-leafW / 2 - 0.01, leafW, h - 0.04, false);
+    addPaneledLeaf(leafW / 2 + 0.01, leafW, h - 0.04, true);
+    // Crisp dark astragal seam between the two double-door leaves
+    const split = new THREE.Mesh(new THREE.BoxGeometry(0.032, h - 0.04, 0.095), mats.ironDark);
+    split.position.set(0, h / 2, 0.072);
     g.add(split);
+  } else {
+    addPaneledLeaf(0, w - 0.04, h - 0.04, false);
   }
 
   // Stone threshold step
@@ -238,13 +391,21 @@ export function createDoor({
   g.add(step);
 
   if (hasFanlight) {
-    const fan = new THREE.Mesh(new THREE.BoxGeometry(w - 0.08, 0.38, 0.11), mats.windowGlassSash);
-    fan.position.set(0, h + 0.22, 0.05);
+    const fanFrame = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2, 0.44, frameDepth), mats.whitePaint);
+    fanFrame.position.set(0, h + 0.28, frameDepth / 2 - 0.01);
+    g.add(fanFrame);
+    const fan = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.08, 0.34), mats.windowGlassSash);
+    fan.position.set(0, h + 0.28, frameDepth - 0.02);
     g.add(fan);
+    for (const bx of [-w * 0.22, w * 0.22]) {
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.04), mats.whitePaint);
+      bar.position.set(bx, h + 0.28, frameDepth - 0.01);
+      g.add(bar);
+    }
   }
 
   if (hasPediment) {
-    // Classical Georgian triangular door pediment (like ivy house in Photo 2!)
+    // Classical Georgian triangular door pediment
     const shape = new THREE.Shape();
     shape.moveTo(-w * 0.72, 0);
     shape.lineTo(w * 0.72, 0);
@@ -252,7 +413,7 @@ export function createDoor({
     shape.closePath();
     const pedGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.26, bevelEnabled: false });
     const ped = new THREE.Mesh(pedGeo, mats.whitePaint);
-    ped.position.set(0, h + (hasFanlight ? 0.44 : 0.08), -0.02);
+    ped.position.set(0, h + (hasFanlight ? 0.52 : 0.10), -0.02);
     g.add(ped);
   }
 

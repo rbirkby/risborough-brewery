@@ -542,11 +542,12 @@ export function buildBreweryComplex(mats, colliders) {
       const slopeLen = Math.hypot(bD + 0.12, roofRise);
       const slopeAng = Math.atan2(roofRise, bD + 0.12);
       const roofGlassMat = new THREE.MeshStandardMaterial({
-        color: '#8da4b5',
-        roughness: 0.18,
-        metalness: 0.25,
+        color: '#9ec0d6',
+        roughness: 0.08,
+        metalness: 0.24,
         transparent: true,
-        opacity: 0.62,
+        opacity: 0.48,
+        depthWrite: false,
         side: THREE.DoubleSide
       });
       const roofGlass = new THREE.Mesh(new THREE.PlaneGeometry(bW + 0.06, slopeLen), roofGlassMat);
@@ -1676,11 +1677,76 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     }
   }
 
-  // 3. (n) MODERN 2-STORY 7-STALL STABLES & HAY/STRAW LOFT (exact 1899 Plan trapezoid!)
+  // 3. (n) MODERN 2-STORY 7-STALL STABLES & HAY/STRAW LOFT (exact 1899 Plan trapezoid with REAL open stable doorways & recessed stalls!)
   {
-    const stPts = S.stables.pts;
+    const stPts = S.stables.pts; // [p0(NE-yard), p1(SW-yard/BackLane), p2(SW-back), p3(NE-back)]
     const h = S.stables.h;
-    root.add(createPolygonPrism(stPts, h, mats, 'brickRed', 0.015));
+    const wallT = 0.34;
+    const dw = 1.26, dh = 2.22;
+
+    // 3 solid outer brick walls (Back Lane gable, NW rear wall, NE party wall)
+    root.add(createWallSegment(stPts[1], stPts[2], h, wallT, mats, 'brickRed', false, null));
+    root.add(createWallSegment(stPts[2], stPts[3], h, wallT, mats, 'brickRed', false, null));
+    root.add(createWallSegment(stPts[3], stPts[0], h, wallT, mats, 'brickRed', false, null));
+
+    // Yard-facing wall: p1 (Back Lane 0,0) -> p0 (NE 18.69, 0.66) — outward normal points +Z into Stable Yard!
+    const y0 = stPts[1], y1 = stPts[0];
+    const ydx = y1[0] - y0[0], ydz = y1[1] - y0[1];
+    const ylen = Math.hypot(ydx, ydz);
+    const yux = ydx / ylen, yuz = ydz / ylen;
+    const ynx = -ydz / ylen, ynz = ydx / ylen; // points +Z into yard
+    const yRotY = Math.atan2(ynx, ynz);
+
+    // Helper: point at distance `s` along yard wall (inset inward by `wallT / 2` so outer wall face aligns cleanly at stPts[1]->stPts[0])
+    const yardPt = (s, inset = wallT / 2) => [
+      y0[0] + yux * s - ynx * inset,
+      y0[1] + yuz * s - ynz * inset
+    ];
+
+    // Build ground-floor yard brick piers BETWEEN the 4 REAL open stable doorway cutouts!
+    const doorDists = [3.1, 7.35, 11.6, 15.85];
+    let curS = 0;
+    for (const dCenter of doorDists) {
+      const segEnd = dCenter - dw / 2;
+      if (segEnd - curS > 0.05) {
+        root.add(createWallSegment(yardPt(curS), yardPt(segEnd), dh, wallT, mats, 'brickRed', false, null));
+      }
+      curS = dCenter + dw / 2;
+    }
+    if (ylen - curS > 0.05) {
+      root.add(createWallSegment(yardPt(curS), yardPt(ylen), dh, wallT, mats, 'brickRed', false, null));
+    }
+
+    // Continuous solid upper brick wall above all 4 open doorways (y = dh .. h)
+    const upperWall = createWallSegment(yardPt(0), yardPt(ylen), h - dh, wallT, mats, 'brickRed', false, null);
+    upperWall.position.y = dh;
+    root.add(upperWall);
+
+    // Interior hayloft timber floor ceiling & dark stable interior back-drop so open doors show genuine 3D stall depth!
+    {
+      const stallFloorMat = new THREE.MeshStandardMaterial({ color: '#b49048', roughness: 0.94, metalness: 0.0 });
+      const innerStallG = new THREE.Group();
+      innerStallG.position.set(y0[0], 0, y0[1]);
+      innerStallG.rotation.y = yRotY;
+
+      const strawFloor = new THREE.Mesh(new THREE.BoxGeometry(ylen - 0.5, 0.08, 6.1), stallFloorMat);
+      strawFloor.position.set(ylen / 2, 0.04, -3.35);
+      strawFloor.receiveShadow = true;
+      innerStallG.add(strawFloor);
+
+      const loftCeiling = new THREE.Mesh(new THREE.BoxGeometry(ylen - 0.5, 0.16, 6.2), mats.woodDark);
+      loftCeiling.position.set(ylen / 2, 2.65, -3.35);
+      innerStallG.add(loftCeiling);
+
+      // Dark oak wooden stall partition walls dividing the stalls inside!
+      for (const partX of [1.1, 5.2, 9.45, 13.7, 17.8]) {
+        const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.20, 4.2), mats.woodDark);
+        partWall.position.set(partX, 1.10, -2.35);
+        innerStallG.add(partWall);
+      }
+      root.add(innerStallG);
+    }
+
     root.add(createQuadGableRoof({
       pA0: stPts[0], pA1: stPts[3],
       pB0: stPts[1], pB1: stPts[2],
@@ -1689,23 +1755,327 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     }));
     root.add(createPolygonCollider(stPts, h, 'isStablesCollider', 'n: Modern 7-Stall Stables (2 fls)'));
 
-    // Yard-facing wall: p0 -> p1 (CW order => outward normal points +Z into Stable Yard!)
-    const y0 = stPts[1], y1 = stPts[0]; // walk from Back Lane (0,0) toward NE (18.7, 0)
-    const ydx = y1[0] - y0[0], ydz = y1[1] - y0[1];
-    const ylen = Math.hypot(ydx, ydz);
-    const ynx = -ydz / ylen, ynz = ydx / ylen; // points +Z into yard
-    const yRotY = Math.atan2(ynx, ynz);
+    // Smooth anatomical cross-section lofting helper (guarantees genuine organic equine neck & head curves with smooth normals!)
+    const buildLoftedEquinePart = (stations, radialSegs = 16) => {
+      const positions = [];
+      const indices = [];
+      const nSt = stations.length;
+      for (let s = 0; s < nSt; s++) {
+        const st = stations[s];
+        const cy = (st.yTop + st.yBot) * 0.5;
+        const ry = Math.max(0.005, (st.yTop - st.yBot) * 0.5);
+        const rx = Math.max(0.005, st.halfW);
+        for (let j = 0; j < radialSegs; j++) {
+          const a = (j / radialSegs) * Math.PI * 2;
+          positions.push(Math.cos(a) * rx, cy + Math.sin(a) * ry, st.z);
+        }
+      }
+      for (let s = 0; s < nSt - 1; s++) {
+        const row0 = s * radialSegs;
+        const row1 = (s + 1) * radialSegs;
+        for (let j = 0; j < radialSegs; j++) {
+          const jn = (j + 1) % radialSegs;
+          indices.push(row0 + j, row0 + jn, row1 + jn);
+          indices.push(row0 + j, row1 + jn, row1 + j);
+        }
+      }
+      // Close rear & front pole caps smoothly
+      const startCenterIdx = positions.length / 3;
+      const st0 = stations[0];
+      positions.push(0, (st0.yTop + st0.yBot) * 0.5, st0.z - 0.015);
+      for (let j = 0; j < radialSegs; j++) {
+        const jn = (j + 1) % radialSegs;
+        indices.push(startCenterIdx, jn, j);
+      }
+      const endCenterIdx = positions.length / 3;
+      const stL = stations[nSt - 1];
+      const lastRow = (nSt - 1) * radialSegs;
+      positions.push(0, (stL.yTop + stL.yBot) * 0.5, stL.z + 0.015);
+      for (let j = 0; j < radialSegs; j++) {
+        const jn = (j + 1) % radialSegs;
+        indices.push(endCenterIdx, lastRow + j, lastRow + jn);
+      }
+
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setIndex(indices);
+      geo.computeVertexNormals();
+      return geo;
+    };
+
+    // Shared smooth lofted anatomical equine geometries (body, arched neck, sculpted horse head!)
+    const horseBodyGeo = buildLoftedEquinePart([
+      { z: -2.05, yTop: 1.48, yBot: 0.96, halfW: 0.24 },
+      { z: -1.70, yTop: 1.56, yBot: 0.88, halfW: 0.34 },
+      { z: -1.15, yTop: 1.54, yBot: 0.86, halfW: 0.35 },
+      { z: -0.68, yTop: 1.62, yBot: 0.92, halfW: 0.32 }, // withers & deep Shire chest cleanly INSIDE stall (z <= -0.34!)
+      { z: -0.36, yTop: 1.52, yBot: 1.04, halfW: 0.23 }
+    ], 16);
+
+    // Neck curves cleanly UP from withers (z = -0.52) and OVER the lower door (z = 0.00, door top y = 1.22 -> throat at y = 1.44 = 22cm clear!)
+    const horseNeckGeo = buildLoftedEquinePart([
+      { z: -0.52, yTop: 1.58, yBot: 1.14, halfW: 0.24 },
+      { z: -0.34, yTop: 1.65, yBot: 1.24, halfW: 0.20 },
+      { z: -0.16, yTop: 1.75, yBot: 1.34, halfW: 0.165 },
+      { z:  0.00, yTop: 1.84, yBot: 1.44, halfW: 0.138 },
+      { z:  0.15, yTop: 1.91, yBot: 1.56, halfW: 0.116 },
+      { z:  0.26, yTop: 1.93, yBot: 1.67, halfW: 0.104 }
+    ], 16);
+
+    // Anatomically sculpted Equine Head (broad flat forehead, deep rounded cheek jowl, slender tapered nose bridge, flared nostrils & velvety muzzle!)
+    const horseHeadGeo = buildLoftedEquinePart([
+      { z: -0.07, yTop: 0.055, yBot: -0.055, halfW: 0.052 },
+      { z: -0.01, yTop: 0.098, yBot: -0.115, halfW: 0.095 },
+      { z:  0.05, yTop: 0.112, yBot: -0.218, halfW: 0.118 }, // deep curved equine cheek jowl!
+      { z:  0.13, yTop: 0.108, yBot: -0.205, halfW: 0.122 }, // wide forehead & eye orbit
+      { z:  0.22, yTop: 0.088, yBot: -0.132, halfW: 0.090 }, // cheekbone tapering cleanly to nose
+      { z:  0.32, yTop: 0.072, yBot: -0.080, halfW: 0.068 }, // slender nasal bridge
+      { z:  0.41, yTop: 0.064, yBot: -0.066, halfW: 0.066 }, // lower nasal bridge
+      { z:  0.48, yTop: 0.062, yBot: -0.072, halfW: 0.082 }, // flared soft nostrils!
+      { z:  0.53, yTop: 0.036, yBot: -0.066, halfW: 0.070 }, // upper lip & soft chin
+      { z:  0.56, yTop: 0.006, yBot: -0.034, halfW: 0.038 }  // rounded muzzle tip
+    ], 18);
+
+    // 4 Split Dutch Stable Doors with open top halves & anatomically sculpted Shire/Dray Horses standing INSIDE the stalls!
+    const animatedHorses = [];
+
+    const createStableHorse = (spec) => {
+      const hGroup = new THREE.Group();
+      const coatMat = new THREE.MeshStandardMaterial({ color: spec.coat, roughness: 0.72, metalness: 0.03 });
+      const muzzleMat = new THREE.MeshStandardMaterial({ color: spec.muzzle, roughness: 0.64, metalness: 0.02 });
+      const maneMat = new THREE.MeshStandardMaterial({ color: spec.mane, roughness: 0.90, metalness: 0.0 });
+      const blazeMat = new THREE.MeshStandardMaterial({ color: '#efe9dd', roughness: 0.78, metalness: 0.0 });
+      const eyeMat = new THREE.MeshStandardMaterial({ color: '#110e0c', roughness: 0.10, metalness: 0.18 });
+      const innerEarMat = new THREE.MeshStandardMaterial({ color: '#3b2922', roughness: 0.85, metalness: 0.0 });
+      const leatherMat = new THREE.MeshStandardMaterial({ color: '#3c2111', roughness: 0.58, metalness: 0.08 });
+      const brassMat = new THREE.MeshStandardMaterial({ color: '#cfa34a', roughness: 0.32, metalness: 0.82 });
+
+      // 1. Full Shire Body & Legs standing cleanly INSIDE the stall behind the closed lower door (z = -2.05 .. -0.36!)
+      const bodyMesh = new THREE.Mesh(horseBodyGeo, coatMat);
+      hGroup.add(bodyMesh);
+      for (const [lx, lz] of [[-0.18, -0.58], [0.18, -0.58], [-0.20, -1.72], [0.20, -1.72]]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 1.05, 8), coatMat);
+        leg.position.set(lx, 0.52, lz);
+        hGroup.add(leg);
+        const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.10, 8), eyeMat);
+        hoof.position.set(lx, 0.05, lz);
+        hGroup.add(hoof);
+      }
+
+      // 2. Smooth Lofted Arched Equine Neck rising cleanly OVER the closed lower stable door (22cm vertical clearance!)
+      const neckPivot = new THREE.Group();
+      neckPivot.position.set(0, 0, 0);
+      const neckMesh = new THREE.Mesh(horseNeckGeo, coatMat);
+      neckPivot.add(neckMesh);
+
+      // Flowing layered horsehair mane cascading gently down one side of the arched neck crest!
+      for (let m = 0; m < 10; m++) {
+        const mt = m / 9;
+        const mz = -0.44 + mt * 0.66;
+        const my = 1.60 + mt * 0.33;
+        const lock = new THREE.Mesh(new THREE.ConeGeometry(0.048 - mt * 0.010, 0.28, 6), maneMat);
+        lock.scale.set(0.55, 1.0, 1.15);
+        lock.position.set(0.078, my - 0.04, mz);
+        lock.rotation.set(0.28, 0, -0.52);
+        neckPivot.add(lock);
+      }
+
+      // 3. Anatomically Sculpted Equine Head pivoted cleanly at the poll (0, 1.85, 0.24)
+      const headPivot = new THREE.Group();
+      headPivot.position.set(0, 1.85, 0.24);
+      headPivot.rotation.set(0.76 + spec.basePitch, spec.baseYaw, 0);
+      neckPivot.add(headPivot);
+
+      const headMesh = new THREE.Mesh(horseHeadGeo, coatMat);
+      headPivot.add(headMesh);
+
+      // Soft slightly darker velvety muzzle tip cap & subtle mouth cleft line
+      const muzzleTip = new THREE.Mesh(new THREE.SphereGeometry(0.074, 12, 10), muzzleMat);
+      muzzleTip.scale.set(0.95, 0.72, 0.85);
+      muzzleTip.position.set(0, -0.014, 0.515);
+      headPivot.add(muzzleTip);
+
+      const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.009, 0.06), eyeMat);
+      mouthLine.position.set(0, -0.046, 0.51);
+      headPivot.add(mouthLine);
+
+      // Recessed flared dark nostrils on left & right sides of the muzzle
+      for (const side of [-1, 1]) {
+        const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), eyeMat);
+        nostril.scale.set(0.45, 1.15, 1.45);
+        nostril.position.set(side * 0.068, 0.008, 0.488);
+        nostril.rotation.y = side * 0.35;
+        headPivot.add(nostril);
+      }
+
+      // Authentic Shire white facial blaze or forehead star conforming smoothly to the nasal bridge
+      if (spec.blaze === 'full') {
+        const blaze = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.016, 0.40), blazeMat);
+        blaze.position.set(0, 0.088, 0.28);
+        blaze.rotation.x = 0.11;
+        headPivot.add(blaze);
+      } else if (spec.blaze === 'star') {
+        const star = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), blazeMat);
+        star.scale.set(0.85, 0.28, 1.25);
+        star.position.set(0, 0.106, 0.14);
+        headPivot.add(star);
+      }
+
+      // Expressive side-set glossy almond equine eyes beneath subtle supraorbital brow arches
+      for (const side of [-1, 1]) {
+        const brow = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), coatMat);
+        brow.scale.set(0.6, 0.55, 1.35);
+        brow.position.set(side * 0.106, 0.056, 0.135);
+        headPivot.add(brow);
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), eyeMat);
+        eye.scale.set(0.65, 0.85, 1.15);
+        eye.position.set(side * 0.114, 0.028, 0.138);
+        headPivot.add(eye);
+      }
+
+      // Alert tulip-curved hollow equine ears (outer coat shell + dark inner hollow, curving subtly inward at tips!)
+      for (const side of [-1, 1]) {
+        const earG = new THREE.Group();
+        earG.position.set(side * 0.068, 0.095, 0.005);
+        earG.rotation.set(-0.35, side * 0.18, -side * 0.20);
+        const earOuter = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.165, 10), coatMat);
+        earOuter.scale.set(0.85, 1.0, 0.58);
+        earOuter.position.y = 0.082;
+        earG.add(earOuter);
+        const earInner = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.125, 8), innerEarMat);
+        earInner.scale.set(0.8, 1.0, 0.35);
+        earInner.position.set(0, 0.072, 0.014);
+        earG.add(earInner);
+        headPivot.add(earG);
+      }
+
+      // Soft wispy forelock falling gracefully between the ears onto the forehead
+      for (const fx of [-0.016, 0.012]) {
+        const lock = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.17, 7), maneMat);
+        lock.scale.set(0.9, 1.0, 0.45);
+        lock.position.set(fx, 0.118, 0.085);
+        lock.rotation.x = 1.32;
+        headPivot.add(lock);
+      }
+
+      // Fitted brown leather stable headcollar / halter with gleaming brass rings!
+      const noseband = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.011, 6, 18), leatherMat);
+      noseband.scale.set(0.95, 0.92, 1.0);
+      noseband.position.set(0, -0.004, 0.375);
+      headPivot.add(noseband);
+
+      const headpiece = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.011, 6, 18), leatherMat);
+      headpiece.scale.set(0.96, 1.15, 1.0);
+      headpiece.position.set(0, -0.02, -0.005);
+      headPivot.add(headpiece);
+
+      for (const side of [-1, 1]) {
+        const cheekStrap = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.020, 0.38), leatherMat);
+        cheekStrap.position.set(side * 0.095, -0.012, 0.185);
+        cheekStrap.rotation.y = -side * 0.09;
+        headPivot.add(cheekStrap);
+        const cheekRing = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.004, 6, 10), brassMat);
+        cheekRing.rotation.y = Math.PI / 2;
+        cheekRing.position.set(side * 0.078, -0.005, 0.375);
+        headPivot.add(cheekRing);
+      }
+      const chinRing = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0045, 6, 10), brassMat);
+      chinRing.rotation.x = Math.PI / 2;
+      chinRing.position.set(0, -0.088, 0.365);
+      headPivot.add(chinRing);
+
+      hGroup.add(neckPivot);
+      animatedHorses.push({ neckPivot, headPivot, baseYaw: spec.baseYaw, basePitch: 0.76 + spec.basePitch, phase: spec.phase });
+      return hGroup;
+    };
+
+    const horseSpecs = [
+      { coat: '#7e4524', muzzle: '#4d2b17', mane: '#2e180b', blaze: 'star', baseYaw: 0.20, basePitch: 0.04, phase: 0.0 },
+      { coat: '#b8b6b0', muzzle: '#7c7672', mane: '#4d4b47', blaze: 'none', baseYaw: -0.08, basePitch: -0.02, phase: 1.7 },
+      { coat: '#582e17', muzzle: '#351d11', mane: '#161210', blaze: 'full', baseYaw: -0.22, basePitch: 0.06, phase: 3.1 },
+      { coat: '#24201e', muzzle: '#1a1817', mane: '#100e0d', blaze: 'full', baseYaw: 0.14, basePitch: 0.02, phase: 4.6 }
+    ];
 
     for (let i = 0; i < 4; i++) {
-      const dist = 3.1 + i * 4.25;
+      const dist = doorDists[i];
       const t = dist / ylen;
-      const sx = y0[0] + ydx * t + ynx * 0.02;
-      const sz = y0[1] + ydz * t + ynz * 0.02;
+      const sx = y0[0] + ydx * t;
+      const sz = y0[1] + ydz * t;
 
-      const sdDoor = createDoor({ w: 1.25, h: 2.18, mats, doorMat: mats.woodGreen });
-      sdDoor.position.set(sx, 0, sz);
-      sdDoor.rotation.y = yRotY;
-      root.add(sdDoor);
+      const bayG = new THREE.Group();
+      bayG.position.set(sx, 0, sz);
+      bayG.rotation.y = yRotY;
+
+      const lowerH = 1.14, upperH = 0.98;
+
+      // Sturdy timber doorway jambs inside the real 34cm brick opening, projecting stone lintel & threshold sill
+      for (const side of [-1, 1]) {
+        const jamb = new THREE.Mesh(new THREE.BoxGeometry(0.11, dh + 0.04, wallT + 0.06), mats.woodDark);
+        jamb.position.set(side * (dw / 2 - 0.02), (dh + 0.04) / 2, -wallT / 2 + 0.01);
+        bayG.add(jamb);
+      }
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(dw + 0.42, 0.20, wallT + 0.10), mats.stone);
+      lintel.position.set(0, dh + 0.10, -wallT / 2 + 0.03);
+      bayG.add(lintel);
+      const thresh = new THREE.Mesh(new THREE.BoxGeometry(dw + 0.30, 0.08, wallT + 0.18), mats.stone);
+      thresh.position.set(0, 0.04, -wallT / 2 + 0.06);
+      bayG.add(thresh);
+
+      // CLOSED LOWER DUTCH HALF-DOOR (mounted cleanly inside the open doorway at z = 0.00, top at y = 1.22m!)
+      const lowerLeaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.08, lowerH, 0.07), mats.woodGreen);
+      lowerLeaf.position.set(0, 0.06 + lowerH / 2, 0.00);
+      bayG.add(lowerLeaf);
+      for (const ry of [0.14, 0.06 + lowerH - 0.08]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.08, 0.10, 0.095), mats.woodDark);
+        rail.position.set(0, ry, 0.005);
+        bayG.add(rail);
+      }
+      const zBrace = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.09, 0.09), mats.woodDark);
+      zBrace.position.set(0, 0.06 + lowerH / 2, 0.005);
+      zBrace.rotation.z = 0.72;
+      bayG.add(zBrace);
+      // Anti-crib iron top strip along y = 1.22m
+      const cribCap = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.06, 0.045, 0.10), mats.ironDark);
+      cribCap.position.set(0, 0.06 + lowerH + 0.015, 0.00);
+      bayG.add(cribCap);
+      // Wrought-iron strap hinges & sliding latch bolt
+      for (const hy of [0.26, 1.04]) {
+        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.055, 0.025), mats.ironDark);
+        hinge.position.set(-dw / 2 + 0.26, hy, 0.052);
+        bayG.add(hinge);
+      }
+      const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.035), mats.ironDark);
+      bolt.position.set(dw / 2 - 0.16, 1.10, 0.055);
+      bayG.add(bolt);
+
+      // SWUNG-OPEN UPPER DUTCH HALF-DOOR (hinged cleanly on exterior left jamb, swung 125° open into yard!)
+      const upperPivot = new THREE.Group();
+      upperPivot.position.set(-dw / 2 + 0.02, 0.06 + lowerH + 0.04, 0.03);
+      upperPivot.rotation.y = -2.18;
+      const uLeaf = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.08, upperH, 0.065), mats.woodGreen);
+      uLeaf.position.set((dw - 0.08) / 2, upperH / 2, 0);
+      upperPivot.add(uLeaf);
+      for (const ry of [0.06, upperH - 0.06]) {
+        const ur = new THREE.Mesh(new THREE.BoxGeometry(dw - 0.08, 0.09, 0.085), mats.woodDark);
+        ur.position.set((dw - 0.08) / 2, ry, 0);
+        upperPivot.add(ur);
+      }
+      for (const hy of [0.18, upperH - 0.18]) {
+        const uh = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.05, 0.095), mats.ironDark);
+        uh.position.set(0.22, hy, 0);
+        upperPivot.add(uh);
+      }
+      bayG.add(upperPivot);
+
+      // Dark oak stall nameplate plaque above the lintel
+      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.16, 0.04), mats.woodDark);
+      plaque.position.set(0, dh + 0.26, 0.03);
+      bayG.add(plaque);
+
+      // Anatomically lofted Shire Horse standing cleanly INSIDE the stall with neck & head arching over the lower door (ZERO intersection!)
+      bayG.add(createStableHorse(horseSpecs[i]));
+
+      root.add(bayG);
 
       if (i < 3) {
         const tw = (dist + 2.12) / ylen;
@@ -1728,6 +2098,8 @@ export function buildStablesAcrossBackLane(mats, colliders) {
         root.add(hayWin);
       }
     }
+
+    root.userData.animatedHorses = animatedHorses;
 
     // Projecting Hay & Straw Loft Timber Staging + Iron Sack Hoist at bay 2!
     {
@@ -1804,9 +2176,32 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     const track = new THREE.Mesh(new THREE.BoxGeometry(3.1, 0.09, 0.09), mats.ironDark);
     track.position.set(cx, 2.55, cz + 0.08);
     root.add(track);
-    const slideDoor = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.45, 0.10), mats.woodOak);
-    slideDoor.position.set(cx, 1.225, cz + 0.06);
-    root.add(slideDoor);
+    const slideDoorG = new THREE.Group();
+    slideDoorG.position.set(cx, 0, cz + 0.06);
+    const slideDoor = new THREE.Mesh(new THREE.BoxGeometry(2.5, 2.45, 0.08), mats.woodOak);
+    slideDoor.position.set(0, 1.225, 0);
+    slideDoorG.add(slideDoor);
+    // Framed oak cross-ledges, vertical stiles, Z-braces & wrought-iron hanging track straps!
+    for (const sx of [-1.16, 0, 1.16]) {
+      const st = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.45, 0.11), mats.woodDark);
+      st.position.set(sx, 1.225, 0.01);
+      slideDoorG.add(st);
+    }
+    for (const ry of [0.14, 1.22, 2.34]) {
+      const rl = new THREE.Mesh(new THREE.BoxGeometry(2.5, 0.14, 0.11), mats.woodDark);
+      rl.position.set(0, ry, 0.01);
+      slideDoorG.add(rl);
+    }
+    for (const sx of [-0.58, 0.58]) {
+      const zb = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.11, 0.105), mats.woodDark);
+      zb.position.set(sx, 0.68, 0.01);
+      zb.rotation.z = sx < 0 ? 0.68 : -0.68;
+      slideDoorG.add(zb);
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 0.13), mats.ironDark);
+      strap.position.set(sx * 1.45, 2.34, 0.02);
+      slideDoorG.add(strap);
+    }
+    root.add(slideDoorG);
     const loftWin = createWindow({ w: 1.05, h: 1.05, style: 'louvre', mats });
     loftWin.position.set(cx, 3.65, cz + 0.02);
     root.add(loftWin);
@@ -1970,7 +2365,11 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     }
   }
 
-  // 9. Back Lane Enclosing Brick Wall + Open Pair of Close-Boarded Carriage Doors (directly opposite Brewery Back Lane gates!)
+  // 9. Back Lane Enclosing Brick Wall + Animated Pair of Close-Boarded Carriage Doors (directly opposite Brewery Back Lane gates!)
+  const stableGatePivots = [];
+  const stableGateOpenAngle = 1.48;
+  let stableGatesOpen = true;
+  let currentStableGateAngle = stableGateOpenAngle;
   {
     const blN = S.mensRoom.pts[1]; // exact Back Lane NE curb at SE corner of Men's Room
     const blS = S.yard.curvedWallPts[S.yard.curvedWallPts.length - 1]; // exact Back Lane NE curb at SE end of curved wall
@@ -1978,6 +2377,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     const xAtZ = (z) => blN[0] + (blS[0] - blN[0]) * ((z - blN[1]) / ((blS[1] - blN[1]) || 1));
     const pG0 = [xAtZ(gateZ0), gateZ0];
     const pG1 = [xAtZ(gateZ1), gateZ1];
+    const closedAngle = Math.atan2(pG1[0] - pG0[0], pG1[1] - pG0[1]);
 
     root.add(createWallSegment(blN, pG0, 2.2, 0.36, mats, 'brickBrewery', true, 'isStablesCollider'));
     root.add(createWallSegment(pG1, blS, 2.2, 0.36, mats, 'brickBrewery', true, 'isStablesCollider'));
@@ -1991,13 +2391,29 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       cap.position.set(gp[0], 2.52, gp[1]);
       root.add(cap);
 
-      const leafW = 2.55;
+      const leafW = 2.52;
       const pivot = new THREE.Group();
-      pivot.position.set(gp[0] + 0.18, 0, gp[1]);
-      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.09, 2.25, leafW), mats.woodOak);
+      pivot.position.set(gp[0] + 0.14, 0, gp[1]);
+      const leaf = new THREE.Mesh(new THREE.BoxGeometry(0.075, 2.25, leafW), mats.woodOak);
       leaf.position.set(0, 1.125, -side * (leafW / 2));
       pivot.add(leaf);
-      pivot.rotation.y = -side * 1.48;
+      // Heavy Edwardian timber gate rails, Z-brace & wrought-iron strap hinges on both faces
+      for (const ry of [0.22, 1.14, 2.08]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.13, leafW), mats.woodDark);
+        rail.position.set(0, ry, -side * (leafW / 2));
+        pivot.add(rail);
+      }
+      const brace = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.11, 2.52), mats.woodDark);
+      brace.position.set(0, 1.14, -side * (leafW / 2));
+      brace.rotation.x = side * 0.62;
+      pivot.add(brace);
+      for (const hy of [0.36, 1.92]) {
+        const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.07, 0.92), mats.ironDark);
+        hinge.position.set(0, hy, -side * 0.48);
+        pivot.add(hinge);
+      }
+      pivot.rotation.y = closedAngle - side * currentStableGateAngle;
+      stableGatePivots.push({ pivot, side, closedAngle });
       root.add(pivot);
     }
   }
@@ -2024,9 +2440,37 @@ export function buildStablesAcrossBackLane(mats, colliders) {
 
   setShadow(root, true, true);
 
+  const applyStableGateAngles = () => {
+    for (const gp of stableGatePivots) {
+      gp.pivot.rotation.y = gp.closedAngle - gp.side * currentStableGateAngle;
+    }
+  };
+
   return {
     group: root,
     lights,
+    setStableGatesOpen: (open, instant = false) => {
+      stableGatesOpen = !!open;
+      if (instant) {
+        currentStableGateAngle = stableGatesOpen ? stableGateOpenAngle : 0.0;
+        applyStableGateAngles();
+      }
+      return stableGatesOpen;
+    },
+    isStableGatesOpen: () => stableGatesOpen,
+    update: (dt, elapsed) => {
+      const targetAngle = stableGatesOpen ? stableGateOpenAngle : 0.0;
+      if (Math.abs(targetAngle - currentStableGateAngle) > 0.0005) {
+        currentStableGateAngle += (targetAngle - currentStableGateAngle) * Math.min(1, dt * 2.2);
+        applyStableGateAngles();
+      }
+      const horses = root.userData.animatedHorses || [];
+      for (const h of horses) {
+        // Gentle, lifelike Shire horse head nodding & curious look-around from the poll (neck stays 22cm clear of lower door!)
+        h.headPivot.rotation.x = h.basePitch + Math.sin(elapsed * 1.10 + h.phase) * 0.055;
+        h.headPivot.rotation.y = h.baseYaw + Math.sin(elapsed * 0.52 + h.phase * 1.7) * 0.14;
+      }
+    },
     registerColliders: () => {
       root.updateWorldMatrix(true, true);
       root.traverse((child) => {
