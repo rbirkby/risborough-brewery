@@ -300,14 +300,6 @@ function createHarnessMakerSignTex() {
   ctx.lineWidth = 5;
   ctx.strokeRect(6, 6, W - 12, H - 12);
 
-  // Subtle top arch curve framing the signboard (matches the curved timber arch top in the photo!)
-  ctx.strokeStyle = '#5a4c3d';
-  ctx.lineWidth = 3;
-  ctx.beginPath();
-  ctx.moveTo(16, H - 14);
-  ctx.quadraticCurveTo(W / 2, -34, W - 16, H - 14);
-  ctx.stroke();
-
   ctx.fillStyle = '#201a15';
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
@@ -1585,6 +1577,89 @@ function createSignTexture(lines, {
   return tex;
 }
 
+// 12B. Historic Symmetrical Scalloped-Corner Lion Brewery Tall Brewhouse Signboard!
+function createBreweryGableSignTex() {
+  const W = 1024, H = 560;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.clearRect(0, 0, W, H);
+
+  const traceSilhouette = (inset = 0) => {
+    const xL = 36 + inset;
+    const xR = W - 36 - inset;
+    const yT = 28 + inset;
+    const yB = H - 28 - inset;
+    const R = Math.max(24, 118 - inset);
+
+    ctx.beginPath();
+    ctx.moveTo(xL + R, yT);
+    ctx.lineTo(xR - R, yT);
+    // Top-right concave quarter-circle scallop
+    ctx.arc(xR, yT, R, Math.PI, Math.PI / 2, true);
+    ctx.lineTo(xR, yB - R);
+    // Bottom-right concave quarter-circle scallop (exact mirror of top-right!)
+    ctx.arc(xR, yB, R, -Math.PI / 2, -Math.PI, true);
+    ctx.lineTo(xL + R, yB);
+    // Bottom-left concave quarter-circle scallop (exact mirror of top-left!)
+    ctx.arc(xL, yB, R, 0, -Math.PI / 2, true);
+    ctx.lineTo(xL, yT + R);
+    // Top-left concave quarter-circle scallop
+    ctx.arc(xL, yT, R, Math.PI / 2, 0, true);
+    ctx.closePath();
+  };
+
+  // Fill weathered cream-plaster cartouche & clip interior weathering
+  ctx.save();
+  traceSilhouette(0);
+  ctx.fillStyle = '#e2dac6';
+  ctx.fill();
+  ctx.clip();
+
+  const rand = seededRand(1914);
+  for (let i = 0; i < 160; i++) {
+    const x = rand() * W, y = rand() * H, rad = 14 + rand() * 58;
+    const grad = ctx.createRadialGradient(x, y, 2, x, y, rad);
+    grad.addColorStop(0, rand() > 0.4 ? 'rgba(84, 70, 52, 0.14)' : 'rgba(255, 250, 238, 0.12)');
+    grad.addColorStop(1, 'rgba(84, 70, 52, 0)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(x - rad, y - rad, rad * 2, rad * 2);
+  }
+  for (let i = 0; i < 2200; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(65, 54, 40, 0.08)' : 'rgba(255, 250, 240, 0.08)';
+    ctx.fillRect(rand() * W, rand() * H, 3, 2);
+  }
+
+  // Crisp centered historic brewery lettering across the symmetrical scalloped plaque
+  ctx.fillStyle = '#382a20';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 90px Georgia, serif';
+  ctx.fillText('LION BREWERY', W / 2, 210);
+
+  ctx.font = 'bold 42px Georgia, serif';
+  ctx.fillText('WELCH ALE BREWERY LTD', W / 2, 316);
+
+  ctx.font = '600 32px Georgia, serif';
+  ctx.fillText('FINE ALES & STOUT', W / 2, 392);
+  ctx.restore();
+
+  // Crisp raised dark molded border following the exact symmetrical 4-corner scalloped silhouette!
+  traceSilhouette(2);
+  ctx.strokeStyle = '#5c4e3e';
+  ctx.lineWidth = 14;
+  ctx.stroke();
+
+  traceSilhouette(14);
+  ctx.strokeStyle = '#7c6d5a';
+  ctx.lineWidth = 4;
+  ctx.stroke();
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 // 13. Public Notice Poster (for Market Hall brick piers)
 function createNoticePosterTex(seed = 808) {
   const c = createCanvas(256, 360);
@@ -2133,11 +2208,11 @@ export function createMaterialLibrary() {
       roughness: 0.86
     }),
     signBreweryGable: new THREE.MeshStandardMaterial({
-      map: createSignTexture(['LION BREWERY', 'WELCH ALE BREWERY LTD  •  FINE ALES & STOUT'], {
-        w: 1024, h: 320, bg: '#e0d8c5', border: '#756654',
-        textColor: '#3b2c22', fontMain: 'bold 92px Georgia, serif', fontSub: '600 34px Georgia, serif'
-      }),
-      roughness: 0.9
+      map: createBreweryGableSignTex(),
+      transparent: true,
+      alphaTest: 0.25,
+      roughness: 0.88,
+      metalness: 0.02
     }),
     signBankFascia: new THREE.MeshStandardMaterial({
       map: createSignTexture(['The Capital & Counties Bank, Ltd.'], {

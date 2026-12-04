@@ -1136,36 +1136,37 @@ export function buildBreweryComplex(mats, colliders) {
     root.add(gTank);
   }
 
-  // (b) Boiler Shed & Coal Place 1 fl (exact 43ft trapezoid + barrel vault + vent!)
+  // (b) Boiler Shed & Coal Place (tall brick range with curved barrel-vaulted roof rising just underneath the Brewhouse gable sign!)
   {
     const bp = P.boilerShed.pts;
     root.add(buildQuadRangeBlock({
-      pts: bp, height: P.boilerShed.h, pitchH: 1.15,
+      pts: bp, height: P.boilerShed.h, pitchH: 0.95,
       roofSet: 'slateTile', brickType: 'brickChimney', yardEdgeIdx: 2,
-      floors: 1, windowStyle: 'diamond', windowLights: 2, mats, label: 'b: Boiler Shed & Coal Place'
+      floors: 2, windowStyle: 'diamond', windowLights: 2, mats, label: 'b: Boiler Shed & Coal Place'
     }));
 
-    // Curved boiler house barrel vault aligned along Boiler Shed centerline
+    // Curved boiler house barrel vault aligned flush along Boiler Shed centerline, crowning at y = 7.10m just under the Brewhouse sign (y = 7.18m)!
     const mA = [(bp[0][0] + bp[3][0]) / 2, (bp[0][1] + bp[3][1]) / 2];
     const mB = [(bp[1][0] + bp[2][0]) / 2, (bp[1][1] + bp[2][1]) / 2];
     const bLen = Math.hypot(mA[0] - mB[0], mA[1] - mB[1]);
     const bAng = Math.atan2(-(mA[1] - mB[1]), mA[0] - mB[0]);
     const bCx = (mA[0] + mB[0]) / 2, bCz = (mA[1] + mB[1]) / 2;
 
-    const vaultGeo = new THREE.CylinderGeometry(2.05, 2.05, bLen - 1.4, 16, 1, false, 0, Math.PI);
+    const vaultGeo = new THREE.CylinderGeometry(2.05, 2.05, bLen - 0.15, 20, 1, false, 0, Math.PI);
     vaultGeo.rotateZ(Math.PI / 2);
     const vault = new THREE.Mesh(vaultGeo, mats.slateRoof);
-    vault.position.set(bCx, 3.65, bCz);
+    vault.position.set(bCx, 5.05, bCz);
     vault.rotation.y = bAng;
     vault.castShadow = true;
+    vault.receiveShadow = true;
     root.add(vault);
 
     const smallVent = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.82, 1.1), mats.woodDark);
-    smallVent.position.set(bCx - 1.1, 6.08, bCz);
+    smallVent.position.set(bCx - 2.6, 7.45, bCz);
     root.add(smallVent);
     const smallVentRoof = new THREE.Mesh(new THREE.ConeGeometry(0.92, 0.52, 4), mats.slateRoof);
     smallVentRoof.rotation.y = Math.PI / 4;
-    smallVentRoof.position.set(bCx - 1.1, 6.76, bCz);
+    smallVentRoof.position.set(bCx - 2.6, 8.12, bCz);
     root.add(smallVentRoof);
   }
 
@@ -1290,7 +1291,7 @@ export function buildBreweryComplex(mats, colliders) {
       root.add(archG);
     }
 
-    // Painted weathered cream fascia sign on Market-Square-facing gable wall (p1 -> p2)!
+    // Painted weathered cream symmetrical 4-corner scalloped signboard on Market-Square-facing gable wall (p1 -> p2)!
     const g0 = bp[1], g1 = bp[2];
     const gdx = g1[0] - g0[0], gdz = g1[1] - g0[1];
     const glen = Math.hypot(gdx, gdz);
@@ -1298,15 +1299,10 @@ export function buildBreweryComplex(mats, colliders) {
     const gRotY = Math.atan2(gnx, gnz);
     const gmx = (g0[0] + g1[0]) / 2, gmz = (g0[1] + g1[1]) / 2;
 
-    const signPanel = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.85), mats.signBreweryGable);
+    const signPanel = new THREE.Mesh(new THREE.PlaneGeometry(5.85, 3.20), mats.signBreweryGable);
     signPanel.rotation.y = gRotY;
-    signPanel.position.set(gmx + gnx * 0.04, h - 1.15, gmz + gnz * 0.04);
+    signPanel.position.set(gmx + gnx * 0.045, h - 1.82, gmz + gnz * 0.045);
     root.add(signPanel);
-
-    const gableVent = createWindow({ w: 1.15, h: 1.0, style: 'louvre', mats });
-    gableVent.rotation.y = gRotY;
-    gableVent.position.set(gmx + gnx * 0.04, h + 1.15, gmz + gnz * 0.04);
-    root.add(gableVent);
 
     // Rooftop Wooden Louvred Steam Lantern Cupola
     const lantern = new THREE.Group();

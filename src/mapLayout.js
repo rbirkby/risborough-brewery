@@ -147,7 +147,7 @@ export const BREWERY_PLAN_POLYS = {
 
   // South-East Production Range — exact trapezoidal footprints widening steadily toward Market Place!
   caskWashing:   { h: 3.05, pts: mapPoly1([[795, 183], [829, 180], [826, 216], [795, 216]]) },
-  boilerShed:    { h: 3.15, pts: mapPoly1([[698, 191], [795, 183], [795, 216], [698, 217]]) },
+  boilerShed:    { h: 4.95, pts: mapPoly1([[698, 191], [795, 183], [795, 216], [698, 217]]) },
   copperRoom:    { h: 4.65, pts: mapPoly1([[698, 217], [744, 217], [743, 224], [740, 231], [735, 237], [728, 240], [720, 241], [698, 241]]) },
   brewhouse:     { h: 10.6, pts: mapPoly1([[655, 194], [698, 191], [698, 241], [654, 241]]) },
   engineRoom:    { h: 8.32, pts: mapPoly1([[623, 196], [655, 194], [654, 241], [622, 242]]) },
