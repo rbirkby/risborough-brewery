@@ -49,8 +49,10 @@ export const MARKET_HALL_LAYOUT = {
   verD: 9.88
 };
 
+const _brewBase = mapToWorld(520, 208);
 export const BREWERY_LAYOUT = {
-  ...mapToWorld(520, 208),
+  x: _brewBase.x + 1.080,
+  z: _brewBase.z + 1.576,
   rotY: 0.455
 };
 
@@ -312,8 +314,8 @@ export const SQUARE_BUILDINGS = {
   // Creeper-clad whitewashed front-gabled cottage facing straight back ENE up Church Street at the bend (exact Francis Frith photo!)
   churchEndGable: { x: -67.00, z: 32.80, rotY: 1.89, w: 7.80, d: 11.20 },
 
-  // East frontage of Market Square / High Street (flush with Lion Arch south pier; exact proportions from historic photos!)
-  frontCottages: { ...mapToWorld(550, 240), rotY: -1.07, w: 13.8, d: 6.6 },
+  // East frontage of Market Square / High Street (100% flush with Lion Arch right pier; shifted +1.91m right leaving 0.96m gap to 439!)
+  frontCottages: { x: 26.070, z: -5.824, rotY: -0.9698, w: 11.40, d: 6.60 },
   highStEast: [
     { ...mapToWorld(593, 303), rotY: -1.02, w: 25.0, d: 6.6, h: 6.2, brickType: 'brickWarm', hasAwning: true, isRender: false, label: '439' },
     { ...mapToWorld(644, 382), rotY: -1.00, w: 18.5, d: 6.6, h: 5.3, brickType: 'brickRed', hasAwning: false, isRender: true, label: '436' }
@@ -429,7 +431,7 @@ export const SIDEWALKS = [
   makeFrontPavement(SQUARE_BUILDINGS.radhuniCott, 2.1, 0.0, 1.0),
   makeFrontPavement(SQUARE_BUILDINGS.churchEndGable, 2.0, 0.0, 1.4),
   // East side of Market Square & High Street East (Manager's Residence + curved wall, Front Cottages right of Lion Arch, High St East 439 & 436)
-  { x: 11.78, z: -22.25, rotY: -1.356, w: 13.4, d: 2.1 },
+  { x: 12.860, z: -20.674, rotY: -1.356, w: 13.4, d: 2.1 },
   makeFrontPavement(SQUARE_BUILDINGS.frontCottages, 2.55, 0.0, 0.9),
   ...SQUARE_BUILDINGS.highStEast.map((b) => makeFrontPavement(b, 2.1, 0.0, 0.8)),
   // Duke Street West & East frontages
@@ -464,8 +466,8 @@ export const PAVEMENT_RIBBONS = [
     pts: [
       [12.60, -71.90],  // Duke Street East north end
       [16.46, -31.50],  // Duke Street East south end
-      [11.38, -29.02],  // Manager's Residence curved wall north corner
-      [14.23, -15.93]   // Lion Arch north pier
+      [12.46, -27.44],  // Manager's Residence curved wall north corner (shifted with arch!)
+      [15.31, -14.35]   // Lion Arch north pier (shifted with arch!)
     ],
     radii: [3.0, 2.8]
   },
@@ -473,8 +475,8 @@ export const PAVEMENT_RIBBONS = [
     name: 'LionArchSouth_to_HighStE',
     width: 2.35,
     pts: [
-      [19.29, -10.08],  // Lion Arch south pier (steep-roofed cottage FL)
-      [25.92, 2.03],    // Front Cottages / High St East 439 seam
+      [20.12, -8.66],   // Lion Arch south pier (frontCottages FL — 0.00m gap!)
+      [27.11, 1.53],    // Front Cottages + narrow brick yard wall meeting High St East 439 FL
       [40.20, 22.83],   // High St East 439 / 436 seam
       [51.90, 40.50]    // High St East 436 SE end
     ],

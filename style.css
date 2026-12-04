@@ -186,6 +186,8 @@ body.hud-hidden .hud-panel {
   display: flex;
   flex-direction: column;
   gap: 4px;
+  max-height: calc(100vh - 155px);
+  overflow-y: auto;
 }
 
 .vp-btn {

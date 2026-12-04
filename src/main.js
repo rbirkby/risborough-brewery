@@ -182,7 +182,7 @@ function updateSurveyPins() {
 // INTERACTIVE 1910s OS MINI-MAP RENDERER (1:1 synchronized with mapLayout.js)
 // =========================================================================
 const mmCanvas = document.getElementById('minimap-canvas');
-const mmCtx = mmCanvas.getContext('2d');
+const mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
 
 // Crop OS map pixel span [85..985] x [-45..446] uniformly into 210x170 canvas (includes cross-Back-Lane N/P/O!)
 const MM_PX_MIN_X = 85;
@@ -206,6 +206,7 @@ function worldToMap(wx, wz) {
 }
 
 function drawMinimap() {
+  if (!mmCanvas || !mmCtx) return;
   const W = mmCanvas.width;
   const H = mmCanvas.height;
   mmCtx.clearRect(0, 0, W, H);
@@ -439,7 +440,8 @@ VIEWPOINTS.forEach((vp, idx) => {
   const btn = document.createElement('button');
   btn.className = 'vp-btn' + (idx === 0 ? ' active' : '');
   btn.dataset.vp = vp.id;
-  btn.innerHTML = `<span class="vp-num">${idx + 1}</span><span>${vp.name}</span>`;
+  const keyLabel = idx < 9 ? String(idx + 1) : (idx === 9 ? '0' : '•');
+  btn.innerHTML = `<span class="vp-num">${keyLabel}</span><span>${vp.name}</span>`;
   btn.addEventListener('click', () => controller.goToViewpoint(vp.id, false));
   vpListEl.appendChild(btn);
 });
@@ -488,9 +490,10 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyP') toggleSepiaUI();
   else if (e.code === 'KeyU') document.body.classList.toggle('hud-hidden');
   else if (e.code.startsWith('Digit')) {
-    const n = parseInt(e.code.replace('Digit', ''), 10);
-    if (n >= 1 && n <= VIEWPOINTS.length) {
-      controller.goToViewpoint(VIEWPOINTS[n - 1].id, false);
+    const raw = parseInt(e.code.replace('Digit', ''), 10);
+    const idx = raw === 0 ? 9 : raw - 1;
+    if (idx >= 0 && idx < VIEWPOINTS.length) {
+      controller.goToViewpoint(VIEWPOINTS[idx].id, false);
     }
   }
 });
@@ -573,7 +576,6 @@ function animate() {
 
   composer.render();
   updateSurveyPins();
-  drawMinimap();
 }
 
 animate();

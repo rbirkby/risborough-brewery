@@ -435,13 +435,6 @@ export function buildMarketHall(mats, colliders) {
     root.add(brace);
   }
 
-  // Vintage printed white Market Notice posters pasted onto the front brick arcade piers (visible in archival photo!)
-  for (const px of [-cornerX, cornerX]) {
-    const notice = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.68), mats.noticePoster);
-    notice.position.set(px, 1.85, cornerZ + pierSize / 2 + 0.015);
-    root.add(notice);
-  }
-
   setShadow(root, true, true);
 
   return {

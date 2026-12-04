@@ -343,10 +343,19 @@ export function buildBreweryComplex(mats, colliders) {
     bh.add(southChimney);
 
     // Helper: Lofty Victorian 1st-Floor Window with Signature White-Painted Scalloped Ogee-Arch Surround & Red-Brick Soldier Arch!
+    const residenceCurtainMat = (mats.windowCurtainVariants && mats.windowCurtainVariants[1]) || mats.windowCurtainBacking;
     const createScallopedFirstFloorWindow = (winW, winH) => {
       const wg = new THREE.Group();
+      // Subtle curtained Drawing Room interior backing behind the semi-transparent glass (prevents brick showing through!)
+      const backing = new THREE.Mesh(
+        new THREE.PlaneGeometry(winW - 0.12, winH - 0.12),
+        residenceCurtainMat || mats.windowInteriorBacking
+      );
+      backing.position.set(0, 0, 0.006);
+      wg.add(backing);
+
       const glassPane = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.14, winH - 0.14), mats.windowGlassSash);
-      glassPane.position.set(0, 0, 0.015);
+      glassPane.position.set(0, 0, 0.032);
       wg.add(glassPane);
 
       // Fine white Georgian sash glazing bars (vertical center + horizontal meeting rail + shutter louver hints)
@@ -419,9 +428,9 @@ export function buildBreweryComplex(mats, colliders) {
       return wg;
     };
 
-    // Helper: Cleaner, Shorter 2nd-Floor Georgian Sash Window (white painted sill, recessed white frame, no heavy stone lintel!)
+    // Helper: Cleaner, Shorter 2nd-Floor Georgian Sash Window (white painted sill, recessed white frame & upstairs curtains!)
     const createUpperGeorgianWindow = (winW, winH) => {
-      const wg = createWindow({ w: winW, h: winH, style: 'sash', mats, hasArchLintel: false });
+      const wg = createWindow({ w: winW, h: winH, style: 'sash', mats, hasArchLintel: false, hasCurtains: true });
       // Crisp white painted sill matching the real photo!
       const wSill = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.26, 0.11, 0.23), mats.whitePaint);
       wSill.position.set(0, -winH / 2 - 0.04, 0.065);
@@ -569,22 +578,31 @@ export function buildBreweryComplex(mats, colliders) {
       flashBeam.position.set(0, wallH + 0.10 + roofRise, -bD / 2 + 0.04);
       bal.add(flashBeam);
 
-      // Glazed French doors opening from 1st-floor Drawing Room onto the balcony
-      const balDoor = createWindow({ w: 1.42, h: 2.02, style: 'sash', lights: 2, mats });
-      balDoor.position.set(0, 1.08, -bD / 2 + 0.03);
+      // Glazed French doors opening from 1st-floor Drawing Room onto the balcony (positioned 50% of the way toward the Market Square road!)
+      const balDoor = createWindow({ w: 1.42, h: 2.02, style: 'sash', lights: 2, mats, hasCurtains: true });
+      balDoor.position.set(-bW * 0.25, 1.08, -bD / 2 + 0.03);
       bal.add(balDoor);
 
       bh.add(bal);
     }
 
-    // North / Duke Street (-Z) side windows across 3 stories
+    // North / Duke Street (-Z) side windows across 3 stories (upstairs windows fitted with subtle Manager's Residence curtains!)
     for (const wx of [-2.1, 0.2, 2.4]) {
       for (const wy of [1.85, 4.55, 7.05]) {
-        const sw = createWindow({ w: 1.12, h: wy > 6 ? 1.28 : 1.52, style: 'sash', mats });
+        const sw = createWindow({ w: 1.12, h: wy > 6 ? 1.28 : 1.52, style: 'sash', mats, hasCurtains: wy > 3.0 });
         sw.rotation.y = Math.PI;
         sw.position.set(wx, wy, -d / 2 - 0.02);
         bh.add(sw);
       }
+    }
+
+    // Apply the Manager's Residence's own muted sage-olive curtain variant across its upstairs windows
+    if (residenceCurtainMat) {
+      bh.traverse((obj) => {
+        if (obj.isMesh && obj.userData && obj.userData.isWindowBacking && obj.material === mats.windowCurtainBacking) {
+          obj.material = residenceCurtainMat;
+        }
+      });
     }
 
     root.add(bh);

@@ -534,14 +534,24 @@ function createFlowerWindowBox({
   return g;
 }
 
-// 2. HISTORIC 3-STORY COMMERCIAL HOTEL (George & Dragon — NW corner of Market Square & Duke Street, exact archival photo!)
+// 2. HISTORIC 3-STORY COMMERCIAL HOTEL (NW corner of Market Square & Duke Street — exact obtuse Duke Street side wall!)
 function buildBankBuilding(mats) {
   const g = new THREE.Group();
   const w = SQUARE_BUILDINGS.bank.w, d = SQUARE_BUILDINGS.bank.d, h = 9.35;
 
-  const body = createBrickBox(w, h, d, mats, 'brickBrewery');
-  body.position.y = h / 2;
-  body.userData.isSquareCollider = true;
+  // Exact obtuse-corner trapezoidal footprint: right side wall continues straight along Duke Street into dukeWest[0]!
+  // Clockwise XZ order [BL, BR, FR, FL] for outward normals in createPolygonPrism!
+  const pFL = [-w / 2, d / 2];
+  const pFR = [w / 2, d / 2];
+  const pBR = [11.333, -2.349]; // exact world-to-local match to dukeWest[0].FL [4.269, -32.213] (0.000m gap!)
+  const pBL = [-w / 2, -d / 2];
+  const hotelPoly = [pBL, pBR, pFR, pFL];
+
+  const plinthH = 0.44;
+  // Main brick body starts cleanly at y = plinthH so it NEVER overlaps the stone plinth below (zero Z-fighting!)
+  const body = createPolygonPrism(hotelPoly, h - plinthH, mats, 'brickBrewery', 0.0);
+  body.position.y = plinthH;
+  body.traverse((ch) => { if (ch.isMesh) ch.userData.isSquareCollider = true; });
   g.add(body);
 
   // Subtle dark iron eaves guttering along the Market Square front (+Z)
@@ -549,40 +559,79 @@ function buildBankBuilding(mats) {
   eavesGutter.position.set(0, h - 0.04, d / 2 + 0.09);
   g.add(eavesGutter);
 
-  // Steep weathered clay-tile pitched roof tucked between raised brick parapet gable ends (exact historic photo!)
-  const roof = createGableRoof({
-    width: d, length: w - 0.36, pitchHeight: 2.85,
-    overhangX: 0.18, overhangZ: 0.02,
-    mats, roofSet: 'clayTile', gableBrickType: 'brickBrewery'
+  // Steep weathered clay-tile pitched roof fitted seamlessly to the exact obtuse Duke Street trapezoidal footprint!
+  const roof = createQuadGableRoof({
+    pA0: pBL, pA1: pFL,
+    pB0: pBR, pB1: pFR,
+    yBase: h, pitchH: 2.85,
+    overhangEave: 0.18, overhangGable: 0.02,
+    roofSet: 'clayTile', gableBrickType: 'brickBrewery', mats
   });
-  roof.rotation.y = Math.PI / 2;
-  roof.position.y = h;
   g.add(roof);
 
-  // Raised brick parapet gable walls at both ends + compact parapet chimney stacks (exact skyline silhouette!)
-  for (const side of [-1, 1]) {
+  // Raised brick parapet gable walls at both ends (left rectangular gable + right obtuse Duke Street gable!) + parapet chimneys
+  {
+    // Left gable parapet (BL -> FL)
     const pShape = new THREE.Shape();
     pShape.moveTo(-d / 2 - 0.04, 0);
     pShape.lineTo(d / 2 + 0.04, 0);
-    pShape.lineTo(0, 3.12);
+    pShape.lineTo(0, 3.08);
     pShape.closePath();
     const pGeo = new THREE.ExtrudeGeometry(pShape, { depth: 0.28, bevelEnabled: false });
     pGeo.translate(0, 0, -0.14);
     pGeo.rotateY(Math.PI / 2);
-    const parapet = new THREE.Mesh(pGeo, mats.brickBrewery);
-    parapet.position.set(side * (w / 2 - 0.16), h - 0.04, 0);
-    g.add(parapet);
+    const leftParapet = new THREE.Mesh(pGeo, mats.brickBrewery);
+    leftParapet.position.set(-w / 2 + 0.16, h - 0.04, 0);
+    g.add(leftParapet);
+
+    // Right skewed gable parapet aligned flush along the Duke Street side wall (FR -> BR)
+    const sdx = pBR[0] - pFR[0], sdz = pBR[1] - pFR[1];
+    const sideLen = Math.hypot(sdx, sdz);
+    const sideMidX = (pFR[0] + pBR[0]) / 2, sideMidZ = (pFR[1] + pBR[1]) / 2;
+    const sideRotY = Math.atan2(-sdz, sdx);
+    const rShape = new THREE.Shape();
+    rShape.moveTo(-sideLen / 2 - 0.04, 0);
+    rShape.lineTo(sideLen / 2 + 0.04, 0);
+    rShape.lineTo(0, 3.08);
+    rShape.closePath();
+    const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: 0.28, bevelEnabled: false });
+    rGeo.translate(0, 0, -0.14);
+    const rightParapet = new THREE.Mesh(rGeo, mats.brickBrewery);
+    rightParapet.position.set(sideMidX, h - 0.04, sideMidZ);
+    rightParapet.rotation.y = sideRotY;
+    g.add(rightParapet);
+
+    // Duke Street side wall: only 1 ground-floor window & 1 first-floor window, both positioned to the right (Duke St end) of the wall!
+    const snx = -sdz / sideLen, snz = sdx / sideLen; // outward normal toward Duke Street (+X, +Z)
+    const faceRotY = Math.atan2(snx, snz);
+    for (const [frac, wy, winW, winH] of [
+      [0.72, 1.65, 1.22, 1.50], // ground-floor window on the right of the side wall
+      [0.72, 5.10, 1.18, 1.68]  // 1st-floor window aligned directly above on the right of the side wall
+    ]) {
+      const sx = pFR[0] + sdx * frac + snx * 0.02;
+      const sz = pFR[1] + sdz * frac + snz * 0.02;
+      const sw = createWindow({ w: winW, h: winH, style: 'sash', mats, hasArchLintel: false });
+      sw.position.set(sx, wy, sz);
+      sw.rotation.y = faceRotY;
+      g.add(sw);
+    }
   }
   const leftChim = createChimneyStack({ w: 0.96, d: 0.64, h: 1.45, pots: 2, mats });
   leftChim.position.set(-w / 2 + 0.24, h + 2.48, 0.15);
   g.add(leftChim);
   const rightPier = createChimneyStack({ w: 0.76, d: 0.58, h: 1.05, pots: 1, mats });
-  rightPier.position.set(w / 2 - 0.22, h + 2.40, 0.15);
+  rightPier.position.set((pFR[0] + pBR[0]) / 2 - 0.15, h + 2.40, (pFR[1] + pBR[1]) / 2);
   g.add(rightPier);
 
-  // Subtle stone plinth base band along pavement level
-  const basePlinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.44, d + 0.08), mats.stone);
-  basePlinth.position.y = 0.22;
+  // Projecting stone plinth base course (y = 0 .. 0.44m, cleanly below body with 4cm outward projection — zero coplanar overlap!)
+  const plinthPoly = [
+    [pBL[0] - 0.04, pBL[1] - 0.04],
+    [pBR[0] + 0.05, pBR[1] - 0.04],
+    [pFR[0] + 0.05, pFR[1] + 0.04],
+    [pFL[0] - 0.04, pFL[1] + 0.04]
+  ];
+  const basePlinth = createPolygonPrism(plinthPoly, plinthH, mats, 'stone', 0.0);
+  basePlinth.traverse((ch) => { if (ch.isMesh) ch.userData.isSquareCollider = true; });
   g.add(basePlinth);
 
   const bayXs = [-3.85, 0.10, 4.40];
@@ -771,21 +820,6 @@ function buildBankBuilding(mats) {
     });
     urnPlants.position.set(urnX, 0.76, urnZ);
     g.add(urnPlants);
-  }
-
-  // Hanging Inn Sign cantilevered on wrought-iron scrollwork bracket out from the right (+X, Duke Street) gable wall!
-  {
-    const signY = 5.55, signZ = 0.72;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.06, 0.06), mats.ironDark);
-    arm.position.set(w / 2 + 0.70, signY + 0.56, signZ);
-    g.add(arm);
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.045, 0.045), mats.ironDark);
-    brace.position.set(w / 2 + 0.48, signY + 0.24, signZ);
-    brace.rotation.z = 0.62;
-    g.add(brace);
-    const hangingBoard = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.92, 0.08), mats.signHangingInn);
-    hangingBoard.position.set(w / 2 + 0.92, signY, signZ);
-    g.add(hangingBoard);
   }
 
   // Cast-iron rainwater downpipes on both left & right (Duke Street) corners
@@ -2562,103 +2596,147 @@ function buildChurchEndGableCottage(mats) {
   return g;
 }
 
-// 5. HISTORIC STEEP-ROOFED BRICK COTTAGE IMMEDIATELY RIGHT OF LION ARCHWAY (exact 1914 facade + full photo proportions!)
+// 5. HISTORIC STEEP-ROOFED BRICK COTTAGE IMMEDIATELY RIGHT OF LION ARCHWAY (100% flush with arch pier — exact archival photo!)
 function buildBreweryFrontCottages(mats) {
   const g = new THREE.Group();
-  const w = SQUARE_BUILDINGS.frontCottages.w; // 13.8m (exact ~1.85x Arch span matching full historic photo!)
-  const d = SQUARE_BUILDINGS.frontCottages.d; // 6.6m
-  const h = 4.25; // authentic low cottage eaves sitting right at the 2nd crow-step of the Lion Arch!
+  const w = SQUARE_BUILDINGS.frontCottages.w; // 11.40m (exact compact 2.4:1 cottage proportion flush to Lion Arch pier!)
+  const d = SQUARE_BUILDINGS.frontCottages.d; // 6.60m
+  const h = 4.72; // authentic eaves height sitting cleanly above the Lion Arch side pier coping!
+  const frontZ = d / 2;
 
   const body = createBrickBox(w, h, d, mats, 'brickBrewery');
   body.position.y = h / 2;
   body.userData.isSquareCollider = true;
   g.add(body);
 
-  // Towering, steeply pitched Buckinghamshire clay-tile roof rising ~2.5m above the Lion Arch plinth!
-  const pitchH = 4.45;
+  // Steep weathered Buckinghamshire clay-tile pitched roof & dark eaves gutter right above the upper windows
+  const pitchH = 3.95;
   const roof = createGableRoof({
     width: d, length: w, pitchHeight: pitchH,
-    overhangX: 0.30, overhangZ: 0.16,
+    overhangX: 0.24, overhangZ: 0.14,
     mats, roofSet: 'clayTile', gableBrickType: 'brickBrewery'
   });
   roof.rotation.y = Math.PI / 2;
   roof.position.y = h;
   g.add(roof);
 
-  // Prominent wide rectangular brick chimney stack with 2 tall terracotta pots (~1/3 in from Arch gable!)
-  const chim = createChimneyStack({ w: 1.48, d: 0.90, h: 2.65, pots: 2, mats });
-  chim.position.set(-2.05, h + pitchH - 1.15, 0.05);
+  const gutter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.11, 0.14), mats.ironDark);
+  gutter.position.set(0, h - 0.04, frontZ + 0.12);
+  g.add(gutter);
+
+  // Prominent wide rectangular brick chimney stack with 2 terracotta pots (~1/3 in from Arch gable)
+  const chim = createChimneyStack({ w: 1.42, d: 0.88, h: 2.55, pots: 2, mats });
+  chim.position.set(-1.85, h + pitchH - 1.15, 0.05);
   g.add(chim);
 
-  // UPPER FLOOR: 3 horizontal white-framed casement windows tucked IMMEDIATELY beneath the low overhanging eaves!
-  // 1) Left paired white casement with central dark brick/timber pier divider (exact old photo detail!)
-  for (const lx of [-4.45, -3.35]) {
-    const lCase = createWindow({ w: 0.72, h: 1.02, style: 'sash', lights: 1, mats, hasArchLintel: false });
-    lCase.position.set(lx, h - 0.64, d / 2 + 0.02);
-    g.add(lCase);
+  // UPPER FLOOR: 3 crisp white multi-pane casement windows tucked IMMEDIATELY beneath the eaves gutter (exact photo positions!)
+  const upperSpecs = [
+    { x: -3.38, w: 1.38, h: 1.04, lights: 2 }, // left bay above parlor window
+    { x: 0.22, w: 1.42, h: 1.04, lights: 2 },  // center bay above door #1 / window #2
+    { x: 3.48, w: 1.38, h: 1.04, lights: 2 }   // right bay above door #2 / window #3
+  ];
+  for (const u of upperSpecs) {
+    const win = createWindow({ w: u.w, h: u.h, style: 'sash', lights: u.lights, mats, hasArchLintel: false });
+    win.position.set(u.x, h - 0.62, frontZ + 0.02);
+    g.add(win);
   }
-  // 2) Center 2-light horizontal white casement right over the doorway/canopy!
-  const midCase = createWindow({ w: 1.48, h: 1.02, style: 'sash', lights: 2, mats, hasArchLintel: false });
-  midCase.position.set(0.35, h - 0.64, d / 2 + 0.02);
-  g.add(midCase);
-  // 3) Right wide 3-light horizontal white casement (matching full shopfront photo!)
-  const rightCase = createWindow({ w: 2.25, h: 1.02, style: 'sash', lights: 3, mats, hasArchLintel: false });
-  rightCase.position.set(4.10, h - 0.64, d / 2 + 0.02);
-  g.add(rightCase);
 
-  // GROUND FLOOR LEFT HALF (exact pre-shopfront Edwardian photo!):
-  // Low wide multi-pane cottage parlor window tucked behind the rustic picket fence!
-  const cottageWin = createWindow({ w: 1.92, h: 1.10, style: 'sash', lights: 3, mats, hasArchLintel: false });
-  cottageWin.position.set(-3.88, 1.32, d / 2 + 0.02);
-  g.add(cottageWin);
+  // GROUND FLOOR LEFT BAY (x = -5.70 .. -1.05):
+  // Classic 12-pane white parlor window behind low lush dark-green shrub hedge (NO picket fence!)
+  const leftParlorWin = createWindow({ w: 1.36, h: 1.38, style: 'sash', lights: 2, mats, hasArchLintel: false });
+  leftParlorWin.position.set(-3.22, 1.54, frontZ + 0.02);
+  g.add(leftParlorWin);
 
-  // Low weathered wooden picket fence running from Lion Arch pier to the doorway, with end gate post
-  const picket = createPicketFence(5.25, 0.86, mats);
-  picket.position.set(-3.92, 0, d / 2 + 0.68);
-  g.add(picket);
-  const endPost = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.98, 0.14), mats.woodDark);
-  endPost.position.set(-1.26, 0.49, d / 2 + 0.68);
-  g.add(endPost);
-
-  // Lush sprawling climbing bush / rose creeper bursting behind the picket fence & framing the parlor window up to the upper sill!
-  g.add(createIvyCluster([
-    [-4.85, 1.45, d / 2 + 0.28, 1.15],
-    [-4.15, 2.25, d / 2 + 0.30, 1.30],
-    [-3.45, 2.45, d / 2 + 0.30, 1.25],
-    [-2.75, 1.95, d / 2 + 0.32, 1.35],
-    [-2.20, 1.40, d / 2 + 0.30, 1.15],
-    [-3.85, 2.85, d / 2 + 0.22, 1.05]
-  ], mats, 0.30, 99));
-
-  // GROUND FLOOR CENTER & RIGHT HALF:
-  // Continuous lean-to clay-tiled pent roof & painted fascia canopy hood sheltering doorway & parlor/shop windows!
+  // Low clipped dark leafy hedge/shrub border along the front base of the left bay (matching exact photo!)
   {
-    const hoodW = 7.45, hoodD = 0.78, hoodX = 2.95;
-    const hoodFascia = new THREE.Mesh(new THREE.BoxGeometry(hoodW, 0.20, 0.12), mats.stone);
-    hoodFascia.position.set(hoodX, 2.48, d / 2 + hoodD);
-    g.add(hoodFascia);
-    const hoodSlope = new THREE.Mesh(
-      new THREE.BoxGeometry(hoodW + 0.08, 0.12, Math.hypot(hoodD + 0.08, 0.38)),
-      mats.clayRoof
-    );
-    hoodSlope.position.set(hoodX, 2.72, d / 2 + hoodD * 0.5);
-    hoodSlope.rotation.x = Math.atan2(0.38, hoodD + 0.08);
-    g.add(hoodSlope);
+    const hW = 4.32, hH = 0.72, hD = 0.56, hX = -3.38, hZ = frontZ + 0.30;
+    const hCore = new THREE.Mesh(new THREE.BoxGeometry(hW, hH * 0.86, hD * 0.84), mats.hedgeCore);
+    hCore.position.set(hX, hH * 0.43, hZ);
+    hCore.castShadow = true;
+    hCore.receiveShadow = true;
+    g.add(hCore);
+    const hedgePts = [];
+    for (let i = 0; i < 10; i++) {
+      const px = hX - hW / 2 + 0.22 + (i / 9) * (hW - 0.44);
+      hedgePts.push([px, 0.36 + (i % 2) * 0.10, hZ + 0.10, 0.42]);
+      hedgePts.push([px, 0.58 + ((i + 1) % 2) * 0.08, hZ - 0.04, 0.38]);
+    }
+    g.add(createIvyCluster(hedgePts, mats, 0.24, 141));
   }
 
-  // Recessed dark weathered timber doorway immediately left of the projecting parlor window!
-  const door = createDoor({ w: 1.05, h: 2.25, mats, doorMat: mats.woodDark });
-  door.position.set(-0.22, 0, d / 2 + 0.02);
-  g.add(door);
+  // GROUND FLOOR DOOR #1 (center-left, right beside the left hedge, with pale stone doorstep!)
+  const door1 = createDoor({ w: 1.04, h: 2.24, mats, doorMat: mats.woodDark });
+  door1.position.set(-0.46, 0, frontZ + 0.02);
+  g.add(door1);
+  const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.36), mats.stone);
+  step1.position.set(-0.46, 0.04, frontZ + 0.18);
+  g.add(step1);
 
-  // Projecting wide Edwardian bay/parlor windows resting on red-brick stallriser plinths under the lean-to canopy!
-  for (const [wx, ww] of [[2.05, 2.35], [4.95, 2.25]]) {
-    const plinth = createBrickBox(ww + 0.18, 0.88, 0.24, mats, 'brickBrewery');
-    plinth.position.set(wx, 0.44, d / 2 + 0.12);
+  // GROUND FLOOR RIGHT HALF: Two wide 3-light white casement windows on low dark weathered plinths with DOOR #2 nestled RIGHT BETWEEN THEM!
+  const rightWinSpecs = [
+    { x: 1.14, w: 1.72, h: 1.44 }, // wide 3-light window between door #1 and door #2
+    { x: 4.26, w: 1.66, h: 1.44 }  // wide 3-light window to the right of door #2
+  ];
+  for (const rw of rightWinSpecs) {
+    const plinth = createBrickBox(rw.w + 0.14, 0.78, 0.22, mats, 'brickChimney');
+    plinth.position.set(rw.x, 0.39, frontZ + 0.10);
     g.add(plinth);
-    const bowWin = createWindow({ w: ww, h: 1.48, style: 'sash', lights: 3, mats, hasArchLintel: false });
-    bowWin.position.set(wx, 1.62, d / 2 + 0.22);
-    g.add(bowWin);
+    const sillBar = new THREE.Mesh(new THREE.BoxGeometry(rw.w + 0.22, 0.07, 0.28), mats.woodDark);
+    sillBar.position.set(rw.x, 0.80, frontZ + 0.12);
+    g.add(sillBar);
+    const rWin = createWindow({ w: rw.w, h: rw.h, style: 'sash', lights: 3, mats, hasArchLintel: false });
+    rWin.position.set(rw.x, 1.54, frontZ + 0.08);
+    g.add(rWin);
+  }
+
+  // GROUND FLOOR DOOR #2 (dark 6-panel wooden door nestled directly between the two wide right-hand windows!)
+  const door2 = createDoor({ w: 1.02, h: 2.24, mats, doorMat: mats.woodDark });
+  door2.position.set(2.74, 0, frontZ + 0.02);
+  g.add(door2);
+  const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.08, 0.34), mats.stone);
+  step2.position.set(2.74, 0.04, frontZ + 0.17);
+  g.add(step2);
+
+  // LUSH CLIMBING IVY / CREEPER GARLAND (exact archival photo pattern: climbing the left pier, surging up between
+  // upper windows #1 & #2, draping continuously over BOTH doors & BOTH right windows, and climbing the right corner!)
+  g.add(createIvyCluster([
+    // Left pier flanking Lion Arch & framing left parlor window (leaving glass clear!)
+    [-5.15, 1.35, frontZ + 0.20, 0.72],
+    [-5.05, 2.25, frontZ + 0.22, 0.82],
+    [-4.85, 3.15, frontZ + 0.20, 0.78],
+    [-4.30, 2.68, frontZ + 0.22, 0.76],
+    [-3.22, 2.65, frontZ + 0.20, 0.72],
+    // Tall billowing climber surge between upper windows #1 and #2!
+    [-1.95, 1.45, frontZ + 0.22, 0.82],
+    [-1.78, 2.38, frontZ + 0.24, 0.92],
+    [-1.65, 3.25, frontZ + 0.22, 0.88],
+    [-1.55, 3.92, frontZ + 0.20, 0.74],
+    // Continuous horizontal climber garland draping cleanly above Door #1, Window #2, Door #2 & Window #3!
+    [-0.65, 2.86, frontZ + 0.22, 0.78],
+    [0.25, 2.82, frontZ + 0.22, 0.74],
+    [1.18, 2.84, frontZ + 0.22, 0.78],
+    [2.05, 3.35, frontZ + 0.22, 0.84],
+    [2.65, 2.80, frontZ + 0.22, 0.76],
+    [3.55, 2.74, frontZ + 0.22, 0.76],
+    [4.45, 2.78, frontZ + 0.22, 0.76],
+    [5.12, 3.25, frontZ + 0.20, 0.78],
+    [5.18, 2.45, frontZ + 0.20, 0.68],
+    // Subtle climbing ivy flecks along the lower plinths beneath right windows #2 & #3
+    [1.05, 0.42, frontZ + 0.24, 0.34],
+    [4.22, 0.42, frontZ + 0.24, 0.34]
+  ], mats, 0.26, 99));
+
+  // LOW WEATHERED BRICK GARDEN/YARD BOUNDARY WALL bridging the narrow 0.96m gap from cottage corner to High St East 439!
+  {
+    const wallW = 1.00;
+    const wallH = 2.15;
+    const sideWall = createBrickBox(wallW, wallH, 0.38, mats, 'brickBrewery');
+    sideWall.position.set(w / 2 + wallW / 2, wallH / 2, frontZ - 0.19);
+    sideWall.userData.isSquareCollider = true;
+    g.add(sideWall);
+    const coping = new THREE.Mesh(new THREE.BoxGeometry(wallW + 0.08, 0.10, 0.46), mats.stone);
+    coping.position.set(w / 2 + wallW / 2, wallH + 0.05, frontZ - 0.19);
+    g.add(coping);
   }
 
   setShadow(g, true, true);
@@ -3374,6 +3452,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
   // 2. THE MALTHOUSE (Plot 443 — Church End, SW of Market Square!)
   // Positioned directly in world coordinates inside buildMalthouse() from MALTHOUSE_LAYOUT
   const malthouseObj = buildMalthouse(mats);
+  malthouseObj.group.userData.isIndustrial = true;
   root.add(malthouseObj.group);
 
   // 3. GRAND 3-STORY BANK BUILDING (NW corner of Market Square & Duke Street — exact OSM footprint!)
@@ -3523,6 +3602,30 @@ export function buildMalthouseAndSquare(mats, colliders) {
     root.add(th);
   }
 
+  // Fit subtle, distinct per-house Edwardian curtains inside ALL upstairs house windows (1st floor, 2nd floor & attic dormers)
+  // across Market Square, Duke Street, High Street & Church Street — excluding the industrial Malthouse!
+  const curtainVariants = mats.windowCurtainVariants || (mats.windowCurtainBacking ? [mats.windowCurtainBacking] : []);
+  if (curtainVariants.length > 0) {
+    root.updateMatrixWorld(true);
+    const tmpWPos = new THREE.Vector3();
+    let houseCounter = 0;
+    for (const houseGroup of root.children) {
+      if (houseGroup.userData && houseGroup.userData.isIndustrial) continue;
+      let hasUpstairsWindow = false;
+      const houseMat = curtainVariants[houseCounter % curtainVariants.length];
+      houseGroup.traverse((obj) => {
+        if (obj.isMesh && obj.userData && obj.userData.isWindowBacking) {
+          obj.getWorldPosition(tmpWPos);
+          if (tmpWPos.y >= 2.85) {
+            obj.material = houseMat;
+            hasUpstairsWindow = true;
+          }
+        }
+      });
+      if (hasUpstairsWindow) houseCounter++;
+    }
+  }
+
   // 9. VICTORIAN CAST-IRON GAS STREET LAMPS & MARKET SQUARE BENCH (placed mathematically ON the raised flagstone pavements!)
   const placeOnSidewalk = (sw, alongRatio = 0.0, curbInset = 0.36) => {
     const c = Math.cos(sw.rotY), s = Math.sin(sw.rotY);
@@ -3537,20 +3640,25 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
   // Every freestanding gas lamppost stands cleanly on a raised curved brick-and-cobble pavement near the outer stone curb!
   const pavementLampSpecs = [
-    { swIdx: 0, along: 0.42, inset: 0.36 },   // Commercial Hotel — NE corner of Duke Street & Market Square
+    { swIdx: 0, along: -0.19, inset: 0.36 },  // Commercial Hotel — halfway along the left half of the building on the curved pavement!
     { swIdx: 2, along: -0.32, inset: 0.38 },  // Stratfords left pavement (on curved ribbon & well clear of W. M. Harris trap entrance!)
     { swIdx: 3, along: -0.38, inset: 0.36 },  // The Old Vicarage — front pavement near SW corner (clear of hedge & plaque!)
     { swIdx: 5, along: -0.42, inset: 0.36 },  // Church Street North (west end of jettied medieval cottages, beside tree!)
-    { swIdx: 7, along: -0.34, inset: 0.36 },  // Manager's Residence — East side of Market Square / Duke Street
-    { swIdx: 8, along: 0.42, inset: 0.38 },   // Steep-roofed cottage right of Lion Arch — East Market Square curb
+    { worldPos: [6.45, -26.34] },             // Across Duke Street from Manager's Residence — on curved pavement adjacent to Commercial Hotel's side wall!
+    { swIdx: 8, along: -0.40, inset: 0.38 },  // Steep-roofed cottage right of Lion Arch — on the LEFT of the building near Lion Arch pier!
     { swIdx: 9, along: 0.12, inset: 0.36 },   // High Street East (Plot 439) pavement
     { swIdx: 17, along: -0.38, inset: 0.36 }, // South Market Square NE corner (Princes Fish & Chips) turning into High St
     { swIdx: 19, along: 0.34, inset: 0.36 }   // South Market Square SW corner (Town Farm) turning into Church Street
   ];
   for (const spec of pavementLampSpecs) {
-    const sw = SIDEWALKS[spec.swIdx];
-    if (!sw) continue;
-    const lp = placeOnSidewalk(sw, spec.along, spec.inset);
+    let lp;
+    if (spec.worldPos) {
+      lp = { x: spec.worldPos[0], z: spec.worldPos[1] };
+    } else {
+      const sw = SIDEWALKS[spec.swIdx];
+      if (!sw) continue;
+      lp = placeOnSidewalk(sw, spec.along, spec.inset);
+    }
     const gl = createGasLamp(mats, { isWallBracket: false });
     gl.group.position.set(lp.x, 0.13, lp.z);
     root.add(gl.group);

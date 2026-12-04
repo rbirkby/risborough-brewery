@@ -1813,6 +1813,149 @@ export function createMaterialLibrary() {
     metalness: 0.02
   });
 
+  // Subtle, shaded Edwardian Curtained Bedroom/Parlor Interior Variants (each house gets a distinct muted period fabric & drape style!)
+  const createCurtainRoomBackingTex = ({
+    fabricLight = '#7c7466',
+    fabricMid = '#625a4e',
+    fabricDark = '#474037',
+    tieCol = '#3b3024',
+    style = 'tiedBack', // 'tiedBack' | 'straight' | 'valance' | 'halfSheer'
+    sheerAlpha = 0.10
+  }) => {
+    const W = 256, H = 384;
+    const c = createCanvas(W, H);
+    const ctx = c.getContext('2d');
+
+    // Deep, softly shaded interior room shadow behind the glass
+    const bg = ctx.createLinearGradient(0, 0, 0, H);
+    bg.addColorStop(0, '#1e1915');
+    bg.addColorStop(0.55, '#29221c');
+    bg.addColorStop(1, '#1c1713');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, W, H);
+
+    // Subtle dark timber curtain rail at top
+    ctx.fillStyle = '#362a20';
+    ctx.fillRect(0, 0, W, 12);
+
+    const drawSideDrape = (side) => {
+      ctx.save();
+      if (side === 1) {
+        ctx.translate(W, 0);
+        ctx.scale(-1, 1);
+      }
+      const wTop = style === 'straight' ? 88 : (style === 'halfSheer' ? 76 : 98);
+      const grad = ctx.createLinearGradient(0, 0, wTop, 0);
+      grad.addColorStop(0, fabricDark);
+      grad.addColorStop(0.38, fabricLight);
+      grad.addColorStop(0.75, fabricMid);
+      grad.addColorStop(1, fabricDark);
+      ctx.fillStyle = grad;
+
+      ctx.beginPath();
+      ctx.moveTo(0, 12);
+      ctx.lineTo(wTop, 12);
+      if (style === 'straight') {
+        ctx.quadraticCurveTo(wTop - 6, H * 0.5, wTop - 10, H);
+      } else {
+        const waistX = style === 'halfSheer' ? 42 : 48;
+        ctx.bezierCurveTo(wTop - 8, H * 0.26, wTop - 22, H * 0.46, waistX, H * 0.62);
+        ctx.quadraticCurveTo(waistX + 24, H * 0.80, waistX + 28, H);
+      }
+      ctx.lineTo(0, H);
+      ctx.closePath();
+      ctx.fill();
+
+      // Soft, low-contrast vertical fabric pleats
+      ctx.strokeStyle = 'rgba(20, 16, 12, 0.28)';
+      ctx.lineWidth = 3;
+      const folds = style === 'straight' ? [16, 36, 56, 74] : [16, 34, 54, 74];
+      for (const fx of folds) {
+        ctx.beginPath();
+        ctx.moveTo(fx, 14);
+        if (style === 'straight') {
+          ctx.lineTo(fx - 4, H);
+        } else {
+          const wx = Math.max(8, fx * 0.50);
+          const bx = Math.min(72, fx * 0.78);
+          ctx.quadraticCurveTo(wx + 6, H * 0.48, wx, H * 0.62);
+          ctx.quadraticCurveTo(bx, H * 0.80, bx, H);
+        }
+        ctx.stroke();
+      }
+
+      if (style !== 'straight') {
+        ctx.strokeStyle = tieCol;
+        ctx.lineWidth = 6;
+        ctx.beginPath();
+        ctx.moveTo(0, H * 0.60);
+        ctx.quadraticCurveTo(24, H * 0.64, 50, H * 0.61);
+        ctx.stroke();
+      }
+      ctx.restore();
+    };
+
+    drawSideDrape(-1);
+    drawSideDrape(1);
+
+    // Optional soft top pelmet valance for 'valance' style houses
+    if (style === 'valance') {
+      ctx.fillStyle = fabricMid;
+      ctx.beginPath();
+      ctx.moveTo(0, 10);
+      ctx.lineTo(W, 10);
+      ctx.lineTo(W, 48);
+      ctx.quadraticCurveTo(W * 0.75, 62, W * 0.5, 44);
+      ctx.quadraticCurveTo(W * 0.25, 62, 0, 48);
+      ctx.closePath();
+      ctx.fill();
+    }
+
+    // Very subtle muted sheer net veil across the lower pane (softly shaded, never bright!)
+    if (sheerAlpha > 0) {
+      const sheer = ctx.createLinearGradient(0, H * 0.52, 0, H);
+      sheer.addColorStop(0, 'rgba(180, 174, 160, 0.0)');
+      sheer.addColorStop(0.3, `rgba(180, 174, 160, ${sheerAlpha * 0.65})`);
+      sheer.addColorStop(1, `rgba(180, 174, 160, ${sheerAlpha})`);
+      ctx.fillStyle = sheer;
+      ctx.fillRect(0, H * 0.52, W, H * 0.48);
+    }
+
+    // Soft interior room vignette so curtains feel recessed naturally behind glass
+    const vig = ctx.createRadialGradient(W / 2, H / 2, W * 0.18, W / 2, H / 2, H * 0.65);
+    vig.addColorStop(0, 'rgba(0, 0, 0, 0.08)');
+    vig.addColorStop(1, 'rgba(10, 8, 6, 0.42)');
+    ctx.fillStyle = vig;
+    ctx.fillRect(0, 0, W, H);
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  };
+
+  const curtainPalette = [
+    { fabricLight: '#857d6e', fabricMid: '#6b6356', fabricDark: '#4f483e', tieCol: '#42372c', style: 'tiedBack', sheerAlpha: 0.11 }, // muted antique ivory
+    { fabricLight: '#687360', fabricMid: '#515c4a', fabricDark: '#3b4436', tieCol: '#32382c', style: 'valance',  sheerAlpha: 0.09 }, // muted sage olive
+    { fabricLight: '#785050', fabricMid: '#5e3c3c', fabricDark: '#442a2a', tieCol: '#382220', style: 'tiedBack', sheerAlpha: 0.08 }, // faded Victorian claret
+    { fabricLight: '#5f6f7d', fabricMid: '#4a5864', fabricDark: '#36414a', tieCol: '#2c343c', style: 'straight', sheerAlpha: 0.10 }, // dusty slate blue
+    { fabricLight: '#807462', fabricMid: '#685d4e', fabricDark: '#4d4438', tieCol: '#3d3428', style: 'halfSheer',sheerAlpha: 0.13 }, // warm oatmeal linen
+    { fabricLight: '#7a6368', fabricMid: '#614d52', fabricDark: '#48383c', tieCol: '#3b2c30', style: 'valance',  sheerAlpha: 0.10 }, // faded rose-mauve
+    { fabricLight: '#536458', fabricMid: '#404e44', fabricDark: '#2e3932', tieCol: '#242d27', style: 'straight', sheerAlpha: 0.07 }, // muted pine wool
+    { fabricLight: '#827154', fabricMid: '#695a41', fabricDark: '#4e422e', tieCol: '#3d3322', style: 'tiedBack', sheerAlpha: 0.09 }, // antique muted ochre
+    { fabricLight: '#767a7e', fabricMid: '#5d6166', fabricDark: '#45484c', tieCol: '#35383c', style: 'halfSheer',sheerAlpha: 0.12 }, // soft pearl grey
+    { fabricLight: '#765b4c', fabricMid: '#5e463a', fabricDark: '#45332a', tieCol: '#36261f', style: 'tiedBack', sheerAlpha: 0.08 }  // muted russet tapestry
+  ];
+
+  const windowCurtainVariants = curtainPalette.map((cfg) => new THREE.MeshStandardMaterial({
+    map: createCurtainRoomBackingTex(cfg),
+    emissive: new THREE.Color('#c8924e'),
+    emissiveIntensity: 0.04,
+    roughness: 0.94,
+    metalness: 0.01
+  }));
+  const windowCurtainBacking = windowCurtainVariants[0];
+
   // Procedural furrowed bark & 3-tone semi-transparent botanical leaf sprig materials
   const treeBarkSet = createTreeBarkSet(612);
   const treeBark = new THREE.MeshStandardMaterial({
@@ -2182,6 +2325,8 @@ export function createMaterialLibrary() {
     windowGlassSash,
     windowGlassDiamond,
     windowInteriorBacking,
+    windowCurtainBacking,
+    windowCurtainVariants,
     lampGlowMat,
 
     clockFace: new THREE.MeshStandardMaterial({

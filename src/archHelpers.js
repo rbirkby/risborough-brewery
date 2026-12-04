@@ -131,7 +131,8 @@ export function createWindow({
   mats,
   lights = 1,
   frameMat = null,
-  hasArchLintel = true
+  hasArchLintel = true,
+  hasCurtains = false
 }) {
   const g = new THREE.Group();
   const fMat = frameMat || (style === 'diamond' ? mats.woodDark : mats.whitePaint);
@@ -183,12 +184,16 @@ export function createWindow({
       g.add(slat);
     }
   } else {
-    // Recessed warm dim room interior behind the semi-transparent glass (gives visible depth & parallax without bricks bleeding through!)
+    // Recessed warm dim room interior (or draped Edwardian curtains for upstairs house windows) behind the semi-transparent glass!
+    const backingMat = hasCurtains
+      ? (mats.windowCurtainBacking || mats.windowInteriorBacking || mats.ironDark)
+      : (mats.windowInteriorBacking || mats.ironDark);
     const backing = new THREE.Mesh(
       new THREE.PlaneGeometry(w - 0.10, h - 0.10),
-      mats.windowInteriorBacking || mats.ironDark
+      backingMat
     );
     backing.position.set(0, 0, 0.004);
+    backing.userData.isWindowBacking = true;
     g.add(backing);
 
     // Semi-transparent reflective glass pane seated 4cm proud of the recessed interior for real visible depth
@@ -394,12 +399,15 @@ export function createDoor({
     const fanFrame = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2, 0.44, frameDepth), mats.whitePaint);
     fanFrame.position.set(0, h + 0.28, frameDepth / 2 - 0.01);
     g.add(fanFrame);
+    const fanBack = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.08, 0.34), mats.windowInteriorBacking || mats.ironDark);
+    fanBack.position.set(0, h + 0.28, frameDepth - 0.032);
+    g.add(fanBack);
     const fan = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.08, 0.34), mats.windowGlassSash);
-    fan.position.set(0, h + 0.28, frameDepth - 0.02);
+    fan.position.set(0, h + 0.28, frameDepth - 0.015);
     g.add(fan);
     for (const bx of [-w * 0.22, w * 0.22]) {
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.36, 0.04), mats.whitePaint);
-      bar.position.set(bx, h + 0.28, frameDepth - 0.01);
+      bar.position.set(bx, h + 0.28, frameDepth - 0.005);
       g.add(bar);
     }
   }

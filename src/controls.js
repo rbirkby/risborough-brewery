@@ -28,23 +28,52 @@ const vStables = (nx, y, nz) => {
   return new THREE.Vector3(p.x, y, p.z);
 };
 
-// 7 Curated Historic & Architectural Viewpoints aligned to the 1910s OS Map & 1914 Survey!
+// Curated Historic & Postcard Viewpoints aligned to the 1910s OS Map, 1914 Survey & Edwardian Postcards!
 export const VIEWPOINTS = [
   {
     id: 'postcard',
-    name: 'Market Square Postcard',
-    subtitle: 'Classic Edwardian panorama — Tudor Houses, Market Hall, Bank, Duke St & Lion Arch',
+    name: 'Postcard: Market Square Wide',
+    subtitle: 'Historic wide postcard — Tudor Houses, Market Hall, Commercial Hotel, Duke St & Lion Arch',
     mode: 'walk',
-    pos: vMap(478, 344, 1.92),
-    lookAt: vMap(456, 200, 4.4)
+    pos: new THREE.Vector3(8.2, 1.90, 21.8),
+    lookAt: new THREE.Vector3(0.5, 4.4, -12.0),
+    fov: 50
   },
   {
-    id: 'dukestreet',
-    name: 'Duke Street Approach',
-    subtitle: 'Market Hall, Twin-Gabled Houses, Bank & Duke Street looking North',
+    id: 'postcard-west',
+    name: 'Postcard: Market Place West',
+    subtitle: 'Lloyd Linslade postcard — Old Vicarage hedge on left, Market Hall center, Lion Arch & 60ft Chimney right',
     mode: 'walk',
-    pos: vMap(462, 336, 1.72),
-    lookAt: vMap(466, 150, 4.0)
+    pos: new THREE.Vector3(-23.2, 1.80, 19.6),
+    lookAt: new THREE.Vector3(-2.5, 4.4, -4.5),
+    fov: 38
+  },
+  {
+    id: 'postcard-south',
+    name: 'Postcard: Market Place South',
+    subtitle: 'Historic Bucks postcard — Market Hall left-center, Lion Arch, Brewhouse Chimney & East Cottage right',
+    mode: 'walk',
+    pos: new THREE.Vector3(-9.8, 1.78, 13.8),
+    lookAt: new THREE.Vector3(5.0, 4.5, -3.5),
+    fov: 42
+  },
+  {
+    id: 'postcard-harris',
+    name: 'Postcard: W. M. Harris & Post Office',
+    subtitle: 'Archival facade postcard — Twin-Gabled Tudor House, W. M. Harris trap entrance, Post Office & Market Hall corner',
+    mode: 'walk',
+    pos: new THREE.Vector3(-8.6, 1.85, 7.6),
+    lookAt: new THREE.Vector3(-16.0, 3.6, -5.8),
+    fov: 44
+  },
+  {
+    id: 'postcard-highst',
+    name: 'Postcard: High Street Approach',
+    subtitle: 'Historic High Street mouth — curved curbs foreground, Tudor Houses left, Market Hall center & Commercial Hotel right',
+    mode: 'walk',
+    pos: new THREE.Vector3(14.8, 1.85, 22.8),
+    lookAt: new THREE.Vector3(-1.5, 4.4, -10.5),
+    fov: 44
   },
   {
     id: 'lionarch',
@@ -69,14 +98,6 @@ export const VIEWPOINTS = [
     mode: 'walk',
     pos: vStables(2.5, 2.05, 12.8),
     lookAt: vStables(20.0, 3.6, 5.5)
-  },
-  {
-    id: 'malthouse',
-    name: 'Church End & Malthouse',
-    subtitle: 'Plot 443 — Brick malting range & circular Malt Kiln with wind cowl',
-    mode: 'walk',
-    pos: vMap(86, 358, 2.8),
-    lookAt: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x + 1.5, 6.8, MALTHOUSE_LAYOUT.kilnWorld.z + 9.5)
   },
   {
     id: 'aerial',
@@ -114,6 +135,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   // Smooth transition state between viewpoints
   let transition = null;
+  let targetFov = 50;
 
   // =========================================================================
   // CINEMATIC GRAND TOUR TIMELINE (Continuous C2 Splines + Steadicam Damping:
@@ -124,7 +146,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   const AERIAL_LOOK = new THREE.Vector3(18.0, 2.0, -12.0);
   const MS_START_POS = new THREE.Vector3(-12.2, 1.75, 4.2);
   const MS_START_LOOK = new THREE.Vector3(-7.5, 3.2, -3.5);
-  const LION_APPROACH_POS = new THREE.Vector3(9.5, 1.75, -9.8);
+  const LION_APPROACH_POS = vBrew(-9.2, 1.75, 0.0);
   const LION_APPROACH_LOOK = vBrew(0.0, 3.6, 0.0);
   const STABLE_CENTER_POS = vStables(10.8, 1.78, 10.6);
   const STABLE_ARRIVE_LOOK = vStables(11.5, 2.0, -0.5);
@@ -439,6 +461,11 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   function goToViewpoint(id, instant = false) {
     const vp = VIEWPOINTS.find((v) => v.id === id) || VIEWPOINTS[0];
+    targetFov = vp.fov || 50;
+    if (instant && Math.abs(camera.fov - targetFov) > 0.01) {
+      camera.fov = targetFov;
+      camera.updateProjectionMatrix();
+    }
 
     if (vp.mode === 'tour') {
       startGrandTour(instant);
@@ -595,6 +622,12 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   }
 
   function update(dt) {
+    // Smoothly interpolate lens FOV (restores 50° when walking freely, eases smoothly to telephoto postcard FOVs!)
+    if (Math.abs(camera.fov - targetFov) > 0.02) {
+      camera.fov += (targetFov - camera.fov) * Math.min(1, dt * 4.5);
+      camera.updateProjectionMatrix();
+    }
+
     // 1. Active smooth viewpoint glide transition
     if (transition) {
       transition.t = Math.min(1, transition.t + dt / transition.duration);
@@ -744,6 +777,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     if (keys.has('KeyA') || keys.has('ArrowLeft')) moveR -= 1;
 
     if (moveF !== 0 || moveR !== 0) {
+      targetFov = 50;
       tmpForward.set(-Math.sin(yaw), 0, -Math.cos(yaw)).normalize();
       tmpRight.set(Math.cos(yaw), 0, -Math.sin(yaw)).normalize();
 
