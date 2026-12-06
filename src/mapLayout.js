@@ -49,11 +49,21 @@ export const MARKET_HALL_LAYOUT = {
   verD: 9.88
 };
 
-const _brewBase = mapToWorld(520, 208);
+// Main Brewery site (Lion Arch, Manager's Residence, Flower Garden, Brewery ranges & linked Stables/Dray Yard)
+// rotated -20° on plan (+20° Three.js rotY: 0.220 -> 0.5691) and shifted north (-2.05m Z) so Lion Arch connects flush to Brewery Cottages' left wall!
 export const BREWERY_LAYOUT = {
-  x: _brewBase.x + 1.080,
-  z: _brewBase.z + 1.576,
-  rotY: 0.455
+  x: 19.521,
+  z: -6.658,
+  rotY: 0.5691
+};
+
+// Local transform of the Lion Brewery Archway inside breweryRoot:
+// rotated -10.22° so its front face aligns 100% collinear & flush with the front of Brewery Cottages (fcFL [17.894, -2.148]),
+// its south pier lies flush along the Brewery Cottages' left wall, and its north pier meets the curved garden wall seamlessly!
+export const LION_ARCH_LOCAL = {
+  lx: -2.672,
+  lz: -0.633,
+  rotY: -0.1783
 };
 
 // Helper: convert breweryRoot-local (lx, lz) to world (x, z)
@@ -124,18 +134,19 @@ export const BREWERY_PLAN_POLYS = {
   residence:     { h: 8.40, pts: mapPoly1([[951, 269], [1012, 281], [998, 346], [936, 333]]) },
   residenceWing: { h: 5.40, pts: mapPoly1([[907, 299], [944, 299], [936, 333], [907, 331]]) },
 
-  // Walled Flower Garden on the yard side of the NW rear range (exact 13-vertex angled polygon!)
+  // Walled Flower Garden on the yard side of the NW rear range (extending flush to the curved garden wall & rotated Lion Arch north pier!)
   garden: {
     h: 1.65,
-    pts: mapPoly1([
-      [791, 289], [792, 270], [848, 257], [866, 257], [886, 260],
-      [907, 260], [1001, 254], [1006, 280], [951, 269], [944, 299],
-      [907, 299], [868, 293], [840, 290]
-    ]),
-    // Exact yard-facing brick boundary wall segments (from Wine/Spirit corner around to Market Place Archway)
-    yardWallPts: mapPoly1([
-      [791, 289], [792, 270], [848, 257], [866, 257], [886, 260], [907, 260], [1001, 254]
-    ])
+    pts: [
+      ...mapPoly1([[791, 289], [792, 270], [848, 257], [866, 257], [886, 260], [907, 260]]),
+      [-1.787, -3.573], [-2.220, -4.160], [-2.180, -5.360], [-1.621, -6.419],
+      ...mapPoly1([[951, 269], [944, 299], [907, 299], [868, 293], [840, 290]])
+    ],
+    // Exact yard-facing brick boundary wall segments (from Wine/Spirit corner straight into the back of the rotated Lion Arch north pier)
+    yardWallPts: [
+      ...mapPoly1([[791, 289], [792, 270], [848, 257], [866, 257], [886, 260], [907, 260]]),
+      [-1.787, -3.573]
+    ]
   },
 
   // North-West Range behind Garden -> Wine & Spirit Stores -> Chamfered Office -> Tapered 75ft Beer/Bottling Stores
@@ -157,6 +168,62 @@ export const BREWERY_PLAN_POLYS = {
   fermenting:    { h: 5.49, pts: mapPoly1([[456, 204], [548, 200], [548, 242], [456, 238]]) },
   tunWingL:      { h: 5.18, pts: mapPoly1([[454, 184], [482, 184], [482, 203], [456, 204]]) }
 };
+
+// ---------------------------------------------------------------------------
+// Site adjustment (keep Lion Arch local pose fixed):
+// 1) Rotate Manager's Residence −8° about its NW corner (opposite to the earlier
+//    wrong-way +8°; from that state this is a −16° correction).
+// 2) Translate the main yard ranges (incl. kitchen) so the kitchen meets that
+//    north wall again.
+// ---------------------------------------------------------------------------
+export const BREWERY_YARD_SHIFT = { x: 0, z: 0 };
+(function adjustResidenceAndYard() {
+  const P = BREWERY_PLAN_POLYS;
+  // −8° from survey original (= −16° from the previous incorrect +8° pose)
+  const ang = (-8 * Math.PI) / 180;
+  const c = Math.cos(ang);
+  const s = Math.sin(ang);
+  const pivot = P.residence.pts[2]; // NW corner of residence
+  const rotAbout = (pts) => pts.map(([x, z]) => {
+    const dx = x - pivot[0];
+    const dz = z - pivot[1];
+    return [pivot[0] + dx * c + dz * s, pivot[1] - dx * s + dz * c];
+  });
+
+  const wingAttach = P.residenceWing.pts[2];
+  P.residence.pts = rotAbout(P.residence.pts);
+  const newNE = P.residence.pts[3]; // east end of north wall after rotation
+
+  // Shift yard buildings so kitchen attachment lands on the residence north-wall end
+  const sx = newNE[0] - wingAttach[0];
+  const sz = newNE[1] - wingAttach[1];
+  BREWERY_YARD_SHIFT.x = sx;
+  BREWERY_YARD_SHIFT.z = sz;
+  const xlat = (pts) => pts.map(([x, z]) => [x + sx, z + sz]);
+
+  const yardKeys = [
+    'residenceWing',
+    'bottlingRearW', 'bottlingRearM', 'bottlingRearE',
+    'wineStore', 'spiritLoft', 'office', 'beerStore',
+    'caskWashing', 'boilerShed', 'copperRoom', 'brewhouse',
+    'engineRoom', 'mashTun', 'fermenting', 'tunWingL'
+  ];
+  for (const k of yardKeys) P[k].pts = xlat(P[k].pts);
+
+  // Garden polygon: shift yard-side vertices; keep Lion Arch abutment verts fixed;
+  // snap the residence-SW link vertex to the rotated house corner.
+  // Layout: [0..5 yard wall][6..8 arch abutment][9 residence SW][10..14 rear range]
+  const gPts = P.garden.pts;
+  for (const i of [0, 1, 2, 3, 4, 5, 10, 11, 12, 13, 14]) {
+    gPts[i] = [gPts[i][0] + sx, gPts[i][1] + sz];
+  }
+  gPts[9] = [P.residence.pts[1][0], P.residence.pts[1][1]];
+
+  const wPts = P.garden.yardWallPts;
+  for (let i = 0; i < wPts.length - 1; i++) {
+    wPts[i] = [wPts[i][0] + sx, wPts[i][1] + sz];
+  }
+})();
 
 // Exact Brewery North-West Range bounding reference (retained for compatibility)
 export const BREWERY_NW_BLOCKS = {
@@ -267,36 +334,162 @@ export const MALTHOUSE_LAYOUT = {
 
 // Exact OSM rear-wing polygons in world coordinates (matching modern Market Square plan behind main facades!)
 export const OSM_MARKET_REAR_POLYS = {
-  // Strutt & Parker rear brick wing extending NW behind Michael Graham (bankLink)
+  // Strutt & Parker rear brick wing extending NW behind Post Office (OSM 199258313 exact!)
   struttRear: {
     h: 5.4,
-    pts: [[355, 145], [446, 86], [386, 0], [286, 0]].map(([ox, oy]) => {
-      const p = osmToWorld(ox, oy);
-      return [p.x, p.z];
-    })
+    brickType: 'brickWarm',
+    roofSet: 'clayTile',
+    pts: [[-7.961, -19.181], [-20.139, -35.835], [-28.420, -29.690], [-15.953, -12.814]]
   },
-  // Stratfords ("The Gables") rear-left L-wing behind the twin-gabled front block
+  // Stratfords ("The Gables") rear-left L-wing behind the twin-gabled front block (OSM 186237872 exact!)
   stratfordsRear: {
     h: 4.9,
-    pts: [[229, 232], [280, 185], [308, 215], [257, 262]].map(([ox, oy]) => {
-      const p = osmToWorld(ox, oy);
-      return [p.x, p.z];
-    })
+    brickType: 'brickWarm',
+    roofSet: 'clayTile',
+    pts: [[-26.539, -3.909], [-21.407, -8.228], [-23.959, -11.244], [-29.082, -6.925]]
   },
-  // The Old Vicarage stepped rear garden wing extending NW behind the hipped Georgian house
+  // The Old Vicarage stepped rear garden wings extending NW (OSM 186271356 exact!)
   oldVicarageRear1: {
     h: 5.5,
-    pts: [[209, 433], [302, 344], [230, 270], [156, 342]].map(([ox, oy]) => {
-      const p = osmToWorld(ox, oy);
-      return [p.x, p.z];
-    })
+    brickType: 'brickBrewery',
+    roofSet: 'slateTile',
+    pts: [[-30.362, 11.351], [-23.378, 4.643], [-28.903, -1.103], [-35.885, 5.600]]
   },
   oldVicarageRear2: {
     h: 4.8,
-    pts: [[178, 398], [218, 360], [158, 282], [118, 320]].map(([ox, oy]) => {
-      const p = osmToWorld(ox, oy);
-      return [p.x, p.z];
-    })
+    brickType: 'brickBrewery',
+    roofSet: 'slateTile',
+    pts: [[-35.885, 5.600], [-32.013, 1.880], [-36.047, -2.316], [-39.922, 1.402]]
+  },
+  // Radhuni (The Old Library) rear-west extension & rear-east link behind radhuniGable (OSM 186237881 exact!)
+  radhuniWestRear: {
+    h: 4.6,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[-47.895, 14.864], [-48.728, 12.756], [-42.460, 10.229], [-41.572, 12.803]]
+  },
+  radhuniEastRear: {
+    h: 5.2,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[-33.540, 13.098], [-30.362, 11.351], [-34.661, 6.856], [-36.709, 8.738]]
+  },
+  // Duke Street rear wings (exact OSM 186237896, 311838149, 311838176!)
+  dukeEastRear0: {
+    h: 5.0,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[17.381, -37.750], [20.001, -38.095], [18.898, -46.477], [16.271, -46.134]]
+  },
+  dukeWestRear2: {
+    h: 5.0,
+    brickType: 'brickWarm',
+    roofSet: 'clayTile',
+    pts: [[-4.589, -49.193], [-4.072, -47.334], [-17.511, -43.560], [-18.497, -47.078]]
+  },
+  dukeWestRear3: {
+    h: 5.0,
+    brickType: 'brickWarm',
+    roofSet: 'clayTile',
+    pts: [[-25.165, -60.247], [-23.476, -54.180], [-12.995, -57.097], [-15.946, -62.819]]
+  },
+  // South Market Square, Church Street South & High Street West exact OSM wings (signedAreaXZ < 0 for outward normals!)
+  churchEndGableFront: {
+    h: 4.55,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[-59.892, 36.278], [-58.782, 36.189], [-59.306, 29.888], [-60.415, 29.979]]
+  },
+  cesRearMid: {
+    h: 5.0,
+    brickType: 'brickBrewery',
+    roofSet: 'clayTile',
+    pts: [[-41.403, 36.591], [-45.074, 37.889], [-43.155, 43.294], [-39.488, 41.997]]
+  },
+  cesRearSouth: {
+    h: 5.2,
+    brickType: 'brickBrewery',
+    roofSet: 'clayTile',
+    pts: [[-39.488, 41.997], [-46.288, 44.402], [-44.404, 49.715], [-37.605, 47.310]]
+  },
+  townFarmRear: {
+    h: 5.2,
+    brickType: 'brickRed',
+    roofSet: 'clayTile',
+    pts: [[-28.599, 33.863], [-27.207, 38.861], [-21.904, 37.380], [-23.338, 32.226]]
+  },
+  whiteleafRearMid: {
+    h: 5.5,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[-16.753, 30.634], [-15.167, 39.373], [-9.174, 38.583], [-9.174, 30.911]]
+  },
+  whiteleafRearEast: {
+    h: 5.3,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[-9.174, 30.911], [-9.085, 44.226], [-4.506, 44.750], [-4.823, 31.091]]
+  },
+  jnpRearBay: {
+    h: 5.0,
+    brickType: 'brickBrewery',
+    roofSet: 'slateTile',
+    pts: [[4.734, 29.644], [4.045, 31.870], [7.003, 32.794], [7.713, 30.490]]
+  },
+  highStWestRear1: {
+    h: 5.2,
+    brickType: 'brickRed',
+    roofSet: 'slateTile',
+    pts: [[12.354, 39.072], [5.665, 45.707], [9.003, 49.069], [16.012, 42.138]]
+  },
+  highStWestRear2: {
+    h: 5.2,
+    brickType: 'brickRed',
+    roofSet: 'slateTile',
+    pts: [[16.012, 42.138], [9.003, 49.069], [13.533, 52.620], [20.244, 46.178]]
+  },
+  highStWestRear3: {
+    h: 4.8,
+    brickType: 'brickRed',
+    roofSet: 'slateTile',
+    pts: [[9.003, 49.069], [6.686, 51.128], [10.975, 55.091], [13.533, 52.620]]
+  },
+  // High Street East 3 buildings exact OSM rear wings (186237873, 186237885, 186237897 George & Dragon!)
+  highStEast1RearMain: {
+    h: 5.2,
+    brickType: 'brickWarm',
+    roofSet: 'slateTile',
+    pts: [[29.487, 1.627], [38.168, 12.257], [41.269, 9.725], [32.593, -0.903]]
+  },
+  highStEast1RearSE: {
+    h: 4.8,
+    brickType: 'brickWarm',
+    roofSet: 'slateTile',
+    pts: [[38.587, 6.441], [41.269, 9.725], [43.488, 7.914], [40.805, 4.630]]
+  },
+  highStEast2RearSE: {
+    h: 5.2,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[39.186, 19.279], [42.368, 22.903], [44.060, 21.172], [40.964, 17.710]]
+  },
+  highStEast2RearNW: {
+    h: 5.2,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[34.990, 14.500], [37.909, 17.844], [40.854, 15.239], [38.130, 12.211]]
+  },
+  highStEast2RearLong: {
+    h: 4.8,
+    isRender: true,
+    roofSet: 'clayTile',
+    pts: [[38.130, 12.211], [40.854, 15.239], [50.376, 8.003], [47.922, 4.775]]
+  },
+  highStEast3RearNW: {
+    h: 5.1,
+    brickType: 'brickRed',
+    roofSet: 'clayTile',
+    pts: [[43.459, 21.722], [48.411, 27.172], [58.486, 17.999], [53.528, 12.556]]
   }
 };
 
@@ -304,54 +497,78 @@ export const OSM_MARKET_REAR_POLYS = {
 // West, North-West & South Market Square buildings mapped 1:1 to exact modern OSM positions, sizes & angles;
 // East side (Lion Brewery, frontCottages, High St East, Duke St East) preserved untouched for 1914 Brewery!
 export const SQUARE_BUILDINGS = {
-  // NW Market Square frontage (Duke St corner SW to Church Street) — exact zero-gap historic frontage!
-  bank: { x: -2.28, z: -22.67, rotY: 0.765, w: 13.31, d: 6.53 },
-  bankLink: { x: -11.537, z: -15.346, rotY: 0.7326, w: 10.468, d: 8.45 },
-  tudor: { x: -20.307, z: -6.743, rotY: 0.7326, w: 14.08, d: 7.39 },
-  ivy: { x: -24.30, z: 8.50, rotY: 0.768, w: 15.34, d: 7.30 },
-  radhuniGable: { x: -31.85, z: 13.57, rotY: 0.335, w: 6.71, d: 6.20 },
-  radhuniCott: { x: -42.06, z: 16.89, rotY: 0.330, w: 14.82, d: 8.83 },
-  // Creeper-clad whitewashed front-gabled cottage facing straight back ENE up Church Street at the bend (exact Francis Frith photo!)
-  churchEndGable: { x: -67.00, z: 32.80, rotY: 1.89, w: 7.80, d: 11.20 },
+  // NW Market Square frontage (Duke St corner SW to Church Street) — exact live OSM footprints & angles!
+  bank: { x: -1.940, z: -20.594, rotY: 0.7665, w: 12.406, d: 6.440 },
+  bankLink: { x: -10.305, z: -13.198, rotY: 0.7259, w: 10.198, d: 6.980 },
+  tudor: { x: -19.173, z: -5.559, rotY: 0.6998, w: 13.395, d: 6.980 },
+  ivy: { x: -22.837, z: 8.931, rotY: 0.7652, w: 14.207, d: 6.934 },
+  radhuniGable: { x: -29.560, z: 14.751, rotY: 0.5544, w: 5.118, d: 6.934 },
+  radhuniCott: { x: -38.902, z: 16.955, rotY: 0.3151, w: 15.803, d: 9.550 },
+  // Creeper-clad whitewashed front-gabled cottage facing straight back ENE up Church Street at the bend (exact OSM 186237884!)
+  churchEndGable: { x: -67.360, z: 35.018, rotY: 1.6530, w: 8.901, d: 14.683 },
 
-  // East frontage of Market Square / High Street (100% flush with Lion Arch right pier; shifted +1.91m right leaving 0.96m gap to 439!)
-  frontCottages: { x: 26.070, z: -5.824, rotY: -0.9698, w: 11.40, d: 6.60 },
+  // East frontage of Market Square / High Street (frontCottages set back 2.2m from High St along 439A NW side wall, BR still touching 439A!)
+  frontCottages: { x: 22.072, z: 1.063, rotY: -1.18, w: 9.12, d: 5.28 },
   highStEast: [
-    { ...mapToWorld(593, 303), rotY: -1.02, w: 25.0, d: 6.6, h: 6.2, brickType: 'brickWarm', hasAwning: true, isRender: false, label: '439' },
-    { ...mapToWorld(644, 382), rotY: -1.00, w: 18.5, d: 6.6, h: 5.3, brickType: 'brickRed', hasAwning: false, isRender: true, label: '436' }
+    // Building 1 (OSM 186237873): Silver-grey vitrified-header Georgian house with red-brick quoins/lintels, tripartite sashes, blue pedimented door & front steps!
+    { x: 29.398, z: 10.559, rotY: -0.8860, w: 13.725, d: 11.436, h: 6.35, brickType: 'brickSilverGrey', hasAwning: false, isRender: false, label: '439A' },
+    // Building 2 (OSM 186237885): Taller pale-cream 2.5-story Georgian terrace with twin dormers & canvas sun-awning
+    { x: 35.722, z: 21.298, rotY: -0.8503, w: 11.183, d: 7.870, h: 5.95, brickType: 'brickWarm', hasAwning: true, isRender: true, label: '439B' },
+    // Building 3 (OSM 186237897): The George & Dragon (74 High Street) — red-brick coaching inn with hanging sign & rear courtyard wing
+    { x: 45.462, z: 30.959, rotY: -0.8325, w: 16.361, d: 9.471, h: 5.25, brickType: 'brickRed', hasAwning: true, isRender: false, label: '436' }
   ],
 
-  // Duke Street West & East frontages heading NNW from Market Square
+  // Duke Street West & East frontages heading NNW from Market Square (exact modern OSM footprints & angles!)
   dukeWest: [
-    { ...mapToWorld(450, 114), rotY: 1.72, w: 12.2, d: 6.8, h: 5.8, isRender: false, hasAwning: false },
-    { ...mapToWorld(441, 62), rotY: 1.72, w: 14.5, d: 6.8, h: 5.4, isRender: true, hasAwning: false },
-    { ...mapToWorld(433, 10), rotY: 1.72, w: 11.5, d: 6.8, h: 5.6, isRender: false, hasAwning: false }
+    {
+      x: -0.138, z: -31.703, rotY: 1.7601, w: 7.878, d: 6.236, h: 5.8, isRender: false, hasAwning: false,
+      polyWorld: [[-1.906, -24.146], [-4.010, -35.423], [2.183, -36.158], [3.665, -28.421]]
+    },
+    { x: -1.659, z: -39.848, rotY: 1.7499, w: 8.631, d: 6.245, h: 5.4, isRender: true, hasAwning: false },
+    { x: -6.582, z: -53.768, rotY: 1.8444, w: 9.874, d: 10.550, h: 5.6, isRender: false, hasAwning: false },
+    { x: -9.742, z: -62.519, rotY: 1.8431, w: 8.668, d: 11.918, h: 5.5, isRender: true, hasAwning: false },
+    { x: -11.725, z: -69.654, rotY: 1.8404, w: 6.110, d: 11.918, h: 5.6, isRender: false, hasAwning: false },
+    { x: -10.609, z: -75.661, rotY: 1.8443, w: 4.902, d: 6.548, h: 5.2, isRender: false, hasAwning: false }
   ],
   dukeEast: [
-    { ...mapToWorld(526, 110), rotY: -1.49, w: 14.0, d: 7.0, h: 5.3, isRender: true, hasAwning: true },
-    { ...mapToWorld(520, 50), rotY: -1.49, w: 15.5, d: 7.0, h: 5.7, isRender: false, hasAwning: true },
-    { ...mapToWorld(515, 2), rotY: -1.49, w: 11.5, d: 7.0, h: 5.2, isRender: true, hasAwning: false }
+    { x: 14.002, z: -38.464, rotY: -1.4398, w: 14.619, d: 6.503, h: 5.3, isRender: true, hasAwning: true },
+    { x: 14.722, z: -51.175, rotY: -1.4398, w: 10.397, d: 11.253, h: 5.7, isRender: false, hasAwning: true },
+    { x: 12.061, z: -64.435, rotY: -1.3508, w: 13.369, d: 10.431, h: 5.4, isRender: true, hasAwning: false },
+    { x: 9.326, z: -77.495, rotY: -1.3518, w: 13.298, d: 10.079, h: 5.2, isRender: false, hasAwning: false }
   ],
+  // Duke Street East shop/terrace (left of Manager's Residence) filling the trapezoidal gap to dukeEast[0]!
+  dukeEastCottages: {
+    x: 14.977, z: -25.346, rotY: -1.5719, w: 10.885, d: 6.50,
+    polyWorld: [[18.181, -31.638], [18.181, -22.151], [11.721, -19.907], [11.733, -30.792]]
+  },
 
   // Plot 451 range directly north of Brewery NW range
   plot451: { ...mapToWorld(606, 112), rotY: 0.455, w: 29.0, d: 6.2, h: 5.0, isRender: false, hasAwning: false },
 
-  // South side of Market Square, High Street West & Church Street South (exact modern OSM positions & sizes!)
+  // South side of Market Square, High Street West & Church Street South (exact modern OSM footprints & angles!)
   southAndChurchEnd: [
-    // South Market Square — Princes Original Fish & Chips (NE corner of Ref 546)
-    { x: -3.05, z: 28.83, rotY: 3.079, w: 9.23, d: 10.75, h: 5.8, isRender: false, hasAwning: true, label: 'FishChips' },
-    // South Market Square — The Whiteleaf (wide central building)
-    { x: -13.17, z: 30.87, rotY: -3.046, w: 13.12, d: 14.21, h: 6.1, isRender: true, hasAwning: false, label: 'Whiteleaf' },
-    // South Market Square — Town Farm (SW corner turning onto Church Street South)
-    { x: -25.30, z: 31.56, rotY: -2.865, w: 13.37, d: 11.04, h: 5.6, isRender: false, hasAwning: false, label: 'TownFarm' },
-    // Angled High Street West corner shop (Ref 544 turning SE from Fish & Chips)
-    { x: 6.47, z: 29.17, rotY: 2.861, w: 11.79, d: 7.87, h: 5.7, isRender: false, hasAwning: true, label: '544' },
-    // Continuing High Street West terrace heading SSE (Ref 555)
-    { x: 18.20, z: 36.60, rotY: 2.40, w: 19.5, d: 7.6, h: 5.4, isRender: true, hasAwning: true, label: '555' },
-    // Church Street South — 2.5-story weathered red-brick corner house & dark timber yard gates (left foreground in Francis Frith photo!)
-    { x: -43.03, z: 35.98, rotY: -2.898, w: 15.93, d: 10.75, h: 6.4, isRender: false, hasAwning: false, isChurchStBrickCorner: true, label: 'CE-S' },
-    // Continuing Church Street South cottages heading West past the Church End bend
-    { ...mapToWorld(122, 412), rotY: Math.PI + 0.04, w: 22.0, d: 7.2, h: 5.0, isRender: false, hasAwning: false, label: 'CE-S2' }
+    // South Market Square — Princes Original Fish & Chips (OSM 199258315)
+    { x: -2.481, z: 27.156, rotY: 3.1017, w: 8.668, d: 8.023, h: 5.8, isRender: false, hasAwning: true, label: 'FishChips' },
+    // South Market Square — The Whiteleaf Cross (OSM 199258316 exact flush front trapezoid + rear L-wings!)
+    {
+      x: -12.793, z: 27.474, rotY: -3.0206, w: 13.281, d: 7.45, h: 6.1, isRender: true, hasAwning: false, label: 'Whiteleaf',
+      polyWorld: [[-18.111, 30.768], [-6.975, 30.991], [-6.651, 22.975], [-19.835, 24.578]]
+    },
+    // South Market Square — Town Farm (OSM 199258318 front block + T-stem rear wing!)
+    { x: -25.003, z: 29.354, rotY: -2.8697, w: 12.521, d: 6.426, h: 5.6, isRender: false, hasAwning: false, label: 'TownFarm' },
+    // Angled High Street West corner shop — 1 Market Sq / JNP (OSM 186237871 exact chamfered trapezoid + rear bay!)
+    {
+      x: 6.883, z: 27.611, rotY: 2.8507, w: 11.798, d: 5.424, h: 5.7, isRender: false, hasAwning: true, label: '544',
+      polyWorld: [[1.831, 28.742], [9.065, 30.924], [13.312, 26.705], [2.010, 23.321]]
+    },
+    // Continuing High Street West stepped terrace (OSM 311833852 + 311833846 + 311833860 front range + deep rear wings!)
+    { x: 16.904, z: 36.562, rotY: 2.3793, w: 18.811, d: 9.297, h: 5.85, isRender: true, hasAwning: true, label: '555' },
+    // Church Street South — 2.5-story weathered red-brick corner house & timber yard gates (OSM 202206947 east corner block!)
+    { x: -37.683, z: 34.146, rotY: -2.8016, w: 8.650, d: 9.186, h: 6.4, isRender: false, hasAwning: false, isChurchStBrickCorner: true, label: 'CE-S' },
+    // Church Street South — continuing west cottage range flush with CE-S (OSM 202206947 west front range!)
+    { x: -50.245, z: 36.718, rotY: -2.8016, w: 16.752, d: 5.657, h: 5.2, isRender: false, hasAwning: false, label: 'CE-S-West' },
+    // Continuing Church End cottage SW of Church End Gable (OSM 576907970)
+    { x: -84.768, z: 41.844, rotY: -2.4485, w: 13.328, d: 5.484, h: 5.0, isRender: false, hasAwning: false, label: 'CE-S2' }
   ]
 };
 
@@ -387,22 +604,16 @@ export const ROAD_POLYGONS_PX = {
   ],
   // Back Lane — aligned 1:1 flush between Lot One (Beer Store & Fermenting/Tun) and Lot Two (Stables, Men's Room & Curved Yard Wall)!
   backLane: [
-    [722, -60],
-    [740, -20],
-    [772, 51],
-    [788, 84],
-    [800, 111],
-    [824, 163],
-    [895, 225],
-    [975, 296],
-    [1008, 272],
-    [925, 200],
-    [845, 153],
-    [829, 119],
-    [794, 42],
-    [785, 22],
-    [761, -30],
-    [745, -66]
+    [693, -30],
+    [740, 42],
+    [774, 86],
+    [800, 125],
+    [872, 228],
+    [895, 213],
+    [824, 109],
+    [798, 70],
+    [766, 25],
+    [720, -47]
   ]
 };
 
@@ -429,16 +640,19 @@ export const SIDEWALKS = [
   makeFrontPavement(SQUARE_BUILDINGS.ivy, 1.95, 2.22, 1.6),
   makeFrontPavement(SQUARE_BUILDINGS.radhuniGable, 2.1, 0.0, 1.0),
   makeFrontPavement(SQUARE_BUILDINGS.radhuniCott, 2.1, 0.0, 1.0),
-  makeFrontPavement(SQUARE_BUILDINGS.churchEndGable, 2.0, 0.0, 1.4),
-  // East side of Market Square & High Street East (Manager's Residence + curved wall, Front Cottages right of Lion Arch, High St East 439 & 436)
-  { x: 12.860, z: -20.674, rotY: -1.356, w: 13.4, d: 2.1 },
-  makeFrontPavement(SQUARE_BUILDINGS.frontCottages, 2.55, 0.0, 0.9),
-  ...SQUARE_BUILDINGS.highStEast.map((b) => makeFrontPavement(b, 2.1, 0.0, 0.8)),
+  makeFrontPavement(SQUARE_BUILDINGS.churchEndGable, 1.25, 0.0, 1.4),
+  // East side of Market Square & High Street East (Manager's Residence + curved wall, Front Cottages right of Lion Arch, High St East 439A/439B/436)
+  { x: 12.215, z: -15.210, rotY: -1.2418, w: 12.4, d: 2.1 },
+  makeFrontPavement(SQUARE_BUILDINGS.frontCottages, 4.20, 0.0, 0.9),
+  ...SQUARE_BUILDINGS.highStEast.map((b) => makeFrontPavement(b, 3.90, 0.0, 0.8)),
   // Duke Street West & East frontages
   ...SQUARE_BUILDINGS.dukeWest.map((b) => makeFrontPavement(b, 1.85, 0.0, 0.8)),
   ...SQUARE_BUILDINGS.dukeEast.map((b) => makeFrontPavement(b, 1.85, 0.0, 0.8)),
-  // South Market Square, High Street West & Church Street South (Fish & Chips, Whiteleaf, Town Farm, 544, 555, CE-S, CE-S2)
-  ...SQUARE_BUILDINGS.southAndChurchEnd.map((b) => makeFrontPavement(b, 2.1, 0.0, 0.9))
+  // South Market Square, High Street West & Church Street South
+  // (wide on the Square / High St West; narrow ~1.25m on Church St toward the Malthouse so the road stays cart-passable)
+  ...SQUARE_BUILDINGS.southAndChurchEnd.map((b) =>
+    makeFrontPavement(b, b.label && b.label.startsWith('CE-') ? 1.25 : (b.label === 'TownFarm' ? 2.95 : 4.30), 0.0, 0.9)
+  )
 ];
 
 // Continuous smoothly curved street-side pavement ribbons joining adjacent building frontages cleanly around corners!
@@ -447,67 +661,78 @@ export const PAVEMENT_RIBBONS = [
   {
     name: 'NW_MarketSq_to_DukeStW',
     width: 2.35,
+    // Narrow on Church Street North (toward Malthouse), full width once into Market Square / Duke St
+    widths: [1.25, 1.55, 2.10, 2.35, 2.35, 2.35, 2.35, 2.35, 2.35, 2.35],
     pts: [
-      [-48.0, 23.60],   // Church Street North (west end of jettied cottages)
-      [-33.8, 18.40],   // Radhuni cottages / gable house seam
-      [-25.74, 18.05],  // The Old Vicarage privet hedge SW corner
-      [-14.71, 7.39],   // The Old Vicarage privet hedge NE corner (smooth convex curve!)
-      [-23.07, 0.71],   // Stratfords / Twin-Gabled Tudor left corner (smooth concave sweep!)
-      [-4.82, -15.71],  // Post Office / Commercial Hotel seam
-      [4.78, -24.92],   // Commercial Hotel / Duke St West corner (sweeping corner curve!)
-      [4.27, -32.21],   // Duke Street West south start
-      [-1.85, -70.60]   // Duke Street West north end
+      [-44.94, 23.94],  // Church Street North (west end of Radhuni cottages)
+      [-29.91, 19.05],  // Radhuni cottages / gable house seam
+      [-24.02, 17.96],  // The Old Vicarage privet hedge SW corner
+      [-13.77, 8.12],   // The Old Vicarage privet hedge NE corner (smooth convex curve!)
+      [-22.05, 1.42],   // Stratfords / Twin-Gabled Tudor left corner (smooth concave sweep!)
+      [-4.18, -13.97],  // Post Office / Commercial Hotel seam
+      [4.76, -22.58],   // Commercial Hotel / Duke St West corner (sweeping corner curve!)
+      [3.67, -28.42],   // Commercial Hotel / Duke Street West #1 seam
+      [0.65, -44.65],   // Duke Street West #2 north end
+      [-8.12, -78.91]   // Duke Street West north end
     ],
-    radii: [3.2, 3.6, 1.8, 3.2, 3.2, 2.8, 3.2]
+    radii: [3.2, 3.0, 1.8, 3.0, 3.0, 2.8, 2.8, 2.8]
   },
   {
     name: 'DukeStE_to_LionArchNorth',
     width: 2.10,
     pts: [
-      [12.60, -71.90],  // Duke Street East north end
-      [16.46, -31.50],  // Duke Street East south end
-      [12.46, -27.44],  // Manager's Residence curved wall north corner (shifted with arch!)
-      [15.31, -14.35]   // Lion Arch north pier (shifted with arch!)
+      [2.96, -82.89],   // Duke Street East north end (exact OSM 311838164)
+      [8.47, -55.59],   // Duke Street East mid bend
+      [11.73, -30.79],  // Duke Street East south end (exact OSM 186237896)
+      [11.72, -19.91],  // Manager's Residence NW corner
+      [14.70, -11.19],  // Manager's Residence SW corner
+      [15.08, -8.99]    // Rotated Lion Arch north pier front corner
     ],
-    radii: [3.0, 2.8]
+    radii: [3.2, 2.8, 2.4, 1.8]
   },
   {
     name: 'LionArchSouth_to_HighStE',
-    width: 2.35,
+    width: 4.00,
+    // Building edge follows the Brewery Cottages facade (right of Lion Arch), then High Street East
+    widths: [4.20, 4.15, 4.10, 3.90, 3.80, 3.80],
     pts: [
-      [20.12, -8.66],   // Lion Arch south pier (frontCottages FL — 0.00m gap!)
-      [27.11, 1.53],    // Front Cottages + narrow brick yard wall meeting High St East 439 FL
-      [40.20, 22.83],   // High St East 439 / 436 seam
-      [51.90, 40.50]    // High St East 436 SE end
+      [17.89, -2.15],   // Brewery Front Cottages FL (Lion Arch side)
+      [21.37, 6.28],    // Brewery Front Cottages FR — pavement runs the full cottage frontage
+      [20.63, 8.86],    // High St East #1 (439A) NW corner (clear promenade past the 4 front steps)
+      [29.31, 19.49],   // 439A / 439B seam
+      [36.45, 28.10],   // 439B / George & Dragon (436) seam
+      [47.47, 40.20]    // George & Dragon (436) SE end (exact OSM 186237897)
     ],
-    radii: [3.2, 2.8]
+    radii: [1.6, 4.8, 4.5, 4.5]
   },
   {
     name: 'HighStW_to_SouthSquare_to_ChurchStS',
-    width: 2.18,
+    width: 4.40,
+    // Keep Square / High St West promenade; pinch Church Street South to ~1.25m so carts still clear
+    widths: [3.60, 4.20, 4.60, 4.60, 4.30, 1.55, 1.25],
     pts: [
-      [28.20, 40.60],   // High Street West 555 SE end
-      [13.45, 27.10],   // High Street West 555 / 544 bend
-      [1.90, 23.76],    // Iconic sweeping curve from High St West 544 into Market Square South!
-      [-7.32, 23.18],   // Fish & Chips / Whiteleaf seam
-      [-20.38, 24.42],  // Whiteleaf / Town Farm seam
-      [-33.24, 28.08],  // Town Farm / Church Street South seam
-      [-52.30, 32.75]   // Church Street South CE-S west end
+      [26.92, 39.70],   // High Street West 555 SE end (exact OSM 311833860)
+      [13.31, 26.71],   // High Street West 555 / 544 bend (exact OSM corner)
+      [2.01, 23.32],    // Broad sweeping curve from High St West 544 into South Market Square!
+      [-6.65, 22.98],   // Fish & Chips / Whiteleaf seam
+      [-19.84, 24.58],  // Whiteleaf / Town Farm seam
+      [-33.40, 28.18],  // Smooth Town Farm -> Church Street South transition
+      [-59.09, 36.85]   // Church Street South CE-S-West far west end
     ],
-    radii: [4.5, 4.2, 3.4, 3.4, 3.4]
+    radii: [8.0, 8.0, 8.0, 8.0, 6.0]
   },
   {
     name: 'ChurchEndGable',
-    width: 2.05,
+    width: 1.25,
     pts: [
-      [-60.24, 35.41],
-      [-63.13, 26.68]
+      [-58.78, 36.19],
+      [-59.31, 29.89]
     ],
     radii: []
   },
   {
     name: 'ChurchStSFar',
-    width: 2.10,
+    width: 1.25,
     pts: [
       [-72.60, 34.20],
       [-95.00, 35.10]

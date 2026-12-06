@@ -95,14 +95,54 @@ export class ColliderRegistry {
   }
 }
 
-export function setShadow(obj, cast = true, receive = true) {
+// Mark fine detail (glass, ivy, lamps, rails, hardware) so later setShadow(root) cannot re-enable casting.
+export function markDetailNoShadow(obj) {
+  obj.userData.skipShadow = true;
   obj.traverse((child) => {
+    child.userData.skipShadow = true;
     if (child.isMesh) {
-      child.castShadow = cast;
-      child.receiveShadow = receive;
+      child.castShadow = false;
+      child.receiveShadow = false;
     }
   });
   return obj;
+}
+
+export function setShadow(obj, cast = true, receive = true) {
+  obj.traverse((child) => {
+    if (!child.isMesh) return;
+    if (child.userData.skipShadow) {
+      child.castShadow = false;
+      child.receiveShadow = false;
+      return;
+    }
+    child.castShadow = cast;
+    child.receiveShadow = receive;
+  });
+  return obj;
+}
+
+// After assembly: keep shadows on large solids only — strip transparent / alpha-tested detail casters.
+export function stripDetailShadows(root) {
+  root.traverse((child) => {
+    if (!child.isMesh) return;
+    if (child.userData.skipShadow) {
+      child.castShadow = false;
+      child.receiveShadow = false;
+      return;
+    }
+    const mats = Array.isArray(child.material) ? child.material : [child.material];
+    for (const m of mats) {
+      if (!m) continue;
+      if (m.transparent || (m.alphaTest && m.alphaTest > 0)) {
+        child.userData.skipShadow = true;
+        child.castShadow = false;
+        child.receiveShadow = false;
+        return;
+      }
+    }
+  });
+  return root;
 }
 
 // Create a properly scaled brick wall box
@@ -212,8 +252,119 @@ export function createWindow({
     }
   }
 
-  setShadow(g, true, true);
+  markDetailNoShadow(g);
   return g;
+}
+
+// Cast-iron wall ventilating grating (cellar / adjoining-premises air intake)
+export function createVentGrating({
+  w = 0.58,
+  h = 0.38,
+  mats,
+  bars = 5
+} = {}) {
+  const g = new THREE.Group();
+  const frameT = 0.045;
+  const depth = 0.09;
+
+  const back = new THREE.Mesh(new THREE.BoxGeometry(w, h, 0.03), mats.ironDark);
+  back.position.set(0, 0, -0.01);
+  g.add(back);
+
+  const top = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, frameT, depth), mats.ironDark);
+  top.position.set(0, h / 2 - frameT / 2, 0.02);
+  g.add(top);
+  const bot = new THREE.Mesh(new THREE.BoxGeometry(w + 0.04, frameT, depth), mats.ironDark);
+  bot.position.set(0, -h / 2 + frameT / 2, 0.02);
+  g.add(bot);
+  const left = new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), mats.ironDark);
+  left.position.set(-w / 2 + frameT / 2, 0, 0.02);
+  g.add(left);
+  const right = new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), mats.ironDark);
+  right.position.set(w / 2 - frameT / 2, 0, 0.02);
+  g.add(right);
+
+  const barCount = Math.max(3, bars);
+  for (let i = 0; i < barCount; i++) {
+    const by = -h / 2 + 0.08 + (i / (barCount - 1)) * (h - 0.16);
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, 0.028, 0.04), mats.ironDark);
+    bar.position.set(0, by, 0.035);
+    g.add(bar);
+  }
+
+  // Thin vertical centre stile
+  const stile = new THREE.Mesh(new THREE.BoxGeometry(0.03, h - 0.08, 0.045), mats.ironDark);
+  stile.position.set(0, 0, 0.04);
+  g.add(stile);
+
+  markDetailNoShadow(g);
+  return g;
+}
+
+/**
+ * Place openings along a CW polygon edge polyline. Each edge is [p0, p1].
+ * `items` entries: { kind:'window'|'grating', t, y, w?, h?, style?, lights? }
+ * where `t` is 0..1 along the concatenated edge length.
+ */
+export function placeOpeningsAlongEdges(group, edges, items, mats) {
+  let total = 0;
+  const segs = edges.map(([p0, p1]) => {
+    const dx = p1[0] - p0[0];
+    const dz = p1[1] - p0[1];
+    const len = Math.hypot(dx, dz) || 1e-6;
+    const seg = { p0, p1, dx, dz, len, nx: dz / len, nz: -dx / len, start: total };
+    total += len;
+    return seg;
+  });
+  if (total < 0.2) return;
+
+  for (const item of items) {
+    const dist = Math.min(Math.max(item.t, 0.02), 0.98) * total;
+    let seg = segs[segs.length - 1];
+    for (const s of segs) {
+      if (dist <= s.start + s.len) { seg = s; break; }
+    }
+    const local = (dist - seg.start) / seg.len;
+    const offset = item.offset ?? 0.03;
+    const x = seg.p0[0] + seg.dx * local + seg.nx * offset;
+    const z = seg.p0[1] + seg.dz * local + seg.nz * offset;
+    const rotY = Math.atan2(seg.nx, seg.nz);
+
+    if (item.kind === 'grating') {
+      const grate = createVentGrating({
+        w: item.w ?? 0.58,
+        h: item.h ?? 0.38,
+        mats,
+        bars: item.bars ?? 5
+      });
+      grate.position.set(x, item.y ?? 0.55, z);
+      grate.rotation.y = rotY;
+      group.add(grate);
+    } else {
+      const win = createWindow({
+        w: item.w ?? 1.05,
+        h: item.h ?? 1.25,
+        style: item.style ?? 'diamond',
+        lights: item.lights ?? 2,
+        mats,
+        hasArchLintel: item.hasArchLintel ?? true
+      });
+      win.position.set(x, item.y ?? 1.7, z);
+      win.rotation.y = rotY;
+      group.add(win);
+    }
+  }
+}
+
+/** Evenly spaced 0..1 parameters inset from ends (count items). */
+export function evenEdgeParams(count, inset = 0.08) {
+  if (count <= 0) return [];
+  if (count === 1) return [0.5];
+  const out = [];
+  for (let i = 0; i < count; i++) {
+    out.push(inset + (i / (count - 1)) * (1 - 2 * inset));
+  }
+  return out;
 }
 
 // Recessed Sculpted 3D Edwardian Paneled Wooden Doorway (real stiles, rails, beveled panels, kickplate & brass hardware!)
@@ -224,7 +375,9 @@ export function createDoor({
   doorMat = null,
   hasFanlight = false,
   hasPediment = false,
-  isDouble = false
+  isDouble = false,
+  hasStep = true,
+  hasHeadFrame = true
 }) {
   const g = new THREE.Group();
   const dMat = doorMat || mats.woodDark;
@@ -240,9 +393,11 @@ export function createDoor({
   rightJamb.position.set(w / 2 + jambW / 2 - 0.01, (h + 0.08) / 2, frameDepth / 2 - 0.01);
   g.add(rightJamb);
 
-  const headFrame = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2, 0.10, frameDepth + 0.02), mats.whitePaint);
-  headFrame.position.set(0, h + 0.04, frameDepth / 2);
-  g.add(headFrame);
+  if (hasHeadFrame) {
+    const headFrame = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2, 0.10, frameDepth + 0.02), mats.whitePaint);
+    headFrame.position.set(0, h + 0.04, frameDepth / 2);
+    g.add(headFrame);
+  }
 
   // Subtle dark shadow-gap reveal around the recessed door leaf
   const backGap = new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, h + 0.01, 0.03), mats.ironDark);
@@ -390,10 +545,12 @@ export function createDoor({
     addPaneledLeaf(0, w - 0.04, h - 0.04, false);
   }
 
-  // Stone threshold step
-  const step = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.14, 0.36), mats.stone);
-  step.position.set(0, 0.07, 0.14);
-  g.add(step);
+  // Stone threshold step (omit when the caller builds a raised stoop / multi-tread steps)
+  if (hasStep) {
+    const step = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.14, 0.36), mats.stone);
+    step.position.set(0, 0.07, 0.14);
+    g.add(step);
+  }
 
   if (hasFanlight) {
     const fanFrame = new THREE.Mesh(new THREE.BoxGeometry(w + jambW * 2, 0.44, frameDepth), mats.whitePaint);
@@ -641,7 +798,7 @@ export function createDownpipe(height, mats) {
     g.add(collar);
   }
 
-  setShadow(g, true, false);
+  markDetailNoShadow(g);
   return g;
 }
 
@@ -672,11 +829,10 @@ export function createIvyCluster(points, mats, radiusBase = 0.32, seed = 11) {
         rand() * Math.PI * 2,
         (rand() - 0.5) * 0.62
       );
-      m.castShadow = true;
-      m.receiveShadow = true;
       g.add(m);
     }
   }
+  markDetailNoShadow(g);
   return g;
 }
 
@@ -698,32 +854,51 @@ export function createPicketFence(length, height, mats) {
     picket.position.set(x, height / 2, 0.025);
     g.add(picket);
   }
-  setShadow(g, true, true);
+  markDetailNoShadow(g);
   return g;
 }
 
 // Victorian Cast-Iron Gas Street Lamp (returns group + light reference)
 export function createGasLamp(mats, { isWallBracket = false } = {}) {
   const g = new THREE.Group();
-  let lanternY = 3.85;
+  let lanternY = 3.72;
   let lanternZ = 0;
 
   if (!isWallBracket) {
-    // Tapered fluted iron lamppost
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.21, 0.85, 8), mats.ironDark);
-    base.position.y = 0.425;
+    // Cast-iron pavement post (archival: cylindrical column with decorative collars + ladder-rest crossbar)
+    const plinth = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 0.28, 12), mats.ironDark);
+    plinth.position.y = 0.14;
+    g.add(plinth);
+
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 0.72, 12), mats.ironDark);
+    base.position.y = 0.64;
     g.add(base);
 
-    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.10, 2.7, 8), mats.ironDark);
-    post.position.y = 2.15;
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.075, 2.55, 12), mats.ironDark);
+    post.position.y = 2.22;
     g.add(post);
 
-    // Ladder rest crossbar
-    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.045, 0.045), mats.ironDark);
-    bar.position.y = 3.28;
+    // Collar where ladder rest meets the post
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.10, 12), mats.ironDark);
+    collar.position.y = 3.38;
+    g.add(collar);
+
+    // Prominent horizontal ladder-rest crossbar (lamplighter's ladder bar)
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.04), mats.ironDark);
+    bar.position.y = 3.38;
     g.add(bar);
+    for (const side of [-1, 1]) {
+      const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), mats.ironDark);
+      tip.position.set(side * 0.46, 3.38, 0);
+      g.add(tip);
+    }
+
+    // Neck / lantern seat above the crossbar
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.07, 0.22, 10), mats.ironDark);
+    neck.position.y = 3.54;
+    g.add(neck);
   } else {
-    // Curved wrought-iron wall bracket (mounted on Market Hall corner!)
+    // Curved wrought-iron wall bracket (Market Hall corner & brewery yards)
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45, 0.08), mats.ironDark);
     g.add(plate);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.05, 6), mats.ironDark);
@@ -738,31 +913,61 @@ export function createGasLamp(mats, { isWallBracket = false } = {}) {
     lanternZ = 0.92;
   }
 
-  // Hexagonal glazed Victorian lantern head
+  // Four-sided tapered glazed lantern (wider at top — square frustum) + tiered pointed vent cap
   const lanternGroup = new THREE.Group();
   lanternGroup.position.set(0, lanternY, lanternZ);
 
-  const bottomCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.08, 0.12, 6), mats.ironDark);
-  bottomCap.position.y = -0.22;
+  const glassH = 0.44;
+  const rTop = 0.195;  // wider top
+  const rBot = 0.115;  // narrower base
+
+  // Iron base cup under the glass
+  const bottomCap = new THREE.Mesh(new THREE.CylinderGeometry(rBot + 0.02, rBot - 0.02, 0.10, 4), mats.ironDark);
+  bottomCap.position.y = -glassH / 2 - 0.04;
+  bottomCap.rotation.y = Math.PI / 4;
   lanternGroup.add(bottomCap);
 
-  const glassCore = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.14, 0.38, 6), mats.lampGlowMat);
+  // Glowing square-frustum glass (4-sided cylinder, top wider than base)
+  const glassCore = new THREE.Mesh(
+    new THREE.CylinderGeometry(rTop, rBot, glassH, 4),
+    mats.lampGlowMat
+  );
+  glassCore.rotation.y = Math.PI / 4;
   lanternGroup.add(glassCore);
 
-  // Corner iron ribs
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 6) * Math.PI * 2;
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.42, 0.022), mats.ironDark);
-    rib.position.set(Math.cos(a) * 0.18, 0, Math.sin(a) * 0.18);
+  // Dark iron corner ribs following the taper
+  const taper = Math.atan2(rTop - rBot, glassH);
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.024, glassH + 0.06, 0.024), mats.ironDark);
+    const midR = (rTop + rBot) / 2;
+    rib.position.set(Math.cos(a) * midR * 0.98, 0, Math.sin(a) * midR * 0.98);
+    rib.rotation.z = Math.cos(a) * taper;
+    rib.rotation.x = -Math.sin(a) * taper;
     lanternGroup.add(rib);
   }
 
-  const topHood = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.24, 6), mats.ironDark);
-  topHood.position.y = 0.30;
-  lanternGroup.add(topHood);
+  // Top gallery ring
+  const topRing = new THREE.Mesh(new THREE.CylinderGeometry(rTop + 0.025, rTop + 0.01, 0.055, 4), mats.ironDark);
+  topRing.position.y = glassH / 2 + 0.02;
+  topRing.rotation.y = Math.PI / 4;
+  lanternGroup.add(topRing);
 
-  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.03, 0.18, 6), mats.ironDark);
-  finial.position.y = 0.48;
+  // Tiered pointed ventilator cap (archival photo)
+  const cap1 = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.21, 0.07, 4), mats.ironDark);
+  cap1.position.y = glassH / 2 + 0.08;
+  cap1.rotation.y = Math.PI / 4;
+  lanternGroup.add(cap1);
+  const cap2 = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.125, 0.09, 4), mats.ironDark);
+  cap2.position.y = glassH / 2 + 0.155;
+  cap2.rotation.y = Math.PI / 4;
+  lanternGroup.add(cap2);
+  const ventCone = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.15, 4), mats.ironDark);
+  ventCone.position.y = glassH / 2 + 0.27;
+  ventCone.rotation.y = Math.PI / 4;
+  lanternGroup.add(ventCone);
+  const finial = new THREE.Mesh(new THREE.SphereGeometry(0.026, 8, 6), mats.ironDark);
+  finial.position.y = glassH / 2 + 0.36;
   lanternGroup.add(finial);
 
   const light = new THREE.PointLight('#ffaa44', 0.4, 15, 1.8);
@@ -770,7 +975,7 @@ export function createGasLamp(mats, { isWallBracket = false } = {}) {
   lanternGroup.add(light);
 
   g.add(lanternGroup);
-  setShadow(g, true, false);
+  markDetailNoShadow(g);
   return { group: g, light };
 }
 
@@ -792,8 +997,8 @@ export function ensureCW_XZ(pts) {
 
 // Inset a CW (x, z) polygon slightly inward (meters) so abutting buildings never Z-fight
 export function insetPolyXZ(pts, inset = 0.015) {
-  if (inset <= 0) return pts;
   const cw = ensureCW_XZ(pts);
+  if (inset <= 0) return cw;
   let cx = 0, cz = 0;
   for (const [x, z] of cw) { cx += x; cz += z; }
   cx /= cw.length; cz /= cw.length;
@@ -929,7 +1134,8 @@ export function createQuadGableRoof({
   overhangGable = 0.02,
   roofSet = 'clayTile',
   gableBrickType = 'brickBrewery',
-  mats
+  mats,
+  omitGables = false
 }) {
   const g = new THREE.Group();
   const rA = new THREE.Vector3((pA0[0] + pA1[0]) / 2, yBase + pitchH, (pA0[1] + pA1[1]) / 2);
@@ -993,34 +1199,37 @@ export function createQuadGableRoof({
   g.add(ridgeCyl);
 
   // Two brick gable triangles (inset slightly inward along ridge & below roof so zero Z-fighting!)
-  const gableMat = mats.makeScaledBrick(mats.sets[gableBrickType] || mats.sets.brickRed, 0.45, 0.45);
-  gableMat.side = THREE.DoubleSide;
-  const addGableTri = (p0, p1, rTop, insetDirSign) => {
-    const shift = rUnit.clone().multiplyScalar(insetDirSign * 0.03);
-    const a = p0.clone().lerp(p1, 0.015).add(shift);
-    const b = p1.clone().lerp(p0, 0.015).add(shift);
-    const c = rTop.clone().add(shift);
-    c.y -= 0.05;
-    const tGeo = new THREE.BufferGeometry();
-    tGeo.setAttribute('position', new THREE.Float32BufferAttribute([
-      a.x, a.y, a.z,
-      b.x, b.y, b.z,
-      c.x, c.y, c.z
-    ], 3));
-    const span = a.distanceTo(b);
-    tGeo.setAttribute('uv', new THREE.Float32BufferAttribute([
-      0, 0,
-      span / 2.2, 0,
-      span / 4.4, pitchH / 1.9
-    ], 2));
-    tGeo.computeVertexNormals();
-    const tri = new THREE.Mesh(tGeo, gableMat);
-    tri.castShadow = true;
-    tri.receiveShadow = true;
-    g.add(tri);
-  };
-  addGableTri(vA0, vA1, rA, +1);
-  addGableTri(vB0, vB1, rB, -1);
+  // Callers that supply their own thick parapet walls can pass omitGables: true.
+  if (!omitGables) {
+    const gableMat = mats.makeScaledBrick(mats.sets[gableBrickType] || mats.sets.brickRed, 0.45, 0.45);
+    gableMat.side = THREE.DoubleSide;
+    const addGableTri = (p0, p1, rTop, insetDirSign) => {
+      const shift = rUnit.clone().multiplyScalar(insetDirSign * 0.03);
+      const a = p0.clone().lerp(p1, 0.015).add(shift);
+      const b = p1.clone().lerp(p0, 0.015).add(shift);
+      const c = rTop.clone().add(shift);
+      c.y -= 0.05;
+      const tGeo = new THREE.BufferGeometry();
+      tGeo.setAttribute('position', new THREE.Float32BufferAttribute([
+        a.x, a.y, a.z,
+        b.x, b.y, b.z,
+        c.x, c.y, c.z
+      ], 3));
+      const span = a.distanceTo(b);
+      tGeo.setAttribute('uv', new THREE.Float32BufferAttribute([
+        0, 0,
+        span / 2.2, 0,
+        span / 4.4, pitchH / 1.9
+      ], 2));
+      tGeo.computeVertexNormals();
+      const tri = new THREE.Mesh(tGeo, gableMat);
+      tri.castShadow = true;
+      tri.receiveShadow = true;
+      g.add(tri);
+    };
+    addGableTri(vA0, vA1, rA, +1);
+    addGableTri(vB0, vB1, rB, -1);
+  }
 
   return g;
 }

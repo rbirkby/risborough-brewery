@@ -1577,6 +1577,183 @@ function createSignTexture(lines, {
   return tex;
 }
 
+// 12A-2. Historic Hanging Inn Sign for the Commercial Hotel (formerly The Wheatsheaf) — bound golden-umber Wheatsheaf on cream signboard!
+function createWheatsheafSignTex() {
+  const W = 384, H = 480;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(1904);
+
+  // Warm weathered parchment / cream painted wooden inn-sign board
+  const bgGrad = ctx.createRadialGradient(W * 0.5, H * 0.46, 20, W * 0.5, H * 0.5, W * 0.82);
+  bgGrad.addColorStop(0, '#e3d9c3');
+  bgGrad.addColorStop(0.7, '#d4c6aa');
+  bgGrad.addColorStop(1, '#bca989');
+  ctx.fillStyle = bgGrad;
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle vertical painted timber plank joints & grain
+  for (let i = 0; i < 90; i++) {
+    ctx.strokeStyle = `rgba(92, 74, 52, ${0.03 + rand() * 0.04})`;
+    ctx.lineWidth = 1;
+    const gx = rand() * W;
+    ctx.beginPath();
+    ctx.moveTo(gx, 0);
+    ctx.lineTo(gx + (rand() - 0.5) * 4, H);
+    ctx.stroke();
+  }
+  for (const px of [W * 0.33, W * 0.67]) {
+    ctx.strokeStyle = 'rgba(65, 50, 34, 0.14)';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(px, 14);
+    ctx.lineTo(px, H - 14);
+    ctx.stroke();
+  }
+
+  // Dark painted outer & fine inner pinstripe border
+  ctx.strokeStyle = '#2d231a';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(5, 5, W - 10, H - 10);
+  ctx.strokeStyle = 'rgba(72, 56, 38, 0.58)';
+  ctx.lineWidth = 2;
+  ctx.strokeRect(18, 18, W - 36, H - 36);
+
+  const cx = W * 0.5;
+  const waistY = H * 0.545;
+
+  // 1. BOLD UNDER-SILHOUETTE OF THE BOUND WHEATSHEAF (broad arching crown, tight pinched waist, flared base — exact archival silhouette!)
+  ctx.save();
+  ctx.beginPath();
+  // Top broad arching dome of wheat ears
+  ctx.moveTo(cx - 34, waistY);
+  ctx.bezierCurveTo(cx - 48, waistY - 46, cx - 150, waistY - 58, cx - 148, waistY - 118);
+  ctx.bezierCurveTo(cx - 144, waistY - 192, cx - 72, waistY - 216, cx, waistY - 218);
+  ctx.bezierCurveTo(cx + 72, waistY - 216, cx + 144, waistY - 192, cx + 148, waistY - 118);
+  ctx.bezierCurveTo(cx + 150, waistY - 58, cx + 48, waistY - 46, cx + 34, waistY);
+  // Lower flared sheaf of cut stalks
+  ctx.bezierCurveTo(cx + 50, waistY + 52, cx + 98, waistY + 114, cx + 118, waistY + 156);
+  ctx.quadraticCurveTo(cx, waistY + 174, cx - 118, waistY + 156);
+  ctx.bezierCurveTo(cx - 98, waistY + 114, cx - 50, waistY + 52, cx - 34, waistY);
+  ctx.closePath();
+
+  const sheafGrad = ctx.createLinearGradient(cx - 140, waistY - 210, cx + 140, waistY + 160);
+  sheafGrad.addColorStop(0, '#4f3a22');
+  sheafGrad.addColorStop(0.35, '#7a592b');
+  sheafGrad.addColorStop(0.62, '#5a3f20');
+  sheafGrad.addColorStop(1, '#3b2917');
+  ctx.fillStyle = sheafGrad;
+  ctx.fill();
+  ctx.restore();
+
+  // 2. INDIVIDUAL GOLDEN-BROWN LOWER STALKS FANNING OUT FROM THE WAIST
+  for (let i = -18; i <= 18; i++) {
+    const t = i / 18;
+    const x0 = cx + t * 32;
+    const x1 = cx + t * 116 + (rand() - 0.5) * 6;
+    const y1 = waistY + 156 + (1 - t * t) * 12 + (rand() - 0.5) * 6;
+    const isLight = (i + 18) % 3 === 0;
+    ctx.strokeStyle = isLight ? 'rgba(186, 144, 72, 0.72)' : 'rgba(54, 37, 20, 0.68)';
+    ctx.lineWidth = isLight ? 2.4 : 2.8;
+    ctx.beginPath();
+    ctx.moveTo(x0, waistY - 4);
+    ctx.quadraticCurveTo(cx + t * 56, waistY + 78, x1, y1);
+    ctx.stroke();
+  }
+
+  // 3. ARCHING UPPER WHEAT STALKS, PLUMP KERNEL EARS & FINE AWNS FORMING THE BROAD CROWN
+  for (let i = -19; i <= 19; i++) {
+    const t = i / 19; // -1 .. +1
+    const absT = Math.abs(t);
+    const x0 = cx + t * 30;
+    const ctrlX = cx + t * (92 + absT * 38);
+    const ctrlY = waistY - (142 - absT * 36);
+    const tipX = cx + t * (148 - absT * 6) + (rand() - 0.5) * 8;
+    const tipY = waistY - (204 - absT * absT * 102) + (rand() - 0.5) * 10;
+
+    // Stalk curve
+    ctx.strokeStyle = (i % 2 === 0) ? 'rgba(176, 134, 64, 0.75)' : 'rgba(66, 46, 24, 0.72)';
+    ctx.lineWidth = 2.6;
+    ctx.beginPath();
+    ctx.moveTo(x0, waistY + 2);
+    ctx.quadraticCurveTo(ctrlX, ctrlY, tipX, tipY);
+    ctx.stroke();
+
+    // Stippled wheat-ear kernels along the outer 45% of each arching stalk
+    for (let k = 0; k < 5; k++) {
+      const u = 0.58 + k * 0.10;
+      const omt = 1 - u;
+      const kx = omt * omt * x0 + 2 * omt * u * ctrlX + u * u * tipX;
+      const ky = omt * omt * waistY + 2 * omt * u * ctrlY + u * u * tipY;
+      const dx = 2 * omt * (ctrlX - x0) + 2 * u * (tipX - ctrlX);
+      const dy = 2 * omt * (ctrlY - waistY) + 2 * u * (tipY - ctrlY);
+      const ang = Math.atan2(dy, dx);
+
+      ctx.save();
+      ctx.translate(kx, ky);
+      ctx.rotate(ang);
+      ctx.fillStyle = k % 2 === 0 ? '#9c7436' : '#5e4221';
+      ctx.beginPath();
+      ctx.ellipse(0, -3.5, 6.8, 3.2, 0.25, 0, Math.PI * 2);
+      ctx.ellipse(0, 3.5, 6.8, 3.2, -0.25, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+
+    // Fine radiating wheat awns / beards around the crown edge
+    const awnAng = Math.atan2(tipY - ctrlY, tipX - ctrlX);
+    ctx.strokeStyle = 'rgba(72, 52, 28, 0.55)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(tipX, tipY);
+    ctx.lineTo(tipX + Math.cos(awnAng) * 14, tipY + Math.sin(awnAng) * 14);
+    ctx.stroke();
+  }
+
+  // 4. CINCHED CENTRAL TWISTED ROPE / RIBBON BINDING BAND AT THE WAIST
+  const bandGrad = ctx.createLinearGradient(cx - 44, waistY - 14, cx + 44, waistY + 14);
+  bandGrad.addColorStop(0, '#3a2416');
+  bandGrad.addColorStop(0.5, '#9e6b32');
+  bandGrad.addColorStop(1, '#321e12');
+  ctx.fillStyle = bandGrad;
+  ctx.beginPath();
+  ctx.roundRect(cx - 42, waistY - 15, 84, 30, 8);
+  ctx.fill();
+  ctx.strokeStyle = '#26180e';
+  ctx.lineWidth = 2.2;
+  ctx.stroke();
+  for (let rx = -28; rx <= 28; rx += 14) {
+    ctx.strokeStyle = 'rgba(215, 178, 108, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(cx + rx - 4, waistY - 13);
+    ctx.lineTo(cx + rx + 5, waistY + 13);
+    ctx.stroke();
+  }
+
+  // 5. SUBTLE ANTIQUE SERIF LEGEND ALONG LOWER MARGIN
+  ctx.fillStyle = '#33261a';
+  ctx.font = 'bold 21px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillText('THE WHEATSHEAF', cx, H - 36);
+
+  // Aged outdoor weathering patina
+  for (let i = 0; i < 55; i++) {
+    const wx = rand() * W, wy = rand() * H, rad = 10 + rand() * 38;
+    const wg = ctx.createRadialGradient(wx, wy, 2, wx, wy, rad);
+    wg.addColorStop(0, 'rgba(66, 52, 36, 0.14)');
+    wg.addColorStop(1, 'rgba(66, 52, 36, 0)');
+    ctx.fillStyle = wg;
+    ctx.fillRect(wx - rad, wy - rad, rad * 2, rad * 2);
+  }
+
+  const tex = new THREE.CanvasTexture(c);
+  tex.colorSpace = THREE.SRGBColorSpace;
+  tex.anisotropy = 8;
+  return tex;
+}
+
 // 12B. Historic Symmetrical Scalloped-Corner Lion Brewery Tall Brewhouse Signboard!
 function createBreweryGableSignTex() {
   const W = 1024, H = 560;
@@ -1701,12 +1878,91 @@ function createNoticePosterTex(seed = 808) {
   return tex;
 }
 
+// 1C. Authentic Buckinghamshire Georgian Flemish-Bond Vitrified-Header Brick (silver-grey headers + muted red stretchers!)
+function createVitrifiedBrickSet(seed = 439) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H), colCtx = colC.getContext('2d');
+  const bmpC = createCanvas(W, H), bmpCtx = bmpC.getContext('2d');
+  const rghC = createCanvas(W, H), rghCtx = rghC.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Pale weathered Buckinghamshire lime mortar bed
+  colCtx.fillStyle = '#c8c1b2';
+  colCtx.fillRect(0, 0, W, H);
+  bmpCtx.fillStyle = '#404040';
+  bmpCtx.fillRect(0, 0, W, H);
+  rghCtx.fillStyle = '#e8e8e8';
+  rghCtx.fillRect(0, 0, W, H);
+
+  const rows = 16;
+  const rowH = H / rows;
+  const m = 3; // mortar joint px
+  // Flemish bond unit = 1 stretcher (2/3 unit) + 1 header (1/3 unit), 4 units per 512px -> unit = 128px (stretcher ~85px, header ~43px)
+  const unitW = W / 4;
+  const stretchW = unitW * (2 / 3);
+  const headW = unitW * (1 / 3);
+
+  for (let r = 0; r < rows; r++) {
+    const y = r * rowH;
+    const offset = (r % 2) * (unitW * 0.5);
+    for (let u = -1; u <= 4; u++) {
+      const x0 = u * unitW + offset;
+      // 1) Stretcher brick: muted dusty red-brown / warm plum-grey
+      const drawBrick = (bx, bw, isHeader) => {
+        let cr, cg, cb, rghVal;
+        if (isHeader) {
+          // Pale vitrified silver-grey / blue-grey Buckinghamshire header brick!
+          const v = 132 + (rand() - 0.5) * 44;
+          cr = v - 4 + (rand() - 0.5) * 10;
+          cg = v + (rand() - 0.5) * 10;
+          cb = v + 6 + (rand() - 0.5) * 12;
+          rghVal = Math.round(170 + rand() * 36); // slightly vitrified subtle sheen
+        } else {
+          // Muted dusty terracotta-brown stretcher brick (occasionally grey-tinted)
+          const mixGrey = rand() < 0.32 ? 0.55 : 0.0;
+          const tr = 148 + (rand() - 0.5) * 28;
+          const tg = 94 + (rand() - 0.5) * 20;
+          const tb = 78 + (rand() - 0.5) * 18;
+          const gr = 126 + (rand() - 0.5) * 22;
+          cr = tr * (1 - mixGrey) + gr * mixGrey;
+          cg = tg * (1 - mixGrey) + gr * mixGrey;
+          cb = tb * (1 - mixGrey) + (gr + 4) * mixGrey;
+          rghVal = Math.round(212 + rand() * 28);
+        }
+        colCtx.fillStyle = `rgb(${Math.round(cr)},${Math.round(cg)},${Math.round(cb)})`;
+        colCtx.fillRect(bx + m / 2, y + m / 2, bw - m, rowH - m);
+        // Subtle mottled texture specks
+        for (let k = 0; k < 5; k++) {
+          const sx = bx + m + rand() * Math.max(2, bw - 2 * m);
+          const sy = y + m + rand() * Math.max(2, rowH - 2 * m);
+          colCtx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(28,24,20,0.12)';
+          colCtx.fillRect(sx, sy, 3 + rand() * 6, 2 + rand() * 4);
+        }
+        const bv = Math.round(188 + rand() * 42);
+        bmpCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
+        bmpCtx.fillRect(bx + m / 2, y + m / 2, bw - m, rowH - m);
+        rghCtx.fillStyle = `rgb(${rghVal},${rghVal},${rghVal})`;
+        rghCtx.fillRect(bx + m / 2, y + m / 2, bw - m, rowH - m);
+      };
+      drawBrick(x0, stretchW, false);
+      drawBrick(x0 + stretchW, headW, true);
+    }
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bmpC, 1, 1, false),
+    roughnessMap: configureTex(rghC, 1, 1, false)
+  };
+}
+
 // Build and export the complete shared material library
 export function createMaterialLibrary() {
   const brickRed = createBrickSet({ seed: 42, baseR: 146, baseG: 72, baseB: 50, sootAmount: 0.14 });
   const brickBrewery = createBrickSet({ seed: 77, baseR: 132, baseG: 66, baseB: 48, mortar: '#bdb29d', sootAmount: 0.22 });
   const brickChimney = createBrickSet({ seed: 91, baseR: 112, baseG: 56, baseB: 42, mortar: '#9e927f', sootAmount: 0.34 });
   const brickWarm = createBrickSet({ seed: 118, baseR: 158, baseG: 86, baseB: 60, mortar: '#cbc0ac', sootAmount: 0.10 });
+  const brickSilverGrey = createVitrifiedBrickSet(439);
   const clayTile = createRoofTileSet({ isSlate: false, seed: 101 });
   const slateTile = createRoofTileSet({ isSlate: true, seed: 109 });
   const cobble = createCobbleSet(202);
@@ -2187,7 +2443,7 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, clayTile, slateTile, cobble, marketGround, flagstone, brickCobblePavement, halfTimber, herringboneBrick, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, clayTile, slateTile, cobble, marketGround, flagstone, brickCobblePavement, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,
@@ -2207,11 +2463,15 @@ export function createMaterialLibrary() {
     brickBrewery: makeScaledBrick(brickBrewery, 2, 2),
     brickChimney: makeScaledBrick(brickChimney, 1.5, 6),
     brickWarm: makeScaledBrick(brickWarm, 2, 2),
+    brickSilverGrey: makeScaledBrick(brickSilverGrey, 2, 2, 0.84),
     halfTimber: makeTiledMat(halfTimber, 1.5, 1.5, 0.88, 0.04),
     herringboneBrick: makeTiledMat(herringboneBrick, 2.2, 2.2, 0.88, 0.055),
 
     clayRoof: makeTiledMat(clayTile, 3, 2, 0.84, 0.055),
     slateRoof: makeTiledMat(slateTile, 3, 2, 0.74, 0.045),
+    cobble: makeTiledMat(cobble, 0.34, 0.34, 0.84, 0.055),
+    marketGround: makeTiledMat(marketGround, 8, 8, 0.9, 0.03),
+    flagstone: makeTiledMat(flagstone, 2.2, 2.2, 0.86, 0.04),
 
     stone: new THREE.MeshStandardMaterial({
       map: stone.map,
@@ -2423,6 +2683,19 @@ export function createMaterialLibrary() {
       }),
       roughness: 0.78,
       metalness: 0.04
+    }),
+    signWheatsheafHanging: new THREE.MeshStandardMaterial({
+      map: createWheatsheafSignTex(),
+      roughness: 0.76,
+      metalness: 0.04
+    }),
+    signHighStreet: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['High Street'], {
+        w: 384, h: 96, bg: '#f4f2ec', border: '#4b5563',
+        textColor: '#1f2937', fontMain: '600 44px Georgia, serif', weathered: false
+      }),
+      roughness: 0.55,
+      metalness: 0.05
     })
   };
 }

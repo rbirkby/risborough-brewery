@@ -5,6 +5,7 @@ import {
   createGasLamp,
   setShadow
 } from './archHelpers.js';
+import { MARKET_HALL_LAYOUT } from './mapLayout.js';
 
 // Builds an authentic reconstruction of the Princes Risborough Market House / Market Hall (Map Ref 509)
 export function buildMarketHall(mats, colliders) {
@@ -18,10 +19,13 @@ export function buildMarketHall(mats, colliders) {
   const upperH = 2.35;
   const pierSize = 0.68;
 
-  // 1. Cobblestone raised platform under the Market Hall & veranda (11.64m x 9.88m — exact same Denner Hill cobbles as the Brewery Yard!)
+  // 1. Cobblestone raised platform under the Market Hall & 3-sided veranda (no lower awning on the -Z Post Office / west side!)
   const verW = coreW + 4.00;
   const verD = coreD + 3.70;
-  const plinthCobbleMat = mats.makeTiledMat(mats.sets.cobble, 3.5, 3.0, 0.82, 0.055).clone();
+  const verBackZ = -coreD / 2 - 0.12; // ends cleanly flush at the -Z (Post Office / west) brick arcade wall!
+  const plinthD = verD / 2 - verBackZ;
+  const plinthCz = (verD / 2 + verBackZ) / 2;
+  const plinthCobbleMat = mats.makeTiledMat(mats.sets.cobble, 3.5, 2.5, 0.82, 0.055).clone();
   plinthCobbleMat.color = new THREE.Color('#d2c7b2');
   const plinthMats = [
     mats.stone,
@@ -31,8 +35,8 @@ export function buildMarketHall(mats, colliders) {
     mats.stone,
     mats.stone
   ];
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.14, verD), plinthMats);
-  plinth.position.y = 0.07;
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.14, plinthD), plinthMats);
+  plinth.position.set(0, 0.07, plinthCz);
   plinth.receiveShadow = true;
   root.add(plinth);
 
@@ -44,6 +48,8 @@ export function buildMarketHall(mats, colliders) {
     [-cornerX, -cornerZ],
     [0, -cornerZ],
     [cornerX, -cornerZ],
+    [-cornerX, 0],
+    [cornerX, 0],
     [-cornerX, cornerZ],
     [0, cornerZ],
     [cornerX, cornerZ]
@@ -86,16 +92,17 @@ export function buildMarketHall(mats, colliders) {
     root.add(mesh);
   };
 
-  // Front (+Z) and Back (-Z) double pointed arches
+  // Front (+Z) and Back (-Z) double semicircular brick arches (3 pillars, 2 arches per side!)
   const baySpanX = cornerX - pierSize;
   for (const sideZ of [-cornerZ, cornerZ]) {
     addPointedArchSpandrel(baySpanX + 0.08, 1.35, 0.56, -cornerX / 2, 1.64, sideZ, 0);
     addPointedArchSpandrel(baySpanX + 0.08, 1.35, 0.56, cornerX / 2, 1.64, sideZ, 0);
   }
-  // Left (-X) and Right (+X) wide single pointed arches
-  const baySpanZ = coreD - pierSize * 2;
+  // Left (-X) and Right (+X) matching double semicircular brick arches (3 pillars, 2 arches per side!)
+  const baySpanZ = cornerZ - pierSize;
   for (const sideX of [-cornerX, cornerX]) {
-    addPointedArchSpandrel(baySpanZ + 0.08, 1.45, 0.56, sideX, 1.54, 0, Math.PI / 2);
+    addPointedArchSpandrel(baySpanZ + 0.08, 1.35, 0.56, sideX, 1.64, -cornerZ / 2, Math.PI / 2);
+    addPointedArchSpandrel(baySpanZ + 0.08, 1.35, 0.56, sideX, 1.64, cornerZ / 2, Math.PI / 2);
   }
 
   // Timber ceiling joists visible when looking up inside the Market Hall arcade!
@@ -146,37 +153,34 @@ export function buildMarketHall(mats, colliders) {
   poster3.position.set(-cornerX - pierSize / 2 - 0.015, 1.55, cornerZ);
   root.add(poster3);
 
-  // 3. Wrap-around Lean-To Veranda Skirt Roof & Slender Perimeter Columns (Iconic signature!)
+  // 3. 3-Sided Lean-To Veranda Awning Roof & Slender Perimeter Columns (Front +Z, Left -X, Right +X — NO awning on -Z Post Office / west side!)
   const skirtYBot = 2.52;
   const skirtYTop = 3.28;
+  const zEnd = -coreD / 2; // square flush termination along the -Z (Post Office / west) brick wall!
   const slateSkirtMat = mats.makeTiledMat(mats.sets.slateTile, 5, 1.6, 0.72, 0.04);
 
-  // Build 4 mitered trapezoidal veranda roof slopes around the brick core
+  // Build 3 mitered veranda roof slopes (+Z front, +X right, -X left) ending cleanly flush at z = zEnd!
   const buildVerandaSkirt = () => {
     const g = new THREE.Group();
     const hw0 = coreW / 2 - 0.05, hd0 = coreD / 2 - 0.05;
     const hw1 = verW / 2, hd1 = verD / 2;
 
     const verts = new Float32Array([
-      // Front (+Z)
+      // Front (+Z) — mitered at both front corners
       -hw1, skirtYBot, hd1,   hw1, skirtYBot, hd1,   hw0, skirtYTop, hd0,
       -hw1, skirtYBot, hd1,   hw0, skirtYTop, hd0,  -hw0, skirtYTop, hd0,
-      // Back (-Z)
-       hw1, skirtYBot, -hd1, -hw1, skirtYBot, -hd1, -hw0, skirtYTop, -hd0,
-       hw1, skirtYBot, -hd1, -hw0, skirtYTop, -hd0,  hw0, skirtYTop, -hd0,
-      // Right (+X)
-       hw1, skirtYBot, hd1,   hw1, skirtYBot, -hd1,  hw0, skirtYTop, -hd0,
-       hw1, skirtYBot, hd1,   hw0, skirtYTop, -hd0,  hw0, skirtYTop, hd0,
-      // Left (-X)
-      -hw1, skirtYBot, -hd1, -hw1, skirtYBot, hd1,  -hw0, skirtYTop, hd0,
-      -hw1, skirtYBot, -hd1, -hw0, skirtYTop, hd0,  -hw0, skirtYTop, -hd0
+      // Right (+X) — mitered at front-right, ending flush at z = zEnd!
+       hw1, skirtYBot, hd1,   hw1, skirtYBot, zEnd,  hw0, skirtYTop, zEnd,
+       hw1, skirtYBot, hd1,   hw0, skirtYTop, zEnd,  hw0, skirtYTop, hd0,
+      // Left (-X) — ending flush at z = zEnd, mitered at front-left!
+      -hw1, skirtYBot, zEnd, -hw1, skirtYBot, hd1,  -hw0, skirtYTop, hd0,
+      -hw1, skirtYBot, zEnd, -hw0, skirtYTop, hd0,  -hw0, skirtYTop, zEnd
     ]);
 
     const uvs = new Float32Array([
       0, 0, 1, 0, 0.82, 1,   0, 0, 0.82, 1, 0.18, 1,
-      0, 0, 1, 0, 0.82, 1,   0, 0, 0.82, 1, 0.18, 1,
-      0, 0, 1, 0, 0.82, 1,   0, 0, 0.82, 1, 0.18, 1,
-      0, 0, 1, 0, 0.82, 1,   0, 0, 0.82, 1, 0.18, 1
+      0, 0, 1, 0, 1.00, 1,   0, 0, 1.00, 1, 0.18, 1,
+      0, 0, 1, 0, 0.82, 1,   0, 0, 0.82, 1, 0.00, 1
     ]);
 
     const geo = new THREE.BufferGeometry();
@@ -191,32 +195,45 @@ export function buildMarketHall(mats, colliders) {
     mesh.receiveShadow = true;
     g.add(mesh);
 
-    // Timber eaves fascia & gutter beam along all 4 outer veranda edges
+    // Timber eaves fascia & gutter beams along the 3 awning sides (+Z, +X, -X) + end-rafter trim closing the -Z ends!
     const fasciaH = 0.14;
     const fFront = new THREE.Mesh(new THREE.BoxGeometry(verW + 0.08, fasciaH, 0.09), mats.woodDark);
     fFront.position.set(0, skirtYBot - 0.04, verD / 2);
     g.add(fFront);
-    const fBack = fFront.clone();
-    fBack.position.z = -verD / 2;
-    g.add(fBack);
-    const fRight = new THREE.Mesh(new THREE.BoxGeometry(0.09, fasciaH, verD + 0.08), mats.woodDark);
-    fRight.position.set(verW / 2, skirtYBot - 0.04, 0);
+
+    const sideFasciaLen = verD / 2 - zEnd + 0.06;
+    const sideFasciaCz = (verD / 2 + zEnd) / 2;
+    const fRight = new THREE.Mesh(new THREE.BoxGeometry(0.09, fasciaH, sideFasciaLen), mats.woodDark);
+    fRight.position.set(verW / 2, skirtYBot - 0.04, sideFasciaCz);
     g.add(fRight);
     const fLeft = fRight.clone();
     fLeft.position.x = -verW / 2;
     g.add(fLeft);
 
+    // Clean sloped end-bargeboard rafters closing the left & right veranda ends flush at z = zEnd!
+    const projW = hw1 - hw0;
+    const slopeLen = Math.hypot(projW, skirtYTop - skirtYBot);
+    const slopeAng = Math.atan2(skirtYTop - skirtYBot, projW);
+    for (const side of [-1, 1]) {
+      const endRafter = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.06, 0.12, 0.08), mats.woodDark);
+      endRafter.position.set(side * (hw0 + hw1) / 2, (skirtYBot + skirtYTop) / 2 - 0.03, zEnd);
+      endRafter.rotation.z = -side * slopeAng;
+      g.add(endRafter);
+    }
+
     return g;
   };
   root.add(buildVerandaSkirt());
 
-  // Slender perimeter veranda posts (4 along X sides, 3 along Z sides)
+  // Slender perimeter veranda posts along the 3 awning sides (+Z front, -X left, +X right — none across -Z back!)
   const postX = verW / 2 - 0.14;
   const postZ = verD / 2 - 0.14;
+  const postBackZ = zEnd + 0.12;
+  const postMidZ = (postZ + postBackZ) / 2;
   const postCoords = [
     [-postX, postZ], [-postX / 3, postZ], [postX / 3, postZ], [postX, postZ],
-    [-postX, -postZ], [-postX / 3, -postZ], [postX / 3, -postZ], [postX, -postZ],
-    [-postX, 0], [postX, 0]
+    [-postX, postMidZ], [-postX, postBackZ],
+    [postX, postMidZ], [postX, postBackZ]
   ];
   for (const [px, pz] of postCoords) {
     const col = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, skirtYBot - 0.14, 10), mats.woodDark);
@@ -393,20 +410,148 @@ export function buildMarketHall(mats, colliders) {
   bellGroup.add(bellLip);
   cupola.add(bellGroup);
 
-  // Pyramidal cupola cap & tall iron spire finial
+  // Pyramidal cupola cap & authentic Princes Risborough Market House Weather Vane (exact archival photo!)
   const capRoof = new THREE.Mesh(new THREE.ConeGeometry(0.98, 0.68, 4), mats.slateRoof);
   capRoof.rotation.y = Math.PI / 4;
   capRoof.position.y = 1.18 + belfryH + 0.40;
   cupola.add(capRoof);
 
-  const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.035, 1.15, 8), mats.ironDark);
-  spire.position.y = 1.18 + belfryH + 1.12;
-  cupola.add(spire);
+  // Weather Vane assembly mounted cleanly on the pyramidal cap apex (y = 2.88m local in cupola)
+  const apexY = 1.18 + belfryH + 0.74;
+  const vaneGroup = new THREE.Group();
+  vaneGroup.position.set(0, apexY, 0);
 
-  const orb = new THREE.Mesh(new THREE.SphereGeometry(0.07, 10, 10), mats.bronzeBell);
-  orb.position.y = 1.18 + belfryH + 0.85;
-  cupola.add(orb);
+  // Turned pedestal collar & lower bronze/iron orb right atop the pyramidal roof peak
+  const baseSocket = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.085, 0.10, 10), mats.ironDark);
+  baseSocket.position.y = 0.03;
+  vaneGroup.add(baseSocket);
 
+  const lowerOrb = new THREE.Mesh(new THREE.SphereGeometry(0.09, 12, 12), mats.bronzeBell);
+  lowerOrb.scale.set(1, 1.08, 1);
+  lowerOrb.position.y = 0.145;
+  vaneGroup.add(lowerOrb);
+
+  // Tall slender vertical wrought-iron spindle rod + crowning upper orb finial
+  const spindleH = 1.38;
+  const spindle = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.026, spindleH, 8), mats.ironDark);
+  spindle.position.y = spindleH / 2 + 0.04;
+  vaneGroup.add(spindle);
+
+  const topOrb = new THREE.Mesh(new THREE.SphereGeometry(0.075, 12, 12), mats.bronzeBell);
+  topOrb.position.y = spindleH + 0.07;
+  vaneGroup.add(topOrb);
+
+  // Helper: build crisp 3D wrought-iron cardinal letter ('N', 'S', 'E', 'W') from slim metal strokes
+  const makeCardinalLetter = (ch) => {
+    const lg = new THREE.Group();
+    const hL = 0.14, wL = 0.10, t = 0.018, dL = 0.018;
+    const bar = (x, y, bw, bh, rz = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, dL), mats.ironDark);
+      m.position.set(x, y, 0);
+      m.rotation.z = rz;
+      lg.add(m);
+    };
+    if (ch === 'N') {
+      bar(-wL / 2, 0, t, hL);
+      bar(wL / 2, 0, t, hL);
+      bar(0, 0, t, Math.hypot(wL, hL) - 0.01, Math.atan2(wL, hL));
+    } else if (ch === 'E') {
+      bar(-wL / 2, 0, t, hL);
+      bar(0, hL / 2 - t / 2, wL, t);
+      bar(-0.01, 0, wL * 0.82, t);
+      bar(0, -hL / 2 + t / 2, wL, t);
+    } else if (ch === 'S') {
+      bar(0, hL / 2 - t / 2, wL, t);
+      bar(-wL / 2 + t / 2, hL / 4, t, hL / 2);
+      bar(0, 0, wL, t);
+      bar(wL / 2 - t / 2, -hL / 4, t, hL / 2);
+      bar(0, -hL / 2 + t / 2, wL, t);
+    } else if (ch === 'W') {
+      const ww = 0.13;
+      bar(-ww / 2, 0, t, hL, 0.14);
+      bar(-ww * 0.17, -0.01, t, hL * 0.85, -0.18);
+      bar(ww * 0.17, -0.01, t, hL * 0.85, 0.18);
+      bar(ww / 2, 0, t, hL, -0.14);
+    }
+    return lg;
+  };
+
+  // Fixed Cardinal Compass Cross-Arms aligned to TRUE WORLD COMPASS NORTH (-Z world)!
+  const cardinalY = 1.04;
+  const armHalf = 0.43;
+  const cardinalCross = new THREE.Group();
+  cardinalCross.position.y = cardinalY;
+  cardinalCross.rotation.y = -MARKET_HALL_LAYOUT.rotY; // counter-rotate Market Hall angle so N points true North!
+
+  const armNS = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, armHalf * 2, 6), mats.ironDark);
+  armNS.rotation.x = Math.PI / 2;
+  cardinalCross.add(armNS);
+  const armEW = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, armHalf * 2, 6), mats.ironDark);
+  armEW.rotation.z = Math.PI / 2;
+  cardinalCross.add(armEW);
+  const crossCollar = new THREE.Mesh(new THREE.SphereGeometry(0.032, 8, 8), mats.ironDark);
+  cardinalCross.add(crossCollar);
+
+  // Place N (-Z), S (+Z), E (+X), W (-X) facing cleanly outward from each compass arm
+  const nL = makeCardinalLetter('N');
+  nL.position.set(0, 0, -armHalf - 0.04);
+  nL.rotation.y = Math.PI / 2;
+  cardinalCross.add(nL);
+
+  const sL = makeCardinalLetter('S');
+  sL.position.set(0, 0, armHalf + 0.04);
+  sL.rotation.y = Math.PI / 2;
+  cardinalCross.add(sL);
+
+  const eL = makeCardinalLetter('E');
+  eL.position.set(armHalf + 0.04, 0, 0);
+  cardinalCross.add(eL);
+
+  const wL = makeCardinalLetter('W');
+  wL.position.set(-armHalf - 0.04, 0, 0);
+  cardinalCross.add(wL);
+  vaneGroup.add(cardinalCross);
+
+  // Rotating Wind Vane Pointer Arrow & Ornate Notched Swallowtail Pennant Fin (exact archival silhouette!)
+  const vanePivot = new THREE.Group();
+  vanePivot.position.y = cardinalY + 0.12;
+  const vaneBaseYaw = 0.28; // prevailing SW/W Chiltern breeze alignment matching archival photo!
+  vanePivot.rotation.y = vaneBaseYaw;
+
+  const vaneBar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.92, 6), mats.ironDark);
+  vaneBar.rotation.z = Math.PI / 2;
+  vanePivot.add(vaneBar);
+  const vaneHub = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.05, 8), mats.bronzeBell);
+  vanePivot.add(vaneHub);
+
+  // Tapered wrought-iron arrowhead on windward (-X) tip
+  const arrowShape = new THREE.Shape();
+  arrowShape.moveTo(-0.56, 0);
+  arrowShape.lineTo(-0.34, 0.075);
+  arrowShape.lineTo(-0.39, 0);
+  arrowShape.lineTo(-0.34, -0.075);
+  arrowShape.closePath();
+  const arrowGeo = new THREE.ExtrudeGeometry(arrowShape, { depth: 0.016, bevelEnabled: false });
+  arrowGeo.translate(0, 0, -0.008);
+  vanePivot.add(new THREE.Mesh(arrowGeo, mats.ironDark));
+
+  // Decorative notched swallowtail pennant fin on leeward (+X) tail (matches bold double-notched banner in photo!)
+  const tailShape = new THREE.Shape();
+  tailShape.moveTo(0.16, 0);
+  tailShape.lineTo(0.24, 0.115);
+  tailShape.lineTo(0.48, 0.105);
+  tailShape.lineTo(0.41, 0.035);
+  tailShape.lineTo(0.47, 0);
+  tailShape.lineTo(0.41, -0.035);
+  tailShape.lineTo(0.48, -0.105);
+  tailShape.lineTo(0.24, -0.115);
+  tailShape.closePath();
+  const tailGeo = new THREE.ExtrudeGeometry(tailShape, { depth: 0.016, bevelEnabled: false });
+  tailGeo.translate(0, 0, -0.008);
+  vanePivot.add(new THREE.Mesh(tailGeo, mats.ironDark));
+  vaneGroup.add(vanePivot);
+
+  cupola.add(vaneGroup);
   root.add(cupola);
 
   // 7. Prominent Wrought-Iron Bracket Gas Street Lamp with twin diagonal stay-rods above the central louvre shutter (exact J.W. 1908 drawing!)
@@ -440,7 +585,11 @@ export function buildMarketHall(mats, colliders) {
   return {
     group: root,
     lights: [bracketLamp.light],
-    update: updateClock,
+    update: (elapsed = 0) => {
+      updateClock();
+      // Gentle Chiltern morning breeze sway on the swiveling cupola weather vane
+      vanePivot.rotation.y = vaneBaseYaw + Math.sin(elapsed * 0.35) * 0.14 + Math.sin(elapsed * 0.82) * 0.05;
+    },
     registerColliders: () => {
       root.updateWorldMatrix(true, true);
       root.traverse((child) => {

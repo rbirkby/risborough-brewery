@@ -23,6 +23,7 @@ html, body {
   color: var(--text-ivory);
   font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
   user-select: none;
+  -webkit-text-size-adjust: 100%;
 }
 
 #canvas-wrap {
@@ -42,6 +43,7 @@ body.sepia-mode #canvas-wrap {
   width: 100%;
   height: 100%;
   cursor: grab;
+  touch-action: none;
 }
 
 #vignette {
@@ -62,6 +64,13 @@ body.sepia-mode #canvas-wrap {
   border-radius: 10px;
   box-shadow: 0 12px 32px rgba(0, 0, 0, 0.42);
   transition: opacity 0.35s ease, transform 0.35s ease;
+  touch-action: manipulation;
+}
+
+body.is-mobile .hud-panel {
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  background: rgba(18, 16, 14, 0.88);
 }
 
 body.hud-hidden .hud-panel {
@@ -175,11 +184,36 @@ body.hud-hidden .hud-panel {
   margin-bottom: 7px;
   display: flex;
   justify-content: space-between;
+  align-items: center;
+  gap: 8px;
 }
 
 .hint-key {
   color: var(--text-muted);
   font-weight: 400;
+}
+
+.views-toggle {
+  display: none;
+  appearance: none;
+  border: 1px solid rgba(214, 184, 128, 0.35);
+  background: rgba(223, 186, 116, 0.18);
+  color: var(--text-ivory);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  padding: 10px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  min-height: 44px;
+  min-width: 72px;
+}
+
+.views-toggle:hover,
+.views-toggle[aria-expanded="true"] {
+  background: rgba(223, 186, 116, 0.3);
+  border-color: var(--accent-gold);
 }
 
 #viewpoints-list {
@@ -188,6 +222,8 @@ body.hud-hidden .hud-panel {
   gap: 4px;
   max-height: calc(100vh - 155px);
   overflow-y: auto;
+  touch-action: pan-y;
+  -webkit-overflow-scrolling: touch;
 }
 
 .vp-btn {
@@ -389,11 +425,224 @@ body.pointer-locked #crosshair {
   color: var(--text-muted);
 }
 
+/* Virtual joystick — hidden on desktop */
+#touch-controls {
+  display: none;
+  position: fixed;
+  inset: 0;
+  z-index: 18;
+  pointer-events: none;
+}
+
+#joystick {
+  pointer-events: auto;
+  position: absolute;
+  left: max(18px, env(safe-area-inset-left));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: 118px;
+  height: 118px;
+  touch-action: none;
+}
+
+#joystick-base {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  border: 1px solid rgba(214, 184, 128, 0.35);
+  background: rgba(18, 16, 14, 0.42);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+#joystick-knob {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 46px;
+  height: 46px;
+  margin: -23px 0 0 -23px;
+  border-radius: 50%;
+  background: rgba(223, 186, 116, 0.55);
+  border: 1px solid rgba(255, 245, 224, 0.45);
+  box-shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+  transition: background 0.15s ease;
+  will-change: transform;
+}
+
+#joystick.active #joystick-knob {
+  background: rgba(223, 186, 116, 0.82);
+}
+
+.hint-mobile {
+  display: none;
+}
+
 @media (max-width: 960px) {
-  #walk-hint, #minimap-card {
+  #minimap-card {
     display: none;
   }
   #viewpoints-bar {
     width: 205px;
+  }
+}
+
+/* Mobile / coarse-pointer layout
+   Top: title + horizontal scroll toolbar
+   Bottom-left: joystick
+   Bottom-right: collapsible Views sheet
+*/
+body.is-mobile #touch-controls {
+  display: block;
+}
+
+body.is-mobile #btn-walklock,
+body.is-mobile .hint-desktop,
+body.is-mobile #crosshair {
+  display: none !important;
+}
+
+body.is-mobile .hint-mobile {
+  display: inline;
+}
+
+body.is-mobile #title-card {
+  top: max(10px, env(safe-area-inset-top));
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  max-width: none;
+  padding: 8px 12px;
+}
+
+body.is-mobile #title-card .eyebrow {
+  font-size: 8.5px;
+  letter-spacing: 0.12em;
+}
+
+body.is-mobile #title-card h1 {
+  font-size: 15px;
+}
+
+body.is-mobile #view-subtitle {
+  font-size: 12px;
+}
+
+body.is-mobile #top-controls {
+  top: max(78px, calc(env(safe-area-inset-top) + 68px));
+  bottom: auto;
+  left: max(10px, env(safe-area-inset-left));
+  right: max(10px, env(safe-area-inset-right));
+  max-width: none;
+  width: auto;
+  padding: 6px 8px;
+  flex-direction: row;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+}
+
+body.is-mobile #top-controls::-webkit-scrollbar {
+  display: none;
+}
+
+body.is-mobile #top-controls .divider {
+  height: 18px;
+  flex-shrink: 0;
+}
+
+body.is-mobile #top-controls .btn-group {
+  flex-wrap: nowrap;
+  flex-shrink: 0;
+  gap: 6px;
+}
+
+body.is-mobile .pill {
+  font-size: 12px;
+  padding: 9px 11px;
+  min-height: 40px;
+}
+
+body.is-mobile #joystick {
+  left: max(14px, env(safe-area-inset-left));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  width: 112px;
+  height: 112px;
+}
+
+body.is-mobile #viewpoints-bar {
+  top: auto;
+  bottom: max(14px, env(safe-area-inset-bottom));
+  left: auto;
+  right: max(10px, env(safe-area-inset-right));
+  width: auto;
+  max-width: min(220px, calc(100vw - 150px));
+  max-height: none;
+  padding: 6px;
+  display: flex;
+  flex-direction: column-reverse;
+  gap: 6px;
+}
+
+body.is-mobile #viewpoints-bar .panel-label {
+  margin-bottom: 0;
+  justify-content: flex-end;
+}
+
+body.is-mobile #viewpoints-bar .panel-label-text,
+body.is-mobile #viewpoints-bar .hint-key {
+  display: none;
+}
+
+body.is-mobile #viewpoints-bar .views-toggle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+body.is-mobile #viewpoints-bar:not(.is-open) #viewpoints-list {
+  display: none;
+}
+
+body.is-mobile #viewpoints-bar.is-open {
+  padding: 8px;
+  max-height: min(46vh, 340px);
+}
+
+body.is-mobile #viewpoints-bar.is-open #viewpoints-list {
+  display: flex;
+  max-height: calc(min(46vh, 340px) - 56px);
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+}
+
+body.is-mobile #viewpoints-bar.is-open .views-toggle::after {
+  content: ' ▴';
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+body.is-mobile #viewpoints-bar:not(.is-open) .views-toggle::after {
+  content: ' ▾';
+  font-size: 10px;
+  opacity: 0.8;
+}
+
+body.is-mobile #walk-hint {
+  display: none;
+}
+
+body.is-mobile.hud-hidden #touch-controls {
+  display: none;
+}
+
+@media (max-width: 420px) {
+  body.is-mobile #title-card .eyebrow {
+    display: none;
+  }
+
+  body.is-mobile #top-controls {
+    top: max(62px, calc(env(safe-area-inset-top) + 52px));
   }
 }

@@ -5,6 +5,7 @@ import {
   brewerySeLocalToWorld,
   stablesLocalToWorld,
   BREWERY_LAYOUT,
+  LION_ARCH_LOCAL,
   MALTHOUSE_LAYOUT
 } from './mapLayout.js';
 
@@ -81,7 +82,7 @@ export const VIEWPOINTS = [
     subtitle: 'Red brick archway, red terra cotta lion & solid panelled carriage doors',
     mode: 'walk',
     pos: vBrew(-11.0, 1.72, 0.4),
-    lookAt: new THREE.Vector3(BREWERY_LAYOUT.x, 4.8, BREWERY_LAYOUT.z)
+    lookAt: vBrew(LION_ARCH_LOCAL.lx, 4.8, LION_ARCH_LOCAL.lz)
   },
   {
     id: 'breweryyard',
@@ -445,6 +446,14 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   let lastMouseX = 0;
   let lastMouseY = 0;
   let isPointerLocked = false;
+  const isMobile = Boolean(tourCallbacks.isMobile);
+
+  // Touch: virtual joystick (move) + finger drag look
+  const joystick = { active: false, dx: 0, dy: 0, pointerId: null };
+  const lookTouch = { active: false, pointerId: null, lastX: 0, lastY: 0 };
+  const joyEl = document.getElementById('joystick');
+  const joyKnob = document.getElementById('joystick-knob');
+  const joyRadius = 54;
 
   const euler = new THREE.Euler(0, 0, 0, 'YXZ');
   const tmpForward = new THREE.Vector3();
@@ -549,9 +558,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     keys.delete(e.code);
   });
 
-  // Mouse drag look + Pointer Lock support
+  // Mouse drag look + Pointer Lock support (desktop)
   domElement.addEventListener('mousedown', (e) => {
-    if (e.button !== 0) return;
+    if (e.button !== 0 || e.pointerType === 'touch') return;
     if (mode === 'tour') exitTourToManual();
     transition = null;
     isDragging = true;
@@ -560,12 +569,14 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     domElement.style.cursor = 'grabbing';
   });
 
-  window.addEventListener('mouseup', () => {
+  window.addEventListener('mouseup', (e) => {
+    if (e.pointerType === 'touch') return;
     isDragging = false;
     domElement.style.cursor = isPointerLocked ? 'none' : 'grab';
   });
 
   window.addEventListener('mousemove', (e) => {
+    if (e.pointerType === 'touch') return;
     if (isPointerLocked) {
       transition = null;
       if (mode === 'walk') {
@@ -601,12 +612,14 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     }
   }, { passive: false });
 
-  // Double-click canvas to toggle immersive Pointer Lock while walking!
-  domElement.addEventListener('dblclick', () => {
-    if (mode === 'walk' && document.pointerLockElement !== domElement) {
-      domElement.requestPointerLock?.();
-    }
-  });
+  // Double-click canvas to toggle immersive Pointer Lock while walking (desktop only)
+  if (!isMobile) {
+    domElement.addEventListener('dblclick', () => {
+      if (mode === 'walk' && document.pointerLockElement !== domElement) {
+        domElement.requestPointerLock?.();
+      }
+    });
+  }
 
   document.addEventListener('pointerlockchange', () => {
     isPointerLocked = document.pointerLockElement === domElement;
@@ -614,7 +627,110 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     document.body.classList.toggle('pointer-locked', isPointerLocked);
   });
 
+  function applyLookDelta(dx, dy, walkSens, aerialSens) {
+    transition = null;
+    if (mode === 'tour') exitTourToManual();
+    if (mode === 'walk') {
+      yaw -= dx * walkSens;
+      pitch = Math.max(-1.25, Math.min(1.25, pitch - dy * walkSens));
+    } else {
+      aerialTheta -= dx * aerialSens;
+      aerialPhi = Math.max(0.18, Math.min(1.38, aerialPhi - dy * aerialSens));
+    }
+  }
+
+  function setJoystickFromEvent(clientX, clientY) {
+    if (!joyEl) return;
+    const rect = joyEl.getBoundingClientRect();
+    const cx = rect.left + rect.width * 0.5;
+    const cy = rect.top + rect.height * 0.5;
+    let ox = clientX - cx;
+    let oy = clientY - cy;
+    const len = Math.hypot(ox, oy) || 1;
+    if (len > joyRadius) {
+      ox = (ox / len) * joyRadius;
+      oy = (oy / len) * joyRadius;
+    }
+    joystick.dx = ox / joyRadius;
+    joystick.dy = oy / joyRadius;
+    if (joyKnob) {
+      joyKnob.style.transform = `translate(${ox}px, ${oy}px)`;
+    }
+  }
+
+  function resetJoystick() {
+    joystick.active = false;
+    joystick.pointerId = null;
+    joystick.dx = 0;
+    joystick.dy = 0;
+    if (joyKnob) joyKnob.style.transform = 'translate(0px, 0px)';
+    if (joyEl) joyEl.classList.remove('active');
+  }
+
+  // Touch look on the canvas (anywhere that is not the joystick / HUD)
+  domElement.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch' && !isMobile) return;
+    if (e.target.closest?.('#joystick, .hud-panel, button')) return;
+    if (lookTouch.active) return;
+    if (mode === 'tour') exitTourToManual();
+    lookTouch.active = true;
+    lookTouch.pointerId = e.pointerId;
+    lookTouch.lastX = e.clientX;
+    lookTouch.lastY = e.clientY;
+    try { domElement.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+    e.preventDefault();
+  }, { passive: false });
+
+  domElement.addEventListener('pointermove', (e) => {
+    if (!lookTouch.active || e.pointerId !== lookTouch.pointerId) return;
+    const dx = e.clientX - lookTouch.lastX;
+    const dy = e.clientY - lookTouch.lastY;
+    lookTouch.lastX = e.clientX;
+    lookTouch.lastY = e.clientY;
+    applyLookDelta(dx, dy, 0.0042, 0.0065);
+    e.preventDefault();
+  }, { passive: false });
+
+  const endLookTouch = (e) => {
+    if (!lookTouch.active || e.pointerId !== lookTouch.pointerId) return;
+    lookTouch.active = false;
+    lookTouch.pointerId = null;
+  };
+  domElement.addEventListener('pointerup', endLookTouch);
+  domElement.addEventListener('pointercancel', endLookTouch);
+
+  // Virtual joystick for walk / aerial pan
+  if (joyEl) {
+    joyEl.addEventListener('pointerdown', (e) => {
+      if (mode === 'tour') exitTourToManual();
+      joystick.active = true;
+      joystick.pointerId = e.pointerId;
+      joyEl.classList.add('active');
+      setJoystickFromEvent(e.clientX, e.clientY);
+      try { joyEl.setPointerCapture(e.pointerId); } catch (_) { /* ignore */ }
+      e.preventDefault();
+      e.stopPropagation();
+    }, { passive: false });
+
+    joyEl.addEventListener('pointermove', (e) => {
+      if (!joystick.active || e.pointerId !== joystick.pointerId) return;
+      setJoystickFromEvent(e.clientX, e.clientY);
+      e.preventDefault();
+    }, { passive: false });
+
+    const endJoy = (e) => {
+      if (e.pointerId !== joystick.pointerId) return;
+      resetJoystick();
+    };
+    joyEl.addEventListener('pointerup', endJoy);
+    joyEl.addEventListener('pointercancel', endJoy);
+  }
+
   function requestWalkLock() {
+    if (isMobile) {
+      if (mode !== 'walk') goToViewpoint('postcard', false);
+      return;
+    }
     if (mode !== 'walk') {
       goToViewpoint('postcard', false);
     }
@@ -735,25 +851,26 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     }
 
     if (mode === 'aerial') {
-      // Smooth orbit + optional WASD panning in aerial mode
+      // Smooth orbit + optional WASD / joystick panning in aerial mode
       const panSpeed = 28 * dt;
       const sinT = Math.sin(aerialTheta);
       const cosT = Math.cos(aerialTheta);
-      if (keys.has('KeyW') || keys.has('ArrowUp')) {
-        aerialTarget.x -= sinT * panSpeed;
-        aerialTarget.z -= cosT * panSpeed;
+      let panF = 0;
+      let panR = 0;
+      if (keys.has('KeyW') || keys.has('ArrowUp')) panF += 1;
+      if (keys.has('KeyS') || keys.has('ArrowDown')) panF -= 1;
+      if (keys.has('KeyA') || keys.has('ArrowLeft')) panR -= 1;
+      if (keys.has('KeyD') || keys.has('ArrowRight')) panR += 1;
+      if (joystick.active) {
+        panF += -joystick.dy;
+        panR += joystick.dx;
       }
-      if (keys.has('KeyS') || keys.has('ArrowDown')) {
-        aerialTarget.x += sinT * panSpeed;
-        aerialTarget.z += cosT * panSpeed;
-      }
-      if (keys.has('KeyA') || keys.has('ArrowLeft')) {
-        aerialTarget.x -= cosT * panSpeed;
-        aerialTarget.z += sinT * panSpeed;
-      }
-      if (keys.has('KeyD') || keys.has('ArrowRight')) {
-        aerialTarget.x += cosT * panSpeed;
-        aerialTarget.z -= sinT * panSpeed;
+      if (panF !== 0 || panR !== 0) {
+        const plen = Math.hypot(panF, panR) || 1;
+        panF /= plen;
+        panR /= plen;
+        aerialTarget.x += (-sinT * panF - cosT * panR) * panSpeed;
+        aerialTarget.z += (-cosT * panF + sinT * panR) * panSpeed;
       }
 
       camera.position.set(
@@ -765,7 +882,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       return;
     }
 
-    // 2. Walk Mode: Apply rotation & WASD / Arrow movement with wall collision
+    // 2. Walk Mode: Apply rotation & WASD / Arrow / joystick movement with wall collision
     euler.set(pitch, yaw, 0, 'YXZ');
     camera.quaternion.setFromEuler(euler);
 
@@ -775,6 +892,10 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     if (keys.has('KeyS') || keys.has('ArrowDown')) moveF -= 1;
     if (keys.has('KeyD') || keys.has('ArrowRight')) moveR += 1;
     if (keys.has('KeyA') || keys.has('ArrowLeft')) moveR -= 1;
+    if (joystick.active) {
+      moveF += -joystick.dy;
+      moveR += joystick.dx;
+    }
 
     if (moveF !== 0 || moveR !== 0) {
       targetFov = 50;
@@ -785,7 +906,8 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       moveF /= len;
       moveR /= len;
 
-      const isFast = keys.has('ShiftLeft') || keys.has('ShiftRight');
+      const joyMag = joystick.active ? Math.min(1, Math.hypot(joystick.dx, joystick.dy)) : 0;
+      const isFast = keys.has('ShiftLeft') || keys.has('ShiftRight') || joyMag > 0.88;
       const spd = (isFast ? RUN_SPEED : WALK_SPEED) * dt;
 
       let nx = camera.position.x + (tmpForward.x * moveF + tmpRight.x * moveR) * spd;

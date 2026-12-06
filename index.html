@@ -2,7 +2,7 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Princes Risborough — Lion Brewery &amp; Market Square (c. 1914)</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -47,20 +47,34 @@
     </div>
   </div>
 
-  <!-- Bottom Left Viewpoints Drawer -->
+  <!-- Bottom Left Viewpoints Drawer (collapses to a Views toggle on mobile) -->
   <nav id="viewpoints-bar" class="hud-panel" aria-label="Historic Viewpoints">
-    <div class="panel-label">HISTORIC VIEWPOINTS <span class="hint-key">[1&ndash;9, 0]</span></div>
+    <div class="panel-label">
+      <span class="panel-label-text">HISTORIC VIEWPOINTS</span>
+      <button type="button" id="btn-views-toggle" class="views-toggle" aria-expanded="false" aria-controls="viewpoints-list">Views</button>
+      <span class="hint-key">[1&ndash;9, 0]</span>
+    </div>
     <div id="viewpoints-list"></div>
   </nav>
 
   <!-- Bottom Center Walk Controls Hint -->
   <div id="walk-hint" class="hud-panel">
-    <span><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</span>
-    <span><kbd>Shift</kbd> Brisk</span>
-    <span><strong>Drag</strong> Look</span>
+    <span class="hint-desktop"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd> Walk</span>
+    <span class="hint-desktop"><kbd>Shift</kbd> Brisk</span>
+    <span class="hint-desktop"><strong>Drag</strong> Look</span>
+    <span class="hint-mobile"><strong>Joystick</strong> Walk</span>
+    <span class="hint-mobile"><strong>Drag</strong> Look</span>
     <span><kbd>E</kbd> Gates</span>
     <span><kbd>H</kbd> Survey Pins</span>
-    <span><kbd>U</kbd> Hide UI</span>
+    <span class="hint-desktop"><kbd>U</kbd> Hide UI</span>
+  </div>
+
+  <!-- Mobile virtual joystick (shown when body.is-mobile) -->
+  <div id="touch-controls" aria-hidden="true">
+    <div id="joystick" role="presentation">
+      <div id="joystick-base"></div>
+      <div id="joystick-knob"></div>
+    </div>
   </div>
 
   <!-- Crosshair shown only during Pointer Lock FPS walk -->

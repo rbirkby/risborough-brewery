@@ -5,16 +5,18 @@ import { UnrealBloomPass } from 'three/addons/postprocessing/UnrealBloomPass.js'
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 
 import { createMaterialLibrary } from './textures.js';
-import { ColliderRegistry } from './archHelpers.js';
+import { ColliderRegistry, stripDetailShadows } from './archHelpers.js';
 import { buildMarketHall } from './marketHall.js';
 import { buildLionArchway } from './lionArch.js';
 import { buildBreweryComplex, buildStablesAcrossBackLane } from './breweryComplex.js';
 import { buildMalthouseAndSquare } from './malthouseAndSquare.js';
 import { createEnvironment } from './environment.js';
 import { VIEWPOINTS, createWalkerController } from './controls.js';
+import { detectQuality } from './quality.js';
 import {
   MARKET_HALL_LAYOUT,
   BREWERY_LAYOUT,
+  LION_ARCH_LOCAL,
   BREWERY_PLAN_POLYS,
   STABLES_PLAN_POLYS,
   STABLES_YARD_LAYOUT,
@@ -28,17 +30,40 @@ import {
   worldToMapPx
 } from './mapLayout.js';
 
+const quality = detectQuality();
+if (quality.isMobile) document.body.classList.add('is-mobile');
+
+// Keep the mobile toolbar tucked under the title card (avoids overlap on short viewports)
+const layoutMobileHud = () => {
+  if (!quality.isMobile) return;
+  const title = document.getElementById('title-card');
+  const controls = document.getElementById('top-controls');
+  if (!title || !controls) return;
+  const gap = 8;
+  const top = title.getBoundingClientRect().bottom + gap;
+  controls.style.top = `${Math.max(10, Math.round(top))}px`;
+};
+const scheduleMobileHudLayout = () => {
+  layoutMobileHud();
+  requestAnimationFrame(layoutMobileHud);
+};
+scheduleMobileHudLayout();
+window.addEventListener('resize', scheduleMobileHudLayout);
+window.addEventListener('orientationchange', () => setTimeout(scheduleMobileHudLayout, 120));
+if (document.fonts?.ready) document.fonts.ready.then(scheduleMobileHudLayout);
+
 // Core Renderer & Scene Setup
 const canvas = document.getElementById('scene-canvas');
 const renderer = new THREE.WebGLRenderer({
   canvas,
-  antialias: true,
-  powerPreference: 'high-performance'
+  antialias: quality.antialias,
+  powerPreference: 'high-performance',
+  alpha: false
 });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+renderer.setPixelRatio(quality.pixelRatio);
 renderer.setSize(window.innerWidth, window.innerHeight);
-renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.enabled = quality.shadows;
+renderer.shadowMap.type = quality.softShadows ? THREE.PCFSoftShadowMap : THREE.BasicShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 
@@ -46,17 +71,26 @@ const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.30, 1200);
 
-// Cinematic Post-Processing Pipeline (Render + Subtle UnrealBloom + ACES Output)
-const composer = new EffectComposer(renderer);
-composer.addPass(new RenderPass(scene, camera));
-const bloomPass = new UnrealBloomPass(
-  new THREE.Vector2(window.innerWidth, window.innerHeight),
-  0.15, // strength
-  0.55, // radius
-  0.86  // threshold
-);
-composer.addPass(bloomPass);
-composer.addPass(new OutputPass());
+// Cinematic Post-Processing (desktop); mobile renders directly for GPU headroom
+let composer = null;
+let bloomPass = null;
+if (quality.bloom) {
+  composer = new EffectComposer(renderer);
+  composer.addPass(new RenderPass(scene, camera));
+  bloomPass = new UnrealBloomPass(
+    new THREE.Vector2(window.innerWidth, window.innerHeight),
+    0.15, // strength
+    0.55, // radius
+    0.86  // threshold
+  );
+  composer.addPass(bloomPass);
+  composer.addPass(new OutputPass());
+}
+
+function renderFrame() {
+  if (composer) composer.render();
+  else renderer.render(scene, camera);
+}
 
 // Build Shared Procedural PBR Textures & Materials
 const mats = createMaterialLibrary();
@@ -81,6 +115,8 @@ breweryRoot.rotation.y = BREWERY_LAYOUT.rotY; // +X runs ENE straight down the b
 scene.add(breweryRoot);
 
 const lionArch = buildLionArchway(mats, colliders);
+lionArch.group.position.set(LION_ARCH_LOCAL.lx, 0, LION_ARCH_LOCAL.lz);
+lionArch.group.rotation.y = LION_ARCH_LOCAL.rotY;
 breweryRoot.add(lionArch.group);
 
 const breweryComplex = buildBreweryComplex(mats, colliders);
@@ -105,9 +141,12 @@ breweryComplex.registerColliders();
 stablesAcrossBackLane.registerColliders();
 squareAndMalthouse.registerColliders();
 
+// Shadows only on large solids — drop glass / foliage / alpha detail casters
+stripDetailShadows(scene);
+
 // 4. Cinematic Sky, Lighting, Gas Lamps & 60ft Chimney Smoke
 const chimneyTopWorld = breweryComplex.getChimneyTopWorld();
-const env = createEnvironment(scene, mats, allGasLights, chimneyTopWorld);
+const env = createEnvironment(scene, mats, allGasLights, chimneyTopWorld, quality);
 
 // =========================================================================
 // 1914 VALUATION SURVEY FLOATING 3D PINS (Toggleable with [H])
@@ -130,7 +169,7 @@ const stPolyPin = (poly, y) => {
 
 const SURVEY_PINS = [
   { pos: new THREE.Vector3(MARKET_HALL_LAYOUT.x, 10.6, MARKET_HALL_LAYOUT.z), title: 'Market Hall (Ref 509)', sub: 'Brick arcade, veranda & bell cupola' },
-  { pos: archToWorld(0, 8.1, 0), title: 'Lion Brewery Entrance Arch', sub: 'Red brick arch, red terra cotta lion & solid panelled doors' },
+  { pos: archToWorld(LION_ARCH_LOCAL.lx, 8.1, LION_ARCH_LOCAL.lz), title: 'Lion Brewery Entrance Arch', sub: 'Red brick arch, red terra cotta lion & solid panelled doors' },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.residence, 12.2), title: "Manager's Residence (3 fls)", sub: "Rotated flush with Market Place • South 1st-fl balcony & side bay" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.garden, 3.6), title: 'Walled Flower Garden', sub: "Exact 1899 Plan angled polygon • Lawn, paths, sundial & roses" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.copperRoom, 7.6), title: 'Copper & Hop Back Room', sub: "Rounded SW corner brick & iron Copper Room + 43' Boiler Shed" },
@@ -431,9 +470,24 @@ const controller = createWalkerController(
     onTourStatus: (text) => {
       subtitleEl.textContent = text;
     },
-    onDynamicAltitude: (isHigh) => setAerialCameraTuning(isHigh)
+    onDynamicAltitude: (isHigh) => setAerialCameraTuning(isHigh),
+    isMobile: quality.isMobile
   }
 );
+
+// Mobile Views sheet toggle (collapsed by default so joystick stays clear)
+const viewsBar = document.getElementById('viewpoints-bar');
+const viewsToggle = document.getElementById('btn-views-toggle');
+const setViewsOpen = (open) => {
+  if (!viewsBar || !viewsToggle) return;
+  viewsBar.classList.toggle('is-open', open);
+  viewsToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
+};
+if (viewsToggle) {
+  viewsToggle.addEventListener('click', () => {
+    setViewsOpen(!viewsBar.classList.contains('is-open'));
+  });
+}
 
 // Build Viewpoints Buttons
 VIEWPOINTS.forEach((vp, idx) => {
@@ -442,7 +496,10 @@ VIEWPOINTS.forEach((vp, idx) => {
   btn.dataset.vp = vp.id;
   const keyLabel = idx < 9 ? String(idx + 1) : (idx === 9 ? '0' : '•');
   btn.innerHTML = `<span class="vp-num">${keyLabel}</span><span>${vp.name}</span>`;
-  btn.addEventListener('click', () => controller.goToViewpoint(vp.id, false));
+  btn.addEventListener('click', () => {
+    controller.goToViewpoint(vp.id, false);
+    if (quality.isMobile) setViewsOpen(false);
+  });
   vpListEl.appendChild(btn);
 });
 
@@ -521,17 +578,17 @@ window.addEventListener('resize', () => {
   camera.aspect = w / h;
   camera.updateProjectionMatrix();
   renderer.setSize(w, h);
-  composer.setSize(w, h);
+  if (composer) composer.setSize(w, h);
 });
 
 // Render first frame synchronously so scene is ready immediately (including headless screenshots!)
 controller.update(0.016);
-marketHall.update();
+marketHall.update(0.5);
 lionArch.update(0.016);
 stablesAcrossBackLane.update(0.016, 0.5);
 squareAndMalthouse.update(0.016, 0.5);
 env.update(0.016, 0.5, renderer, bloomPass);
-composer.render();
+renderFrame();
 updateSurveyPins();
 drawMinimap();
 
@@ -547,6 +604,7 @@ if (loaderEl) {
     });
   }
 }
+scheduleMobileHudLayout();
 
 // Expose debug handle for inspection & scripted views if desired
 window.__lionBrewery = {
@@ -568,13 +626,13 @@ function animate() {
   elapsed += dt;
 
   controller.update(dt);
-  marketHall.update();
+  marketHall.update(elapsed);
   lionArch.update(dt);
   stablesAcrossBackLane.update(dt, elapsed);
   squareAndMalthouse.update(dt, elapsed);
   env.update(dt, elapsed, renderer, bloomPass);
 
-  composer.render();
+  renderFrame();
   updateSurveyPins();
 }
 

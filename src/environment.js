@@ -83,7 +83,10 @@ function createSmokeTexture() {
   return tex;
 }
 
-export function createEnvironment(scene, mats, gasLights, chimneyTopPos) {
+export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality = {}) {
+  const shadowMapSize = quality.shadowMapSize || 2048;
+  const enableShadows = quality.shadows !== false;
+
   // 1. Procedural Painterly Atmospheric Sky Dome Shader
   const skyUniforms = {
     uTopColor: { value: ATMOSPHERES.morning.skyTop.clone() },
@@ -173,19 +176,21 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos) {
   const fog = new THREE.FogExp2(ATMOSPHERES.morning.fogColor, ATMOSPHERES.morning.fogDensity);
   scene.fog = fog;
 
-  // 3. Key Sun Directional Light with crisp high-res PCF Shadows
+  // 3. Key Sun Directional Light (high-res soft shadows on desktop; lighter map on mobile)
   const sunLight = new THREE.DirectionalLight(ATMOSPHERES.morning.sunColor, ATMOSPHERES.morning.sunIntensity);
   sunLight.position.copy(ATMOSPHERES.morning.sunPos);
-  sunLight.castShadow = true;
-  sunLight.shadow.mapSize.set(2048, 2048);
-  sunLight.shadow.camera.near = 5;
-  sunLight.shadow.camera.far = 310;
-  sunLight.shadow.camera.left = -105;
-  sunLight.shadow.camera.right = 155;
-  sunLight.shadow.camera.top = 115;
-  sunLight.shadow.camera.bottom = -85;
-  sunLight.shadow.bias = -0.00045;
-  sunLight.shadow.normalBias = 0.03;
+  sunLight.castShadow = enableShadows;
+  if (enableShadows) {
+    sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
+    sunLight.shadow.camera.near = 5;
+    sunLight.shadow.camera.far = 310;
+    sunLight.shadow.camera.left = -105;
+    sunLight.shadow.camera.right = 155;
+    sunLight.shadow.camera.top = 115;
+    sunLight.shadow.camera.bottom = -85;
+    sunLight.shadow.bias = -0.00045;
+    sunLight.shadow.normalBias = 0.03;
+  }
   scene.add(sunLight);
 
   // Sky/Ground Hemisphere bounce light

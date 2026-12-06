@@ -1,0 +1,1266 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Princes Risborough — 3D Reconstruction Plan vs OpenStreetMap Today</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --panel: rgba(18, 24, 32, 0.94);
+      --border: rgba(255, 255, 255, 0.12);
+      --text: #edf2f7;
+      --muted: #94a3b8;
+      --accent: #f59e0b;
+      --blue: #3b82f6;
+      --red: #ef4444;
+      --green: #10b981;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    html, body {
+      width: 100%; height: 100%; overflow: hidden;
+      background: #f6f4ef;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: var(--text);
+    }
+    #canvas {
+      display: block; width: 100%; height: 100%; cursor: grab;
+    }
+    #canvas.dragging { cursor: grabbing; }
+    #canvas.measuring { cursor: crosshair; }
+
+    /* Left control panel */
+    #sidebar {
+      position: fixed; top: 14px; left: 14px; width: 312px;
+      max-height: calc(100vh - 28px); overflow-y: auto;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 14px 16px;
+      box-shadow: 0 12px 36px rgba(0,0,0,0.35);
+      backdrop-filter: blur(10px);
+      z-index: 10;
+    }
+    #sidebar h1 {
+      font-size: 15px; font-weight: 700; letter-spacing: 0.01em;
+      color: #fff; margin-bottom: 3px;
+    }
+    .subtitle {
+      font-size: 11.5px; color: var(--muted); line-height: 1.4; margin-bottom: 12px;
+    }
+    .section {
+      border-top: 1px solid var(--border); padding-top: 10px; margin-top: 10px;
+    }
+    .section-title {
+      font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.08em;
+      color: var(--muted); font-weight: 600; margin-bottom: 8px;
+    }
+    .btn-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 6px;
+    }
+    button {
+      background: rgba(255,255,255,0.07); color: var(--text);
+      border: 1px solid rgba(255,255,255,0.12); border-radius: 7px;
+      padding: 6px 8px; font-size: 11.5px; font-weight: 500;
+      cursor: pointer; transition: background 0.15s, border-color 0.15s;
+    }
+    button:hover { background: rgba(255,255,255,0.14); border-color: rgba(255,255,255,0.24); }
+    button.active {
+      background: rgba(245, 158, 11, 0.22); border-color: var(--accent); color: #fde68a;
+    }
+    .row {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; margin-bottom: 7px; font-size: 12px;
+    }
+    .row label {
+      display: flex; align-items: center; gap: 7px; cursor: pointer; user-select: none;
+    }
+    input[type="checkbox"] { accent-color: var(--accent); cursor: pointer; }
+    input[type="range"] { width: 100%; accent-color: var(--accent); cursor: pointer; }
+    .swatch {
+      display: inline-block; width: 12px; height: 12px; border-radius: 3px; flex-shrink: 0;
+    }
+    .slider-block { margin-bottom: 8px; }
+    .slider-header {
+      display: flex; justify-content: space-between; font-size: 11.5px;
+      color: #cbd5e1; margin-bottom: 3px;
+    }
+    .slider-val { font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 600; }
+
+    /* Legend strip */
+    .legend {
+      display: flex; flex-direction: column; gap: 5px; font-size: 11.5px; color: #cbd5e1;
+    }
+    .legend-item { display: flex; align-items: center; gap: 8px; }
+
+    /* Hover inspector */
+    #inspector {
+      position: fixed; top: 14px; right: 14px; width: 290px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 12px; padding: 12px 14px;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.28);
+      backdrop-filter: blur(10px);
+      z-index: 10; font-size: 12px;
+    }
+    #inspector .coords {
+      font-size: 11px; color: var(--muted); font-variant-numeric: tabular-nums;
+      margin-bottom: 8px; display: flex; justify-content: space-between;
+    }
+    .hit-card {
+      padding: 7px 9px; border-radius: 7px; margin-bottom: 6px;
+      background: rgba(255,255,255,0.05); border-left: 3px solid var(--accent);
+    }
+    .hit-card.osm { border-left-color: var(--blue); }
+    .hit-card.brewery { border-left-color: #d97706; }
+    .hit-name { font-weight: 600; color: #fff; font-size: 12.5px; }
+    .hit-meta { font-size: 11px; color: var(--muted); margin-top: 2px; line-height: 1.35; }
+    .empty-hint { color: var(--muted); font-size: 11.5px; line-height: 1.45; }
+
+    /* Bottom toolbar */
+    #bottom-bar {
+      position: fixed; bottom: 14px; right: 14px;
+      display: flex; align-items: center; gap: 8px;
+      background: var(--panel); border: 1px solid var(--border);
+      border-radius: 10px; padding: 7px 12px; z-index: 10;
+      font-size: 11.5px; box-shadow: 0 8px 24px rgba(0,0,0,0.28);
+    }
+    .scale-bar-wrap { display: flex; align-items: center; gap: 7px; margin-right: 6px; }
+    #scale-line {
+      height: 6px; border: 2px solid #fff; border-top: none; width: 80px;
+    }
+    .link-3d {
+      display: block; text-align: center; text-decoration: none;
+      background: rgba(245,158,11,0.16); color: #fde68a;
+      border: 1px solid rgba(245,158,11,0.45); border-radius: 7px;
+      padding: 7px 10px; font-size: 12px; font-weight: 600; margin-top: 8px;
+    }
+    .link-3d:hover { background: rgba(245,158,11,0.26); }
+    #measure-readout {
+      position: fixed; bottom: 14px; left: 340px;
+      background: var(--panel); border: 1px solid var(--accent);
+      border-radius: 9px; padding: 7px 12px; font-size: 12px;
+      color: #fde68a; display: none; z-index: 10;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="canvas"></canvas>
+
+  <aside id="sidebar">
+    <h1>3D Plan vs OpenStreetMap Today</h1>
+    <div class="subtitle">
+      Live building footprints from <code>src/mapLayout.js</code> overlaid on today's OpenStreetMap buildings, anchored to <strong>Market House</strong> (true North up).
+    </div>
+
+    <div class="section">
+      <div class="section-title">View Presets</div>
+      <div class="btn-grid">
+        <button id="btn-square" class="active">Market Square</button>
+        <button id="btn-full">Full 1914 Site</button>
+        <button id="btn-brewery">Lion Brewery</button>
+        <button id="btn-church">Church St &amp; Malt</button>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Overlay Mode &amp; Layers</div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-diff" /> <strong>Difference Highlight (Overlap Map)</strong></label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-3d" checked /> <span class="swatch" style="background:rgba(232,93,63,0.72);border:1.5px solid #b91c1c"></span> 3D Town &amp; Square Buildings</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-brewery" checked /> <span class="swatch" style="background:rgba(217,119,6,0.72);border:1.5px solid #92400e"></span> 1914 Lion Brewery / Stables / Malt</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-osm" checked /> <span class="swatch" style="background:rgba(37,99,235,0.45);border:1.5px solid #1d4ed8"></span> OpenStreetMap Today (Buildings)</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-osm-roads" checked /> OSM Roads &amp; Street Names</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-3d-roads" /> 3D Roads &amp; Curved Pavements</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-labels" checked /> Building Labels</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-grid" checked /> 10 m Coordinate Grid</label>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Layer Opacity</div>
+      <div class="slider-block">
+        <div class="slider-header"><span>3D Reconstruction Opacity</span><span class="slider-val" id="val-op3d">65%</span></div>
+        <input type="range" id="rng-op3d" min="0" max="100" value="65" />
+      </div>
+      <div class="slider-block">
+        <div class="slider-header"><span>OSM Today Opacity</span><span class="slider-val" id="val-oposm">55%</span></div>
+        <input type="range" id="rng-oposm" min="0" max="100" value="55" />
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Color Key</div>
+      <div class="legend" id="legend-normal">
+        <div class="legend-item"><span class="swatch" style="background:rgba(232,93,63,0.75);border:1.5px solid #b91c1c"></span> 3D Market Square / Town (1914)</div>
+        <div class="legend-item"><span class="swatch" style="background:rgba(217,119,6,0.75);border:1.5px solid #92400e"></span> 3D Brewery / Stables / Malthouse</div>
+        <div class="legend-item"><span class="swatch" style="background:rgba(37,99,235,0.48);border:1.5px solid #1d4ed8"></span> OpenStreetMap Buildings Today</div>
+        <div class="legend-item"><span class="swatch" style="background:rgba(124,58,150,0.72);border:1.5px solid #4c1d95"></span> Overlapping Footprint (Blended)</div>
+      </div>
+      <div class="legend" id="legend-diff" style="display:none">
+        <div class="legend-item"><span class="swatch" style="background:#10b981;border:1.5px solid #047857"></span> Exact Overlap (3D matches OSM)</div>
+        <div class="legend-item"><span class="swatch" style="background:#ef4444;border:1.5px solid #991b1b"></span> 3D Only (1914 / overhang vs OSM)</div>
+        <div class="legend-item"><span class="swatch" style="background:#3b82f6;border:1.5px solid #1e40af"></span> OSM Today Only (missing / modern)</div>
+      </div>
+    </div>
+
+    <div class="section">
+      <div class="section-title">Fine-Tune OSM Alignment (Optional)</div>
+      <div class="slider-block">
+        <div class="slider-header"><span>OSM Offset X (East/West)</span><span class="slider-val" id="val-dx">0.0 m</span></div>
+        <input type="range" id="rng-dx" min="-10" max="10" step="0.1" value="0" />
+      </div>
+      <div class="slider-block">
+        <div class="slider-header"><span>OSM Offset Z (South/North)</span><span class="slider-val" id="val-dz">0.0 m</span></div>
+        <input type="range" id="rng-dz" min="-10" max="10" step="0.1" value="0" />
+      </div>
+      <div class="slider-block">
+        <div class="slider-header"><span>OSM Rotation</span><span class="slider-val" id="val-rot">0.0°</span></div>
+        <input type="range" id="rng-rot" min="-5" max="5" step="0.1" value="0" />
+      </div>
+      <button id="btn-reset-align" style="width:100%">Reset to Market House Anchor</button>
+    </div>
+
+    <div class="section">
+      <div class="btn-grid">
+        <button id="btn-measure">Measure Distance</button>
+        <button id="btn-export">Export PNG</button>
+      </div>
+      <a class="link-3d" href="./index.html">&larr; Back to 3D Reconstruction</a>
+    </div>
+  </aside>
+
+  <section id="inspector">
+    <div class="coords">
+      <span id="cursor-xz">World: 0.0, 0.0 m</span>
+      <span>North &uarr;</span>
+    </div>
+    <div id="hit-list">
+      <div class="empty-hint">
+        Hover any building to compare <strong>3D Reconstruction</strong> vs <strong>OpenStreetMap Today</strong>.<br/>
+        Drag to pan &bull; Scroll to zoom &bull; Hold <strong>Shift</strong> (or click Measure) to measure distances in meters.
+      </div>
+    </div>
+  </section>
+
+  <div id="measure-readout"></div>
+
+  <div id="bottom-bar">
+    <div class="scale-bar-wrap">
+      <div id="scale-line"></div>
+      <span id="scale-label">10 m</span>
+    </div>
+    <button id="btn-zoom-in">+</button>
+    <button id="btn-zoom-out">&minus;</button>
+  </div>
+
+  <script type="module">
+    import {
+      MARKET_HALL_LAYOUT,
+      BREWERY_LAYOUT,
+      LION_ARCH_LOCAL,
+      BREWERY_PLAN_POLYS,
+      STABLES_PLAN_POLYS,
+      MALTHOUSE_LAYOUT,
+      SQUARE_BUILDINGS,
+      OSM_MARKET_REAR_POLYS,
+      ROAD_POLYGONS_PX,
+      PAVEMENT_RIBBONS,
+      breweryLocalToWorld,
+      stablesLocalToWorld,
+      mapToWorld
+    } from './src/mapLayout.js';
+
+    const canvas = document.getElementById('canvas');
+    const ctx = canvas.getContext('2d');
+
+    // Offscreen canvases for clean Overlap / Difference composite mode
+    const off3d = document.createElement('canvas');
+    const offOsm = document.createElement('canvas');
+    const offComp = document.createElement('canvas');
+
+    // Helper: local Three.js (lx, lz) with rotation.y = rotY -> world [x, z]
+    function localToWorld(cx, cz, rotY, lx, lz) {
+      const c = Math.cos(rotY), s = Math.sin(rotY);
+      return [cx + lx * c + lz * s, cz - lx * s + lz * c];
+    }
+
+    function rectPoly(cx, cz, rotY, w, d) {
+      const hw = w / 2, hd = d / 2;
+      return [
+        localToWorld(cx, cz, rotY, -hw, -hd),
+        localToWorld(cx, cz, rotY,  hw, -hd),
+        localToWorld(cx, cz, rotY,  hw,  hd),
+        localToWorld(cx, cz, rotY, -hw,  hd)
+      ];
+    }
+
+    function circlePoly(cx, cz, r, segs = 28) {
+      const pts = [];
+      for (let i = 0; i < segs; i++) {
+        const a = (i / segs) * Math.PI * 2;
+        pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
+      }
+      return pts;
+    }
+
+    function polyArea(pts) {
+      let a = 0;
+      for (let i = 0; i < pts.length; i++) {
+        const [x0, z0] = pts[i];
+        const [x1, z1] = pts[(i + 1) % pts.length];
+        a += x0 * z1 - x1 * z0;
+      }
+      return Math.abs(a) / 2;
+    }
+
+    function polyCenter(pts) {
+      let x = 0, z = 0;
+      for (const p of pts) { x += p[0]; z += p[1]; }
+      return [x / pts.length, z / pts.length];
+    }
+
+    function pointInPoly(px, pz, pts) {
+      let inside = false;
+      for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
+        const [xi, zi] = pts[i], [xj, zj] = pts[j];
+        if (((zi > pz) !== (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi) + xi)) {
+          inside = !inside;
+        }
+      }
+      return inside;
+    }
+
+    // Build complete list of 3D reconstruction building footprints directly from mapLayout.js
+    function build3DFootprints() {
+      const town = [];
+      const brewery = [];
+      const secondary = []; // awnings, archways, yards
+
+      // 1. Market Hall (core brick block + 3-sided veranda awning)
+      const mh = MARKET_HALL_LAYOUT;
+      const coreW = 7.64, coreD = 6.18;
+      const verW = coreW + 4.00, verD = coreD + 3.70;
+      const verBackZ = -coreD / 2 - 0.12;
+      const verPts = [
+        localToWorld(mh.x, mh.z, mh.rotY, -verW / 2, verBackZ),
+        localToWorld(mh.x, mh.z, mh.rotY,  verW / 2, verBackZ),
+        localToWorld(mh.x, mh.z, mh.rotY,  verW / 2, verD / 2),
+        localToWorld(mh.x, mh.z, mh.rotY, -verW / 2, verD / 2)
+      ];
+      secondary.push({ name: 'Market Hall — 3-Sided Veranda Awning', category: 'town', pts: verPts, isOutlineOnly: false });
+      town.push({ name: 'Market Hall (Core Block)', category: 'town', pts: rectPoly(mh.x, mh.z, mh.rotY, coreW, coreD) });
+
+      // 2. Commercial Hotel (exact obtuse trapezoidal Duke Street footprint from buildBankBuilding / OSM 199258317!)
+      {
+        const b = SQUARE_BUILDINGS.bank;
+        const localPts = [
+          [-5.317, -3.158],
+          [9.466, -1.750],
+          [b.w / 2, b.d / 2],
+          [-b.w / 2, b.d / 2]
+        ];
+        town.push({
+          name: 'Commercial Hotel (The Wheatsheaf / Lloyds)',
+          category: 'town',
+          pts: localPts.map(([lx, lz]) => localToWorld(b.x, b.z, b.rotY, lx, lz))
+        });
+      }
+
+      // 3. Post Office (bankLink)
+      {
+        const b = SQUARE_BUILDINGS.bankLink;
+        town.push({ name: 'Post Office (24 Market Sq)', category: 'town', pts: rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
+      }
+
+      // 4. Twin-Gabled Tudor House + W. M. Harris Trap Entrance + Rear Stable Shed
+      {
+        const b = SQUARE_BUILDINGS.tudor;
+        town.push({ name: 'The Gables & W. M. Harris', category: 'town', pts: rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
+        // W. M. Harris rear stable/harness shed inside the open back yard
+        const shedPts = [
+          [-2.04, -16.45], [0.68, -16.45], [0.68, -10.25], [-2.04, -10.25]
+        ].map(([lx, lz]) => localToWorld(b.x, b.z, b.rotY, lx, lz));
+        secondary.push({ name: 'W. M. Harris Rear Stable Shed', category: 'town', pts: shedPts });
+      }
+
+      // 5. The Old Vicarage, Radhuni Gable, Radhuni Cottages, Church End Gable
+      const namedSingle = [
+        ['ivy', 'The Old Vicarage'],
+        ['radhuniGable', 'Radhuni Gable House'],
+        ['radhuniCott', 'Church St Cottages (Radhuni)'],
+        ['churchEndGable', 'Church End Gable Cottage'],
+        ['frontCottages', 'Brewery Front Cottages (Plot 440)'],
+        ['plot451', 'Plot 451 Brick Range']
+      ];
+      for (const [key, label] of namedSingle) {
+        const b = SQUARE_BUILDINGS[key];
+        town.push({ name: label, category: 'town', pts: rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
+      }
+
+      // 6. OSM Rear Wings in 3D reconstruction
+      const rearLabels = {
+        struttRear: 'Post Office Rear Wing (Strutt & Parker)',
+        stratfordsRear: 'The Gables Rear Wing',
+        oldVicarageRear1: 'Old Vicarage Rear Wing 1',
+        oldVicarageRear2: 'Old Vicarage Rear Wing 2',
+        radhuniWestRear: 'Radhuni Rear West Wing',
+        radhuniEastRear: 'Radhuni Rear East Wing',
+        dukeEastRear0: 'Duke St East #1 Rear Wing',
+        dukeWestRear2: 'Duke St West #3 Rear Wing',
+        dukeWestRear3: 'Duke St West #4 Rear Wing',
+        churchEndGableFront: 'Church End Gable (Front Bay)',
+        cesRearMid: 'Church St South Rear Mid Wing',
+        cesRearSouth: 'Church St South Rear Wing',
+        townFarmRear: 'Town Farm Rear Wing',
+        whiteleafRearMid: 'Whiteleaf Cross Rear Mid Wing',
+        whiteleafRearEast: 'Whiteleaf Cross Rear East Wing',
+        jnpRearBay: '1 Market Sq (544) Rear Bay',
+        highStWestRear1: 'High St West Rear Wing 1',
+        highStWestRear2: 'High St West Rear Wing 2',
+        highStWestRear3: 'High St West Rear Wing 3',
+        highStEast1RearMain: 'High St East #1 Rear',
+        highStEast1RearSE: 'High St East #1 Rear SE',
+        highStEast2RearSE: 'High St East #2 Rear SE',
+        highStEast2RearNW: 'High St East #2 Rear NW',
+        highStEast2RearLong: 'High St East #2 Rear Wing',
+        highStEast3RearNW: 'George & Dragon Rear Courtyard Wing'
+      };
+      for (const [k, w] of Object.entries(OSM_MARKET_REAR_POLYS)) {
+        town.push({ name: rearLabels[k] || k, category: 'town', pts: w.pts });
+      }
+
+      // 7. High St East, Duke St West & East, South Market Square & Church St South
+      const southLabels = {
+        FishChips: 'Princes Fish & Chips',
+        Whiteleaf: 'The Whiteleaf Cross',
+        TownFarm: 'Town Farm',
+        '544': 'High St West Corner (544)',
+        '555': 'High St West Terrace (555)',
+        'CE-S': 'Church St South Corner',
+        'CE-S-West': 'Church St South Cottages',
+        'CE-S2': 'Church End Cottage SW'
+      };
+      for (const s of SQUARE_BUILDINGS.southAndChurchEnd) {
+        town.push({
+          name: southLabels[s.label] || s.label || 'South Square',
+          category: 'town',
+          pts: s.polyWorld ? s.polyWorld : rectPoly(s.x, s.z, s.rotY, s.w, s.d)
+        });
+      }
+      const highStEastLabels = {
+        '439A': 'High St East #1 (439A)',
+        '439B': 'High St East #2 (439B)',
+        '436': 'George & Dragon (74 High St)'
+      };
+      for (const h of SQUARE_BUILDINGS.highStEast) {
+        town.push({ name: highStEastLabels[h.label] || `High St East (${h.label})`, category: 'town', pts: rectPoly(h.x, h.z, h.rotY, h.w, h.d) });
+      }
+      SQUARE_BUILDINGS.dukeWest.forEach((b, i) => {
+        town.push({ name: `Duke St West #${i + 1}`, category: 'town', pts: b.polyWorld ? b.polyWorld : rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
+      });
+      SQUARE_BUILDINGS.dukeEast.forEach((b, i) => {
+        town.push({ name: `Duke St East #${i + 1}`, category: 'town', pts: b.polyWorld ? b.polyWorld : rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
+      });
+      if (SQUARE_BUILDINGS.dukeEastCottages) {
+        town.push({ name: 'Duke St 3 Cottages (2–6 Duke St)', category: 'town', pts: SQUARE_BUILDINGS.dukeEastCottages.polyWorld });
+      }
+
+      // 8. 1914 Lion Brewery (Lot One — 1899 Survey Polygons)
+      const brewNames = {
+        residence: "Manager's Residence (1914)",
+        residenceWing: 'Residence Kitchen Wing',
+        bottlingRearW: 'Bottling Store W',
+        bottlingRearM: 'Bottling Store M',
+        bottlingRearE: 'Bottling Store E',
+        wineStore: 'Wine Store',
+        spiritLoft: 'Spirit Loft',
+        office: 'Brewery Office',
+        beerStore: 'Beer Store (M)',
+        caskWashing: 'Cask Washing Shed',
+        boilerShed: 'Boiler Shed',
+        copperRoom: 'Copper Room',
+        brewhouse: 'Lion Brewhouse Tower',
+        engineRoom: 'Engine Room',
+        mashTun: 'Mash Tun House',
+        fermenting: 'Fermenting Room',
+        tunWingL: 'Tun Wing'
+      };
+      for (const [k, poly] of Object.entries(BREWERY_PLAN_POLYS)) {
+        if (k === 'garden') {
+          secondary.push({
+            name: 'Brewery Flower Garden',
+            category: 'brewery',
+            pts: poly.pts.map(([lx, lz]) => { const p = breweryLocalToWorld(lx, lz); return [p.x, p.z]; })
+          });
+          continue;
+        }
+        brewery.push({
+          name: brewNames[k] || k,
+          category: 'brewery',
+          pts: poly.pts.map(([lx, lz]) => { const p = breweryLocalToWorld(lx, lz); return [p.x, p.z]; })
+        });
+      }
+      // Lion Archway footprint (exact 3D brick arch depth 0.96m x span 7.40m rotated by LION_ARCH_LOCAL!)
+      {
+        const cl = Math.cos(LION_ARCH_LOCAL.rotY), sl = Math.sin(LION_ARCH_LOCAL.rotY);
+        const archPts = [[-0.48, -3.70], [0.48, -3.70], [0.48, 3.70], [-0.48, 3.70]].map(([ax, az]) => {
+          const lx = LION_ARCH_LOCAL.lx + ax * cl + az * sl;
+          const lz = LION_ARCH_LOCAL.lz - ax * sl + az * cl;
+          const p = breweryLocalToWorld(lx, lz);
+          return [p.x, p.z];
+        });
+        secondary.push({ name: 'Lion Brewery Archway', category: 'brewery', pts: archPts });
+      }
+      // Curved red-brick garden wall joining Manager's Residence SW to Lion Arch north pier
+      {
+        const pStart = BREWERY_PLAN_POLYS.residence.pts[1];
+        const pCtrl = [-2.42, -5.42];
+        const pEnd = [-2.22, -4.16];
+        const outer = [], inner = [];
+        for (let i = 0; i <= 10; i++) {
+          const t = i / 10, o = 1 - t;
+          const x = o * o * pStart[0] + 2 * o * t * pCtrl[0] + t * t * pEnd[0];
+          const z = o * o * pStart[1] + 2 * o * t * pCtrl[1] + t * t * pEnd[1];
+          const tx = 2 * o * (pCtrl[0] - pStart[0]) + 2 * t * (pEnd[0] - pCtrl[0]);
+          const tz = 2 * o * (pCtrl[1] - pStart[1]) + 2 * t * (pEnd[1] - pCtrl[1]);
+          const tl = Math.hypot(tx, tz) || 1;
+          const nx = -tz / tl, nz = tx / tl;
+          const po = breweryLocalToWorld(x + nx * 0.18, z + nz * 0.18);
+          const pi = breweryLocalToWorld(x - nx * 0.18, z - nz * 0.18);
+          outer.push([po.x, po.z]);
+          inner.push([pi.x, pi.z]);
+        }
+        secondary.push({ name: 'Curved Garden Wall', category: 'brewery', pts: [...outer, ...inner.reverse()] });
+      }
+
+      // 9. 1914 Stables Yard (Lot Two — 1899 Survey Polygons)
+      const stablesNames = {
+        stables: 'Brewery Stables (Lot 2)',
+        cartShed: 'Cart Shed',
+        storeRoom: 'Store Room & Loft',
+        mensRoom: "Men's / Harness Room",
+        sugarStore: 'Sugar Store',
+        coveredOpen: 'Covered Open Shed',
+        coopersShop: "Cooper's Shop",
+        draySheds: 'Dray Sheds (O)'
+      };
+      for (const [k, poly] of Object.entries(STABLES_PLAN_POLYS)) {
+        if (k === 'shedRangeAll' || k === 'yard' || k === 'garden') continue;
+        brewery.push({
+          name: stablesNames[k] || k,
+          category: 'brewery',
+          pts: poly.pts.map(([nx, nz]) => { const p = stablesLocalToWorld(nx, nz); return [p.x, p.z]; })
+        });
+      }
+
+      // 10. 1914 Malthouse & Circular Malt Kiln (Plot 443)
+      {
+        const m = MALTHOUSE_LAYOUT;
+        brewery.push({ name: 'Malthouse Hall (Plot 443)', category: 'brewery', pts: rectPoly(m.x, m.z, m.rotY, m.hallW, m.hallL) });
+        brewery.push({ name: 'Malthouse East Wing', category: 'brewery', pts: rectPoly(m.wing.x, m.wing.z, m.wing.rotY, m.wing.w, m.wing.d) });
+        brewery.push({ name: 'Circular Malt Kiln', category: 'brewery', pts: circlePoly(m.kilnWorld.x, m.kilnWorld.z, m.kilnR) });
+      }
+
+      // Precompute centroids & areas
+      for (const arr of [town, brewery, secondary]) {
+        for (const item of arr) {
+          item.area = polyArea(item.pts);
+          item.center = polyCenter(item.pts);
+        }
+      }
+
+      // 3D roads
+      const roads3d = [
+        ROAD_POLYGONS_PX.mainRoads.map(([px, py]) => { const p = mapToWorld(px, py); return [p.x, p.z]; }),
+        ROAD_POLYGONS_PX.backLane.map(([px, py]) => { const p = mapToWorld(px, py); return [p.x, p.z]; })
+      ];
+
+      return { town, brewery, secondary, roads3d };
+    }
+
+    const model3D = build3DFootprints();
+    let osmData = { meta: {}, buildings: [], highways: [] };
+
+    // View camera state (world X right, world Z down = South, true North UP!)
+    const view = {
+      cx: -6.0,
+      cz: -2.0,
+      scale: 9.5 // pixels per meter
+    };
+
+    // Alignment fine-tuning of OSM layer around Market House anchor
+    const align = { dx: 0, dz: 0, rotDeg: 0 };
+
+    const ui = {
+      diffMode: false,
+      show3dTown: true,
+      show3dBrewery: true,
+      showOsm: true,
+      showOsmRoads: true,
+      show3dRoads: false,
+      showLabels: true,
+      showGrid: true,
+      op3d: 0.65,
+      opOsm: 0.55,
+      measureMode: false
+    };
+
+    let measurePts = [];
+    let hoverWorld = null;
+    let hoveredItems = [];
+
+    function worldToScreen(wx, wz) {
+      return [
+        canvas.clientWidth / 2 + (wx - view.cx) * view.scale,
+        canvas.clientHeight / 2 + (wz - view.cz) * view.scale
+      ];
+    }
+
+    function screenToWorld(sx, sy) {
+      return [
+        view.cx + (sx - canvas.clientWidth / 2) / view.scale,
+        view.cz + (sy - canvas.clientHeight / 2) / view.scale
+      ];
+    }
+
+    function transformOsmPt([x, z]) {
+      if (align.dx === 0 && align.dz === 0 && align.rotDeg === 0) return [x, z];
+      const ax = MARKET_HALL_LAYOUT.x, az = MARKET_HALL_LAYOUT.z;
+      const r = (align.rotDeg * Math.PI) / 180;
+      const c = Math.cos(r), s = Math.sin(r);
+      const rx = x - ax, rz = z - az;
+      return [
+        ax + rx * c - rz * s + align.dx,
+        az + rx * s + rz * c + align.dz
+      ];
+    }
+
+    function tracePoly(targetCtx, pts) {
+      if (!pts || pts.length < 2) return;
+      targetCtx.beginPath();
+      pts.forEach(([x, z], i) => {
+        const [sx, sy] = worldToScreen(x, z);
+        if (i === 0) targetCtx.moveTo(sx, sy);
+        else targetCtx.lineTo(sx, sy);
+      });
+      targetCtx.closePath();
+    }
+
+    function tracePolyline(targetCtx, pts) {
+      if (!pts || pts.length < 2) return;
+      targetCtx.beginPath();
+      pts.forEach(([x, z], i) => {
+        const [sx, sy] = worldToScreen(x, z);
+        if (i === 0) targetCtx.moveTo(sx, sy);
+        else targetCtx.lineTo(sx, sy);
+      });
+    }
+
+    function drawGrid(W, H) {
+      const step = view.scale > 5 ? 10 : 20;
+      const [xMin, zMin] = screenToWorld(0, 0);
+      const [xMax, zMax] = screenToWorld(W, H);
+      const x0 = Math.floor(xMin / step) * step;
+      const z0 = Math.floor(zMin / step) * step;
+
+      ctx.save();
+      ctx.strokeStyle = 'rgba(100, 116, 139, 0.16)';
+      ctx.lineWidth = 1;
+      ctx.font = '10px -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(100, 116, 139, 0.62)';
+
+      for (let x = x0; x <= xMax; x += step) {
+        const [sx] = worldToScreen(x, 0);
+        ctx.beginPath();
+        ctx.moveTo(sx, 0);
+        ctx.lineTo(sx, H);
+        ctx.stroke();
+        if (sx > 335 && sx < W - 310) ctx.fillText(`${x}m`, sx + 3, 14);
+      }
+      for (let z = z0; z <= zMax; z += step) {
+        const [, sy] = worldToScreen(0, z);
+        ctx.beginPath();
+        ctx.moveTo(0, sy);
+        ctx.lineTo(W, sy);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function updateScaleBar() {
+      const targetPx = 90;
+      const rawM = targetPx / view.scale;
+      const niceSteps = [1, 2, 5, 10, 20, 25, 50, 100];
+      let best = niceSteps[0];
+      for (const s of niceSteps) {
+        if (Math.abs(s - rawM) < Math.abs(best - rawM)) best = s;
+      }
+      document.getElementById('scale-line').style.width = `${Math.round(best * view.scale)}px`;
+      document.getElementById('scale-label').textContent = `${best} m`;
+    }
+
+    function render() {
+      const dpr = Math.min(window.devicePixelRatio || 1, 2);
+      const W = canvas.clientWidth;
+      const H = canvas.clientHeight;
+      if (canvas.width !== Math.round(W * dpr) || canvas.height !== Math.round(H * dpr)) {
+        canvas.width = Math.round(W * dpr);
+        canvas.height = Math.round(H * dpr);
+      }
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Warm drafting paper background
+      ctx.fillStyle = ui.diffMode ? '#141923' : '#f4f1ea';
+      ctx.fillRect(0, 0, W, H);
+
+      if (ui.showGrid) drawGrid(W, H);
+
+      // 3D roads & pavements (optional)
+      if (ui.show3dRoads) {
+        ctx.save();
+        ctx.fillStyle = ui.diffMode ? 'rgba(255,255,255,0.06)' : 'rgba(218, 202, 174, 0.55)';
+        for (const poly of model3D.roads3d) {
+          tracePoly(ctx, poly);
+          ctx.fill();
+        }
+        ctx.strokeStyle = 'rgba(180, 83, 9, 0.55)';
+        ctx.lineWidth = Math.max(1.5, 0.35 * view.scale);
+        for (const rib of PAVEMENT_RIBBONS) {
+          tracePolyline(ctx, rib.pts);
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // OSM Roads today
+      if (ui.showOsmRoads && osmData.highways.length) {
+        ctx.save();
+        ctx.lineCap = 'round';
+        ctx.lineJoin = 'round';
+        const labeledStreets = new Set();
+        for (const hw of osmData.highways) {
+          const pts = hw.pts.map(transformOsmPt);
+          const isMajor = ['primary', 'secondary', 'tertiary', 'unclassified', 'residential'].includes(hw.highway);
+          ctx.strokeStyle = ui.diffMode
+            ? (isMajor ? 'rgba(148, 163, 184, 0.28)' : 'rgba(148, 163, 184, 0.14)')
+            : (isMajor ? 'rgba(148, 163, 184, 0.42)' : 'rgba(148, 163, 184, 0.25)');
+          ctx.lineWidth = isMajor ? Math.max(2, 4.2 * (view.scale / 8)) : Math.max(1, 1.8 * (view.scale / 8));
+          tracePolyline(ctx, pts);
+          ctx.stroke();
+
+          if (hw.name && isMajor && !labeledStreets.has(hw.name) && view.scale >= 3.2) {
+            const mid = pts[Math.floor(pts.length / 2)];
+            const [sx, sy] = worldToScreen(mid[0], mid[1]);
+            if (sx > 320 && sx < W - 280 && sy > 20 && sy < H - 20) {
+              labeledStreets.add(hw.name);
+              ctx.font = '600 11px -apple-system, sans-serif';
+              ctx.textAlign = 'center';
+              ctx.fillStyle = ui.diffMode ? 'rgba(203, 213, 225, 0.65)' : 'rgba(51, 65, 85, 0.72)';
+              ctx.fillText(hw.name.toUpperCase(), sx, sy - 4);
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      const active3dPolys = [
+        ...(ui.show3dTown ? model3D.town : []),
+        ...(ui.show3dBrewery ? model3D.brewery : [])
+      ];
+      const activeSecondary = model3D.secondary.filter(
+        s => (s.category === 'town' && ui.show3dTown) || (s.category === 'brewery' && ui.show3dBrewery)
+      );
+
+      if (ui.diffMode) {
+        // EXACT PIXEL-PERFECT OVERLAP / DIFFERENCE COMPOSITE:
+        // Emerald Green = Matching Overlap, Red = 3D Only, Blue = OSM Only
+        for (const oc of [off3d, offOsm, offComp]) {
+          if (oc.width !== Math.round(W * dpr) || oc.height !== Math.round(H * dpr)) {
+            oc.width = Math.round(W * dpr);
+            oc.height = Math.round(H * dpr);
+          }
+        }
+        const c3 = off3d.getContext('2d');
+        const cO = offOsm.getContext('2d');
+        const cC = offComp.getContext('2d');
+        c3.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cO.setTransform(dpr, 0, 0, dpr, 0, 0);
+        cC.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c3.clearRect(0, 0, W, H);
+        cO.clearRect(0, 0, W, H);
+        cC.clearRect(0, 0, W, H);
+
+        // Draw 3D mask in red
+        c3.fillStyle = '#ef4444';
+        for (const b of active3dPolys) { tracePoly(c3, b.pts); c3.fill(); }
+        // Include Market Hall awning in 3D mask for faithful comparison with OSM roof!
+        for (const s of activeSecondary) {
+          if (s.name.includes('Awning') || s.name.includes('Shed')) { tracePoly(c3, s.pts); c3.fill(); }
+        }
+
+        // Draw OSM mask in blue
+        if (ui.showOsm) {
+          cO.fillStyle = '#3b82f6';
+          for (const b of osmData.buildings) {
+            tracePoly(cO, b.pts.map(transformOsmPt));
+            cO.fill();
+          }
+        }
+
+        // Composite onto main canvas:
+        // 1) Red = 3D only (draw off3d)
+        ctx.save();
+        ctx.globalAlpha = 0.78;
+        ctx.drawImage(off3d, 0, 0, W, H);
+        // 2) Blue = OSM only (draw offOsm)
+        ctx.drawImage(offOsm, 0, 0, W, H);
+        ctx.restore();
+
+        // 3) Compute intersection into offComp -> paint bright Emerald Green!
+        cC.globalCompositeOperation = 'source-over';
+        cC.drawImage(off3d, 0, 0, W, H);
+        cC.globalCompositeOperation = 'source-in';
+        cC.drawImage(offOsm, 0, 0, W, H);
+        cC.globalCompositeOperation = 'source-in';
+        cC.fillStyle = '#10b981';
+        cC.fillRect(0, 0, W, H);
+        cC.globalCompositeOperation = 'source-over';
+
+        ctx.save();
+        ctx.globalAlpha = 0.90;
+        ctx.drawImage(offComp, 0, 0, W, H);
+        ctx.restore();
+
+        // Crisp outlines on top so individual building boundaries remain legible
+        ctx.save();
+        if (ui.showOsm) {
+          ctx.strokeStyle = 'rgba(147, 197, 253, 0.85)';
+          ctx.lineWidth = 1.25;
+          for (const b of osmData.buildings) { tracePoly(ctx, b.pts.map(transformOsmPt)); ctx.stroke(); }
+        }
+        ctx.strokeStyle = 'rgba(254, 202, 202, 0.92)';
+        ctx.lineWidth = 1.4;
+        for (const b of active3dPolys) { tracePoly(ctx, b.pts); ctx.stroke(); }
+        ctx.restore();
+      } else {
+        // STANDARD TRANSLUCENT OVERLAY MODE
+        // 1. OSM Today buildings (underneath, cool royal blue)
+        if (ui.showOsm) {
+          ctx.save();
+          for (const b of osmData.buildings) {
+            const pts = b.pts.map(transformOsmPt);
+            tracePoly(ctx, pts);
+            ctx.fillStyle = `rgba(37, 99, 235, ${ui.opOsm * 0.62})`;
+            ctx.fill();
+            ctx.strokeStyle = `rgba(29, 78, 216, ${Math.min(1, ui.opOsm + 0.35)})`;
+            ctx.lineWidth = b.building === 'roof' ? 1.1 : 1.5;
+            if (b.building === 'roof') ctx.setLineDash([4, 3]);
+            else ctx.setLineDash([]);
+            ctx.stroke();
+          }
+          ctx.restore();
+        }
+
+        // 2. Secondary 3D footprints (Market Hall awning, Lion Archway, Flower Garden, Harris Stable Shed)
+        ctx.save();
+        for (const s of activeSecondary) {
+          tracePoly(ctx, s.pts);
+          ctx.fillStyle = s.category === 'brewery'
+            ? `rgba(217, 119, 6, ${ui.op3d * 0.30})`
+            : `rgba(232, 93, 63, ${ui.op3d * 0.28})`;
+          ctx.fill();
+          ctx.strokeStyle = s.category === 'brewery' ? 'rgba(146, 64, 14, 0.85)' : 'rgba(185, 28, 28, 0.85)';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([5, 3]);
+          ctx.stroke();
+        }
+        ctx.restore();
+
+        // 3. Main 3D Reconstruction buildings (warm terracotta / amber on top!)
+        ctx.save();
+        for (const b of active3dPolys) {
+          tracePoly(ctx, b.pts);
+          if (b.category === 'brewery') {
+            ctx.fillStyle = `rgba(217, 119, 6, ${ui.op3d * 0.68})`;
+            ctx.strokeStyle = `rgba(146, 64, 14, ${Math.min(1, ui.op3d + 0.32)})`;
+          } else {
+            ctx.fillStyle = `rgba(232, 93, 63, ${ui.op3d * 0.66})`;
+            ctx.strokeStyle = `rgba(185, 28, 28, ${Math.min(1, ui.op3d + 0.32)})`;
+          }
+          ctx.lineWidth = 1.75;
+          ctx.fill();
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Highlight hovered buildings
+      if (hoveredItems.length) {
+        ctx.save();
+        for (const hit of hoveredItems) {
+          tracePoly(ctx, hit.pts);
+          ctx.strokeStyle = hit.source === 'osm' ? '#60a5fa' : '#fbbf24';
+          ctx.lineWidth = 3.2;
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+
+      // Market House anchor crosshair
+      {
+        const [ax, ay] = worldToScreen(MARKET_HALL_LAYOUT.x, MARKET_HALL_LAYOUT.z);
+        ctx.save();
+        ctx.strokeStyle = ui.diffMode ? '#fde68a' : '#111827';
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(ax - 7, ay); ctx.lineTo(ax + 7, ay);
+        ctx.moveTo(ax, ay - 7); ctx.lineTo(ax, ay + 7);
+        ctx.stroke();
+        ctx.restore();
+      }
+
+      // Labels
+      if (ui.showLabels && view.scale >= 3.0) {
+        ctx.save();
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const drawLabel = (text, wx, wz, color, bg) => {
+          const [sx, sy] = worldToScreen(wx, wz);
+          if (sx < 318 || sx > W - 295 || sy < 16 || sy > H - 16) return;
+          ctx.font = view.scale > 7 ? '600 10.5px -apple-system, sans-serif' : '600 9.5px -apple-system, sans-serif';
+          const tw = ctx.measureText(text).width + 8;
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.roundRect(sx - tw / 2, sy - 7.5, tw, 15, 3.5);
+          ctx.fill();
+          ctx.fillStyle = color;
+          ctx.fillText(text, sx, sy + 0.5);
+        };
+
+        // Key 3D landmark labels
+        const shortNames = {
+          'Market Hall (Core Block)': 'Market Hall',
+          'Commercial Hotel (The Wheatsheaf / Lloyds)': 'Commercial Hotel',
+          'Post Office (24 Market Sq)': 'Post Office',
+          'The Gables & W. M. Harris': 'Tudor / W.M. Harris',
+          'The Old Vicarage': 'Old Vicarage',
+          'Princes Fish & Chips': 'Fish & Chips',
+          'The Whiteleaf Cross': 'Whiteleaf Cross',
+          'Town Farm': 'Town Farm',
+          'Brewery Front Cottages (Plot 440)': 'Brewery Cottages',
+          "Manager's Residence (1914)": "Manager's Res.",
+          'Lion Brewhouse Tower': 'Brewhouse',
+          'Beer Store (M)': 'Beer Store',
+          'Brewery Stables (Lot 2)': 'Stables',
+          'Dray Sheds (O)': 'Dray Sheds',
+          'Malthouse Hall (Plot 443)': 'Malthouse',
+          'Circular Malt Kiln': 'Kiln',
+          'High St East #1 (439A)': 'High St E #1',
+          'High St East #2 (439B)': 'High St E #2',
+          'George & Dragon (74 High St)': 'George & Dragon',
+          'Duke St 3 Cottages (2–6 Duke St)': 'Duke St 3 Cottages',
+          'Church St Cottages (Radhuni)': 'Radhuni Cottages',
+          'Church End Gable Cottage': 'Church End Gable'
+        };
+        for (const b of active3dPolys) {
+          const lbl = shortNames[b.name];
+          if (lbl) {
+            drawLabel(lbl, b.center[0], b.center[1], '#fff', b.category === 'brewery' ? 'rgba(146, 64, 14, 0.85)' : 'rgba(153, 27, 27, 0.85)');
+          }
+        }
+        // Key modern OSM-only named landmarks (like George & Dragon, M&S, Tesco, St Mary's)
+        if (ui.showOsm) {
+          for (const b of osmData.buildings) {
+            if (!b.name) continue;
+            if (/george|tesco|m&s|saint mary|jnp|strutt|radhuni/i.test(b.name)) {
+              const pts = b.pts.map(transformOsmPt);
+              const c = polyCenter(pts);
+              drawLabel(`OSM: ${b.name}`, c[0], c[1] + (view.scale > 7 ? 1.8 : 2.8), '#dbeafe', 'rgba(30, 58, 138, 0.84)');
+            }
+          }
+        }
+        ctx.restore();
+      }
+
+      // Measurement caliper line
+      if (measurePts.length >= 1) {
+        ctx.save();
+        const p0 = measurePts[0];
+        const p1 = measurePts.length === 2 ? measurePts[1] : hoverWorld;
+        const [s0x, s0y] = worldToScreen(p0[0], p0[1]);
+        ctx.fillStyle = '#f59e0b';
+        ctx.beginPath(); ctx.arc(s0x, s0y, 5, 0, Math.PI * 2); ctx.fill();
+        if (p1) {
+          const [s1x, s1y] = worldToScreen(p1[0], p1[1]);
+          ctx.strokeStyle = '#f59e0b';
+          ctx.lineWidth = 2.4;
+          ctx.setLineDash([6, 4]);
+          ctx.beginPath(); ctx.moveTo(s0x, s0y); ctx.lineTo(s1x, s1y); ctx.stroke();
+          ctx.setLineDash([]);
+          ctx.beginPath(); ctx.arc(s1x, s1y, 5, 0, Math.PI * 2); ctx.fill();
+          const dx = p1[0] - p0[0], dz = p1[1] - p0[1];
+          const dist = Math.hypot(dx, dz);
+          const mx = (s0x + s1x) / 2, my = (s0y + s1y) / 2;
+          const label = `${dist.toFixed(2)} m (ΔX ${dx >= 0 ? '+' : ''}${dx.toFixed(2)}, ΔZ ${dz >= 0 ? '+' : ''}${dz.toFixed(2)})`;
+          ctx.font = 'bold 12px -apple-system, sans-serif';
+          const tw = ctx.measureText(label).width + 14;
+          ctx.fillStyle = 'rgba(15, 23, 42, 0.92)';
+          ctx.beginPath(); ctx.roundRect(mx - tw / 2, my - 22, tw, 22, 6); ctx.fill();
+          ctx.strokeStyle = '#f59e0b'; ctx.lineWidth = 1; ctx.stroke();
+          ctx.fillStyle = '#fde68a'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+          ctx.fillText(label, mx, my - 11);
+        }
+        ctx.restore();
+      }
+
+      updateScaleBar();
+    }
+
+    function updateInspector(wx, wz) {
+      document.getElementById('cursor-xz').textContent = `World: X ${wx.toFixed(1)}m, Z ${wz.toFixed(1)}m`;
+      const hits = [];
+
+      const check3d = [
+        ...(ui.show3dTown ? model3D.town : []),
+        ...(ui.show3dBrewery ? model3D.brewery : []),
+        ...model3D.secondary.filter(s => (s.category === 'town' && ui.show3dTown) || (s.category === 'brewery' && ui.show3dBrewery))
+      ];
+      for (const b of check3d) {
+        if (pointInPoly(wx, wz, b.pts)) {
+          hits.push({
+            source: '3d',
+            category: b.category,
+            name: b.name,
+            meta: `${b.category === 'brewery' ? '1914 Lion Brewery / Malthouse' : '3D Market Square / Town'} • ${b.area.toFixed(1)} m²`,
+            pts: b.pts
+          });
+        }
+      }
+      if (ui.showOsm) {
+        for (const b of osmData.buildings) {
+          const pts = b.pts.map(transformOsmPt);
+          if (pointInPoly(wx, wz, pts)) {
+            const area = polyArea(pts);
+            hits.push({
+              source: 'osm',
+              category: 'osm',
+              name: b.name || `OSM Building #${b.id}`,
+              meta: `OpenStreetMap Today (${b.building}${b.amenity ? ', ' + b.amenity : ''}) • ${area.toFixed(1)} m²`,
+              pts
+            });
+          }
+        }
+      }
+
+      hoveredItems = hits;
+      const list = document.getElementById('hit-list');
+      if (!hits.length) {
+        list.innerHTML = `<div class="empty-hint">No building under cursor.<br/>Hover any footprint to inspect <strong>3D Reconstruction</strong> vs <strong>OSM Today</strong>.</div>`;
+      } else {
+        list.innerHTML = hits.map(h => `
+          <div class="hit-card ${h.source === 'osm' ? 'osm' : (h.category === 'brewery' ? 'brewery' : '')}">
+            <div class="hit-name">${h.name}</div>
+            <div class="hit-meta">${h.meta}</div>
+          </div>
+        `).join('');
+      }
+    }
+
+    // Pan & zoom interactions
+    let dragging = false, lastX = 0, lastY = 0;
+    canvas.addEventListener('mousedown', (e) => {
+      const [wx, wz] = screenToWorld(e.clientX, e.clientY);
+      if (ui.measureMode || e.shiftKey) {
+        if (measurePts.length === 2) measurePts = [];
+        measurePts.push([wx, wz]);
+        const ro = document.getElementById('measure-readout');
+        ro.style.display = 'block';
+        if (measurePts.length === 1) {
+          ro.textContent = 'Measure: Click second point (Right-click or Esc to clear)';
+        } else {
+          const d = Math.hypot(measurePts[1][0] - measurePts[0][0], measurePts[1][1] - measurePts[0][1]);
+          ro.textContent = `Measured Distance: ${d.toFixed(2)} m (Click again to start new measurement)`;
+        }
+        render();
+        return;
+      }
+      dragging = true;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      canvas.classList.add('dragging');
+    });
+
+    window.addEventListener('mousemove', (e) => {
+      if (dragging) {
+        view.cx -= (e.clientX - lastX) / view.scale;
+        view.cz -= (e.clientY - lastY) / view.scale;
+        lastX = e.clientX;
+        lastY = e.clientY;
+        render();
+        return;
+      }
+      const [wx, wz] = screenToWorld(e.clientX, e.clientY);
+      hoverWorld = [wx, wz];
+      updateInspector(wx, wz);
+      render();
+    });
+
+    window.addEventListener('mouseup', () => {
+      dragging = false;
+      canvas.classList.remove('dragging');
+    });
+
+    canvas.addEventListener('contextmenu', (e) => {
+      if (measurePts.length) {
+        e.preventDefault();
+        measurePts = [];
+        document.getElementById('measure-readout').style.display = 'none';
+        render();
+      }
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        measurePts = [];
+        ui.measureMode = false;
+        document.getElementById('btn-measure').classList.remove('active');
+        canvas.classList.remove('measuring');
+        document.getElementById('measure-readout').style.display = 'none';
+        render();
+      }
+    });
+
+    canvas.addEventListener('wheel', (e) => {
+      e.preventDefault();
+      const [wxBefore, wzBefore] = screenToWorld(e.clientX, e.clientY);
+      const factor = Math.exp(-e.deltaY * 0.0014);
+      view.scale = Math.max(1.8, Math.min(40, view.scale * factor));
+      const [wxAfter, wzAfter] = screenToWorld(e.clientX, e.clientY);
+      view.cx += wxBefore - wxAfter;
+      view.cz += wzBefore - wzAfter;
+      render();
+    }, { passive: false });
+
+    // Presets
+    const presets = {
+      'btn-square':  { cx: -6,  cz: 0,   scale: 10.2 },
+      'btn-full':    { cx: 22,  cz: -10, scale: 4.1 },
+      'btn-brewery': { cx: 64,  cz: -26, scale: 6.4 },
+      'btn-church':  { cx: -46, cz: 10,  scale: 6.8 }
+    };
+    for (const [id, p] of Object.entries(presets)) {
+      document.getElementById(id).addEventListener('click', () => {
+        Object.keys(presets).forEach(k => document.getElementById(k).classList.toggle('active', k === id));
+        view.cx = p.cx; view.cz = p.cz; view.scale = p.scale;
+        render();
+      });
+    }
+
+    // Checkboxes & sliders
+    const bindChk = (id, key, onToggle) => {
+      document.getElementById(id).addEventListener('change', (e) => {
+        ui[key] = e.target.checked;
+        if (onToggle) onToggle(e.target.checked);
+        render();
+      });
+    };
+    bindChk('chk-diff', 'diffMode', (on) => {
+      document.getElementById('legend-normal').style.display = on ? 'none' : 'flex';
+      document.getElementById('legend-diff').style.display = on ? 'flex' : 'none';
+    });
+    bindChk('chk-3d', 'show3dTown');
+    bindChk('chk-brewery', 'show3dBrewery');
+    bindChk('chk-osm', 'showOsm');
+    bindChk('chk-osm-roads', 'showOsmRoads');
+    bindChk('chk-3d-roads', 'show3dRoads');
+    bindChk('chk-labels', 'showLabels');
+    bindChk('chk-grid', 'showGrid');
+
+    document.getElementById('rng-op3d').addEventListener('input', (e) => {
+      ui.op3d = Number(e.target.value) / 100;
+      document.getElementById('val-op3d').textContent = `${e.target.value}%`;
+      render();
+    });
+    document.getElementById('rng-oposm').addEventListener('input', (e) => {
+      ui.opOsm = Number(e.target.value) / 100;
+      document.getElementById('val-oposm').textContent = `${e.target.value}%`;
+      render();
+    });
+
+    const bindAlign = (id, valId, key, suffix) => {
+      document.getElementById(id).addEventListener('input', (e) => {
+        align[key] = Number(e.target.value);
+        document.getElementById(valId).textContent = `${align[key].toFixed(1)}${suffix}`;
+        render();
+      });
+    };
+    bindAlign('rng-dx', 'val-dx', 'dx', ' m');
+    bindAlign('rng-dz', 'val-dz', 'dz', ' m');
+    bindAlign('rng-rot', 'val-rot', 'rotDeg', '°');
+
+    document.getElementById('btn-reset-align').addEventListener('click', () => {
+      align.dx = 0; align.dz = 0; align.rotDeg = 0;
+      document.getElementById('rng-dx').value = 0;
+      document.getElementById('rng-dz').value = 0;
+      document.getElementById('rng-rot').value = 0;
+      document.getElementById('val-dx').textContent = '0.0 m';
+      document.getElementById('val-dz').textContent = '0.0 m';
+      document.getElementById('val-rot').textContent = '0.0°';
+      render();
+    });
+
+    document.getElementById('btn-measure').addEventListener('click', () => {
+      ui.measureMode = !ui.measureMode;
+      document.getElementById('btn-measure').classList.toggle('active', ui.measureMode);
+      canvas.classList.toggle('measuring', ui.measureMode);
+      if (!ui.measureMode) {
+        measurePts = [];
+        document.getElementById('measure-readout').style.display = 'none';
+      }
+      render();
+    });
+
+    document.getElementById('btn-zoom-in').addEventListener('click', () => {
+      view.scale = Math.min(40, view.scale * 1.3);
+      render();
+    });
+    document.getElementById('btn-zoom-out').addEventListener('click', () => {
+      view.scale = Math.max(1.8, view.scale / 1.3);
+      render();
+    });
+
+    document.getElementById('btn-export').addEventListener('click', () => {
+      const a = document.createElement('a');
+      a.download = 'princes-risborough-3d-vs-osm-plan.png';
+      a.href = canvas.toDataURL('image/png');
+      a.click();
+    });
+
+    window.addEventListener('resize', render);
+
+    // Load live-extracted OpenStreetMap today data and render immediately
+    fetch('./src/osmTodayData.json')
+      .then(r => r.json())
+      .then(data => {
+        osmData = data;
+        render();
+      })
+      .catch(err => {
+        console.error('Failed to load src/osmTodayData.json:', err);
+        render();
+      });
+  </script>
+</body>
+</html>
