@@ -193,7 +193,7 @@ const SURVEY_PINS = [
   { pos: stPolyPin(STABLES_PLAN_POLYS.mensRoom, 4.8), title: "p: Men's / Harness Room", sub: "Chamfered 1-story room at Lot Two Back Lane entrance" },
   { pos: stPolyPin(STABLES_PLAN_POLYS.storeRoom, 7.2), title: 'Cart Shed & Corner Store Room', sub: "Two-division sliding-door Cart Shed + Store Room (Loft)" },
   { pos: stPolyPin(STABLES_PLAN_POLYS.coopersShop, 6.2), title: 'o: Sugar, Open, Coopers & Dray Sheds', sub: "Exact 1899 Plan bay order • Curved Yard wall & Grass Garden" },
-  { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 16.5 + getTerrainHeight(MALTHOUSE_LAYOUT.kilnWorld.x, MALTHOUSE_LAYOUT.kilnWorld.z), MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & wind cowl' },
+  { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 21.6 + getTerrainHeight(MALTHOUSE_LAYOUT.kilnWorld.x, MALTHOUSE_LAYOUT.kilnWorld.z), MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & wind cowl' },
   { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6 + getTerrainHeight(SQUARE_BUILDINGS.bank.x, SQUARE_BUILDINGS.bank.z), SQUARE_BUILDINGS.bank.z), title: 'Commercial Hotel (George & Dragon)', sub: 'NW corner of Market Square & Duke Street' }
 ];
 
