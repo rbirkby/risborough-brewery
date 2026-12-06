@@ -306,7 +306,7 @@ export function createVentGrating({
  * `items` entries: { kind:'window'|'grating', t, y, w?, h?, style?, lights? }
  * where `t` is 0..1 along the concatenated edge length.
  */
-export function placeOpeningsAlongEdges(group, edges, items, mats) {
+export function placeOpeningsAlongEdges(group, edges, items, mats, groundFn = null) {
   let total = 0;
   const segs = edges.map(([p0, p1]) => {
     const dx = p1[0] - p0[0];
@@ -329,6 +329,7 @@ export function placeOpeningsAlongEdges(group, edges, items, mats) {
     const x = seg.p0[0] + seg.dx * local + seg.nx * offset;
     const z = seg.p0[1] + seg.dz * local + seg.nz * offset;
     const rotY = Math.atan2(seg.nx, seg.nz);
+    const yBase = groundFn ? groundFn(x, z) : 0;
 
     if (item.kind === 'grating') {
       const grate = createVentGrating({
@@ -337,7 +338,7 @@ export function placeOpeningsAlongEdges(group, edges, items, mats) {
         mats,
         bars: item.bars ?? 5
       });
-      grate.position.set(x, item.y ?? 0.55, z);
+      grate.position.set(x, yBase + (item.y ?? 0.55), z);
       grate.rotation.y = rotY;
       group.add(grate);
     } else {
@@ -349,7 +350,7 @@ export function placeOpeningsAlongEdges(group, edges, items, mats) {
         mats,
         hasArchLintel: item.hasArchLintel ?? true
       });
-      win.position.set(x, item.y ?? 1.7, z);
+      win.position.set(x, yBase + (item.y ?? 1.7), z);
       win.rotation.y = rotY;
       group.add(win);
     }
@@ -1327,4 +1328,94 @@ export function createPolygonCollider(pts, height, flagName = 'isBreweryCollider
   mesh.userData[flagName] = true;
   mesh.userData.label = label;
   return mesh;
+}
+
+// Helper: build a subdivided horizontal PlaneGeometry draped seamlessly onto a terrain height function!
+export function createTerrainPlaneGeometry(w, d, segX, segZ, heightFn, cx = 0, cz = 0) {
+  const geo = new THREE.PlaneGeometry(w, d, segX, segZ);
+  geo.rotateX(-Math.PI / 2);
+  const pos = geo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const lx = pos.getX(i);
+    const lz = pos.getZ(i);
+    pos.setY(i, heightFn(cx + lx, cz + lz));
+  }
+  pos.needsUpdate = true;
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Helper: triangulate any 2D THREE.Shape (defined in (x, -z) plane), recursively subdivide long edges,
+// and drape every vertex smoothly onto heightFn(x, z) with crisp upward normals!
+export function subdivideAndDrapeShapeGeo(shape, heightFn, maxEdge = 3.5, uvScale = 1.0) {
+  const base = new THREE.ShapeGeometry(shape);
+  const bPos = base.attributes.position;
+  const bIdx = base.index;
+
+  const tris = [];
+  const pushTri = (a, b, c, depth) => {
+    const dAB = Math.hypot(b[0] - a[0], b[1] - a[1]);
+    const dBC = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const dCA = Math.hypot(a[0] - c[0], a[1] - c[1]);
+    const longest = Math.max(dAB, dBC, dCA);
+    if (longest <= maxEdge || depth >= 7) {
+      tris.push(a, b, c);
+      return;
+    }
+    if (dAB >= dBC && dAB >= dCA) {
+      const m = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
+      pushTri(a, m, c, depth + 1);
+      pushTri(m, b, c, depth + 1);
+    } else if (dBC >= dCA) {
+      const m = [(b[0] + c[0]) * 0.5, (b[1] + c[1]) * 0.5];
+      pushTri(a, b, m, depth + 1);
+      pushTri(a, m, c, depth + 1);
+    } else {
+      const m = [(c[0] + a[0]) * 0.5, (c[1] + a[1]) * 0.5];
+      pushTri(a, b, m, depth + 1);
+      pushTri(m, b, c, depth + 1);
+    }
+  };
+
+  if (bIdx) {
+    for (let i = 0; i < bIdx.count; i += 3) {
+      const i0 = bIdx.getX(i), i1 = bIdx.getX(i + 1), i2 = bIdx.getX(i + 2);
+      pushTri([bPos.getX(i0), bPos.getY(i0)], [bPos.getX(i1), bPos.getY(i1)], [bPos.getX(i2), bPos.getY(i2)], 0);
+    }
+  } else {
+    for (let i = 0; i < bPos.count; i += 3) {
+      pushTri([bPos.getX(i), bPos.getY(i)], [bPos.getX(i + 1), bPos.getY(i + 1)], [bPos.getX(i + 2), bPos.getY(i + 2)], 0);
+    }
+  }
+  base.dispose();
+
+  const outPos = new Float32Array(tris.length * 3);
+  const outUv = new Float32Array(tris.length * 2);
+  for (let i = 0; i < tris.length; i++) {
+    const wx = tris[i][0];
+    const wz = -tris[i][1];
+    outPos[i * 3] = wx;
+    outPos[i * 3 + 1] = heightFn(wx, wz);
+    outPos[i * 3 + 2] = wz;
+    outUv[i * 2] = wx * uvScale;
+    outUv[i * 2 + 1] = wz * uvScale;
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.BufferAttribute(outPos, 3));
+  geo.setAttribute('uv', new THREE.BufferAttribute(outUv, 2));
+  geo.computeVertexNormals();
+  return geo;
+}
+
+// Helper: solid weathered masonry foundation skirt extending below local y = 0 so buildings never float on sloping ground!
+export function createFoundationSkirt({ w = 0, d = 0, polyLocal = null, depth = 1.15, mats, brickType = 'brickBrewery' }) {
+  const h = depth + 0.03;
+  if (polyLocal && polyLocal.length >= 3) {
+    const skirt = createPolygonPrism(polyLocal, h, mats, brickType, 0.015);
+    skirt.position.y = -depth;
+    return skirt;
+  }
+  const skirt = createBrickBox(Math.max(0.2, w - 0.03), h, Math.max(0.2, d - 0.03), mats, brickType);
+  skirt.position.y = -depth + h / 2;
+  return skirt;
 }

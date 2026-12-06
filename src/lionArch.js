@@ -227,6 +227,14 @@ export function buildLionArchway(mats, colliders) {
   archMesh.receiveShadow = true;
   root.add(archMesh);
 
+  // Masonry footings under left & right brick piers so the Lion Arch sits solidly into sloping ground
+  const pierW = 3.70 - archR;
+  for (const side of [-1, 1]) {
+    const footing = new THREE.Mesh(new THREE.BoxGeometry(depth - 0.02, 0.90, pierW - 0.02), archBrickMat);
+    footing.position.set(0, -0.44, side * (archR + pierW / 2));
+    root.add(footing);
+  }
+
   // 2. Limestone Coping Slabs on every Crow-Step & Top Plinth (crisp architectural edge!)
   const copingSteps = [
     { z: 3.51, y: 3.38, w: 0.44 },

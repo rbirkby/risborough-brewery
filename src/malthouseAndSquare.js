@@ -13,7 +13,10 @@ import {
   createPicketFence,
   createGasLamp,
   setShadow,
-  markDetailNoShadow
+  markDetailNoShadow,
+  createTerrainPlaneGeometry,
+  subdivideAndDrapeShapeGeo,
+  createFoundationSkirt
 } from './archHelpers.js';
 import {
   mapToWorld,
@@ -26,6 +29,7 @@ import {
   PAVEMENT_RIBBONS,
   GARDEN_POLYGONS_PX
 } from './mapLayout.js';
+import { getTerrainHeight, getFootprintGroundInfo } from './terrainData.js';
 
 // Shared 4-frond crossed botanical foliage geometry with spherical bent normals for soft volumetric lighting
 let sharedLeafClusterGeo = null;
@@ -235,8 +239,10 @@ function buildMalthouse(mats) {
   const hallH = 5.6;
 
   const hallGroup = new THREE.Group();
-  hallGroup.position.set(MALTHOUSE_LAYOUT.x, 0, MALTHOUSE_LAYOUT.z);
+  const hallGroundY = getTerrainHeight(MALTHOUSE_LAYOUT.x, MALTHOUSE_LAYOUT.z);
+  hallGroup.position.set(MALTHOUSE_LAYOUT.x, hallGroundY, MALTHOUSE_LAYOUT.z);
   hallGroup.rotation.y = MALTHOUSE_LAYOUT.rotY;
+  hallGroup.add(createFoundationSkirt({ w: hallW, d: hallL, depth: 1.35, mats, brickType: 'brickBrewery' }));
 
   const body = createBrickBox(hallW, hallH, hallL, mats, 'brickBrewery');
   body.position.set(0, hallH / 2, 0);
@@ -294,8 +300,10 @@ function buildMalthouse(mats) {
   {
     const wSpec = MALTHOUSE_LAYOUT.wing;
     const wingGroup = new THREE.Group();
-    wingGroup.position.set(wSpec.x, 0, wSpec.z);
+    const wingGroundY = getTerrainHeight(wSpec.x, wSpec.z);
+    wingGroup.position.set(wSpec.x, wingGroundY, wSpec.z);
     wingGroup.rotation.y = wSpec.rotY;
+    wingGroup.add(createFoundationSkirt({ w: wSpec.w, d: wSpec.d, depth: 1.35, mats, brickType: 'brickRed' }));
 
     const wh = 4.6;
     const wingBody = createBrickBox(wSpec.w, wh, wSpec.d, mats, 'brickRed');
@@ -323,6 +331,9 @@ function buildMalthouse(mats) {
     cornerTip.position.set(wSpec.w / 2 + 1.2, 2.2, 1.4);
     cornerTip.userData.isSquareCollider = true;
     wingGroup.add(cornerTip);
+    const tipSkirt = createFoundationSkirt({ w: 4.8, d: 5.4, depth: 1.35, mats, brickType: 'brickRed' });
+    tipSkirt.position.set(wSpec.w / 2 + 1.2, tipSkirt.position.y, 1.4);
+    wingGroup.add(tipSkirt);
 
     const tipRoof = createGableRoof({
       width: 4.8, length: 5.4, pitchHeight: 1.9,
@@ -337,40 +348,52 @@ function buildMalthouse(mats) {
   // ICONIC CIRCULAR BRICK MALT KILN (Oast Kiln) placed directly on exact OS map circle (182.5, 208.5)!
   const kilnX = MALTHOUSE_LAYOUT.kilnWorld.x;
   const kilnZ = MALTHOUSE_LAYOUT.kilnWorld.z;
+  const kilnY = getTerrainHeight(kilnX, kilnZ);
   const kilnR = MALTHOUSE_LAYOUT.kilnR;
   const kilnH = 7.4;
+
+  const kilnGroup = new THREE.Group();
+  kilnGroup.position.set(kilnX, kilnY, kilnZ);
+  g.add(kilnGroup);
 
   const kilnBrickMat = mats.makeScaledBrick(mats.sets.brickChimney, 5.5, 3.4, 0.9);
   const kilnTower = new THREE.Mesh(
     new THREE.CylinderGeometry(kilnR * 0.96, kilnR, kilnH, 28),
     kilnBrickMat
   );
-  kilnTower.position.set(kilnX, kilnH / 2, kilnZ);
+  kilnTower.position.set(0, kilnH / 2, 0);
   kilnTower.castShadow = true;
   kilnTower.receiveShadow = true;
   kilnTower.userData.isSquareCollider = true;
-  g.add(kilnTower);
+  kilnGroup.add(kilnTower);
+  // Circular masonry footing rooted cleanly into the sloping ground
+  const kilnFooting = new THREE.Mesh(
+    new THREE.CylinderGeometry(kilnR, kilnR + 0.08, 1.35, 28),
+    kilnBrickMat
+  );
+  kilnFooting.position.set(0, -0.65, 0);
+  kilnGroup.add(kilnFooting);
 
   // Wrought-iron structural tension bands encircling the brick kiln
   for (const by of [2.5, 5.0, 7.0]) {
     const band = new THREE.Mesh(new THREE.TorusGeometry(kilnR * 0.99, 0.05, 6, 28), mats.ironDark);
     band.rotation.x = Math.PI / 2;
-    band.position.set(kilnX, by, kilnZ);
-    g.add(band);
+    band.position.set(0, by, 0);
+    kilnGroup.add(band);
   }
 
   // Steep conical aged clay-tile Malt Kiln roof
   const kilnRoofH = 6.2;
   const kilnRoofMat = mats.makeTiledMat(mats.sets.clayTile, 6.5, 3.2, 0.84, 0.055);
   const kilnRoof = new THREE.Mesh(new THREE.ConeGeometry(kilnR + 0.42, kilnRoofH, 28), kilnRoofMat);
-  kilnRoof.position.set(kilnX, kilnH + kilnRoofH / 2 - 0.1, kilnZ);
+  kilnRoof.position.set(0, kilnH + kilnRoofH / 2 - 0.1, 0);
   kilnRoof.castShadow = true;
   kilnRoof.receiveShadow = true;
-  g.add(kilnRoof);
+  kilnGroup.add(kilnRoof);
 
   // Rotating White Wooden Oast Wind Cowl atop the Kiln!
   const cowlPivot = new THREE.Group();
-  cowlPivot.position.set(kilnX, kilnH + kilnRoofH - 0.25, kilnZ);
+  cowlPivot.position.set(0, kilnH + kilnRoofH - 0.25, 0);
 
   const cowlCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.85, 0.7, 14), mats.whitePaint);
   cowlCollar.position.y = 0.28;
@@ -394,7 +417,7 @@ function buildMalthouse(mats) {
   finial.position.set(0.62, 2.75, 0);
   cowlPivot.add(finial);
 
-  g.add(cowlPivot);
+  kilnGroup.add(cowlPivot);
 
   setShadow(g, true, true);
   return { group: g, cowlPivot };
@@ -3072,6 +3095,72 @@ function buildBreweryFrontCottages(mats) {
   roof.position.y = h;
   g.add(roof);
 
+  // Authentic Buckinghamshire timber-framed gable end walls (dark weathered oak supports with red-brick nogging infill!)
+  {
+    const timberMat = mats.woodDark;
+    const beamT = 0.08; // projects ~5cm proud of the brick nogging for crisp shadow relief
+    const addTimberBar = (side, y0, z0, y1, z1, thick = 0.14) => {
+      const len = Math.hypot(y1 - y0, z1 - z0);
+      if (len < 0.05) return;
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(beamT, thick, len), timberMat);
+      bar.position.set(side * (w / 2 + beamT * 0.32), (y0 + y1) / 2, (z0 + z1) / 2);
+      bar.rotation.x = -Math.atan2(y1 - y0, z1 - z0);
+      g.add(bar);
+    };
+
+    const halfD = d / 2;
+    const roofYAtZ = (z) => h + pitchH * Math.max(0, 1 - Math.abs(z) / halfD);
+
+    for (const side of [-1, 1]) {
+      // 1) Lower box-framed wall (y = 0 .. 3.85m) over brick infill: sole plate, mid-rail, eaves tie-beam, corner posts, studs & wind-braces
+      addTimberBar(side, 0.24, -halfD, 0.24, halfD, 0.15);          // Sole plate
+      addTimberBar(side, 2.04, -halfD, 2.04, halfD, 0.16);          // Mid-height bressummer rail
+      addTimberBar(side, h - 0.04, -halfD - 0.04, h - 0.04, halfD + 0.04, 0.19); // Heavy eaves tie-beam
+
+      // Corner posts & 3 intermediate vertical studs
+      for (const [sz, st] of [
+        [-halfD + 0.09, 0.18],
+        [-halfD * 0.50, 0.14],
+        [0, 0.15],
+        [halfD * 0.50, 0.14],
+        [halfD - 0.09, 0.18]
+      ]) {
+        addTimberBar(side, 0.22, sz, h - 0.04, sz, st);
+      }
+
+      // Traditional angled oak corner wind-braces in upper left & right bays
+      addTimberBar(side, 2.06, -halfD + 0.10, h - 0.08, -halfD + 1.05, 0.13);
+      addTimberBar(side, 2.06, halfD - 0.10, h - 0.08, halfD - 1.05, 0.13);
+
+      // 2) Steep gable triangle framing (y = 3.85 .. 7.85m) over brick nogging infill:
+      //    Raking principal rafters / verge timbers framing both slopes
+      addTimberBar(side, h - 0.04, -halfD - 0.04, h + pitchH, 0, 0.16);
+      addTimberBar(side, h - 0.04, halfD + 0.04, h + pitchH, 0, 0.16);
+
+      // Horizontal collar beam (at 48% gable height) & upper purlin collar (at 76% gable height)
+      const collarY = h + pitchH * 0.48;
+      const collarHalfZ = halfD * (1 - 0.48);
+      addTimberBar(side, collarY, -collarHalfZ, collarY, collarHalfZ, 0.16);
+
+      const upperCollarY = h + pitchH * 0.76;
+      const upperHalfZ = halfD * (1 - 0.76);
+      addTimberBar(side, upperCollarY, -upperHalfZ, upperCollarY, upperHalfZ, 0.13);
+
+      // Central king post rising from tie-beam all the way to ridge apex
+      addTimberBar(side, h - 0.04, 0, h + pitchH - 0.06, 0, 0.15);
+
+      // Queen posts & outer vertical gable studs rising from tie-beam up to the raking rafters
+      for (const frac of [-0.46, 0.46, -0.74, 0.74]) {
+        const gz = halfD * frac;
+        addTimberBar(side, h - 0.04, gz, roofYAtZ(gz) - 0.04, gz, Math.abs(frac) < 0.5 ? 0.14 : 0.12);
+      }
+
+      // Diagonal V-braces flanking the king post between tie-beam and collar beam
+      addTimberBar(side, h + 0.02, -0.06, collarY - 0.04, -collarHalfZ * 0.78, 0.12);
+      addTimberBar(side, h + 0.02, 0.06, collarY - 0.04, collarHalfZ * 0.78, 0.12);
+    }
+  }
+
   const gutter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.09, 0.12), mats.ironDark);
   gutter.position.set(0, h - 0.04, frontZ + 0.10);
   g.add(gutter);
@@ -4251,20 +4340,17 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
   return g;
 }
 
-// Helper to build a flat horizontal 3D polygon from OS map pixel vertices
-function buildMapPolygonMesh(ptsPx, material, yOffset = 0) {
+// Helper to build a terrain-conforming subdivided 3D polygon from OS map pixel vertices
+function buildMapPolygonMesh(ptsPx, material, yOffset = 0, maxEdge = 3.5) {
   const shape = new THREE.Shape();
   ptsPx.forEach(([px, py], idx) => {
     const w = mapToWorld(px, py);
-    // ShapeGeometry rotated -PI/2 around X maps (sx, sy, 0) -> (sx, 0, -sy)
     if (idx === 0) shape.moveTo(w.x, -w.z);
     else shape.lineTo(w.x, -w.z);
   });
   shape.closePath();
-  const geo = new THREE.ShapeGeometry(shape);
+  const geo = subdivideAndDrapeShapeGeo(shape, (wx, wz) => getTerrainHeight(wx, wz) + yOffset, maxEdge, 1.0);
   const mesh = new THREE.Mesh(geo, material);
-  mesh.rotation.x = -Math.PI / 2;
-  mesh.position.y = yOffset;
   mesh.receiveShadow = true;
   return mesh;
 }
@@ -4275,13 +4361,12 @@ export function buildMalthouseAndSquare(mats, colliders) {
   root.name = 'MarketSquareAndMalthouse';
   const lights = [];
 
-  // 1. OS-Map-Accurate Ground, Road Network, Burgage Gardens & Sidewalks
-  // Cleanly separated vertical strata + polygonOffset so aerial views have ZERO Z-fighting!
-  // Outer Chiltern countryside meadow base
+  // 1. Real 1m Environment Agency LiDAR Terrain, Road Network, Burgage Gardens & Sidewalks
+  // Cleanly separated vertical strata + polygonOffset draped onto true Princes Risborough topography!
+  // Outer Chiltern countryside meadow base (subdivided 96x96 heightfield)
   const meadowBaseMat = new THREE.MeshStandardMaterial({ color: '#4b5e39', roughness: 0.96 });
-  const meadowBase = new THREE.Mesh(new THREE.PlaneGeometry(360, 360), meadowBaseMat);
-  meadowBase.rotation.x = -Math.PI / 2;
-  meadowBase.position.y = -0.20;
+  const meadowGeo = createTerrainPlaneGeometry(360, 360, 96, 96, (wx, wz) => getTerrainHeight(wx, wz) - 0.14, 0, 0);
+  const meadowBase = new THREE.Mesh(meadowGeo, meadowBaseMat);
   meadowBase.receiveShadow = true;
   root.add(meadowBase);
 
@@ -4290,9 +4375,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
   townYardMat.polygonOffset = true;
   townYardMat.polygonOffsetFactor = -1;
   townYardMat.polygonOffsetUnits = -1;
-  const townBase = new THREE.Mesh(new THREE.PlaneGeometry(210, 145), townYardMat);
-  townBase.rotation.x = -Math.PI / 2;
-  townBase.position.set(16, -0.14, -4);
+  const townGeo = createTerrainPlaneGeometry(210, 145, 72, 52, (wx, wz) => getTerrainHeight(wx, wz) - 0.08, 16, -4);
+  const townBase = new THREE.Mesh(townGeo, townYardMat);
+  townBase.position.set(16, 0, -4);
   townBase.receiveShadow = true;
   root.add(townBase);
 
@@ -4305,7 +4390,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
     });
-    root.add(buildMapPolygonMesh(gp.pts, gMat, -0.07));
+    root.add(buildMapPolygonMesh(gp.pts, gMat, -0.035));
   }
 
   // Unpaved Edwardian Country Dirt Roads: Market Square, Duke Street, High Street & Church Street
@@ -4313,16 +4398,16 @@ export function buildMalthouseAndSquare(mats, colliders) {
   roadMat.polygonOffset = true;
   roadMat.polygonOffsetFactor = -3;
   roadMat.polygonOffsetUnits = -3;
-  root.add(buildMapPolygonMesh(ROAD_POLYGONS_PX.mainRoads, roadMat, 0.0));
+  root.add(buildMapPolygonMesh(ROAD_POLYGONS_PX.mainRoads, roadMat, 0.0, 2.8));
 
   // Back Lane (warm compacted ochre earth lane along the rear of the Brewery & burgage gardens)
   const backLaneMat = roadMat.clone();
   backLaneMat.color = new THREE.Color('#c8ae86');
   backLaneMat.polygonOffsetFactor = -4;
   backLaneMat.polygonOffsetUnits = -4;
-  root.add(buildMapPolygonMesh(ROAD_POLYGONS_PX.backLane, backLaneMat, 0.012));
+  root.add(buildMapPolygonMesh(ROAD_POLYGONS_PX.backLane, backLaneMat, 0.014, 2.8));
 
-  // Low brick boundary walls dividing the long High Street burgage gardens (439, 436, 434) flush to Back Lane SW curb
+  // Low brick boundary walls dividing the long High Street burgage gardens (439, 436, 434) stepped smoothly along terrain slope!
   const burgageWallSpecs = [
     [606, 268, 800, 115],
     [640, 326, 822, 162],
@@ -4331,13 +4416,21 @@ export function buildMalthouseAndSquare(mats, colliders) {
   for (const [x0, y0, x1, y1] of burgageWallSpecs) {
     const p0 = mapToWorld(x0, y0);
     const p1 = mapToWorld(x1, y1);
-    const len = Math.hypot(p1.x - p0.x, p1.z - p0.z);
+    const totalLen = Math.hypot(p1.x - p0.x, p1.z - p0.z);
     const ang = Math.atan2(-(p1.z - p0.z), p1.x - p0.x);
-    const wall = createBrickBox(len, 1.55, 0.34, mats, 'brickWarm');
-    wall.position.set((p0.x + p1.x) / 2, 0.775, (p0.z + p1.z) / 2);
-    wall.rotation.y = ang;
-    wall.userData.isSquareCollider = true;
-    root.add(wall);
+    const segs = Math.max(4, Math.ceil(totalLen / 5.0));
+    const segLen = totalLen / segs;
+    for (let s = 0; s < segs; s++) {
+      const t = (s + 0.5) / segs;
+      const mx = p0.x + (p1.x - p0.x) * t;
+      const mz = p0.z + (p1.z - p0.z) * t;
+      const my = getTerrainHeight(mx, mz);
+      const wall = createBrickBox(segLen + 0.06, 2.05, 0.34, mats, 'brickWarm');
+      wall.position.set(mx, my + 0.525, mz);
+      wall.rotation.y = ang;
+      wall.userData.isSquareCollider = true;
+      root.add(wall);
+    }
   }
 
   // Smoothly joined curved raised pavements with central weathered red-brick walkway flanked by cobbles & granite curb!
@@ -4441,15 +4534,18 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const group = new THREE.Group();
     const repeatLen = 2.4;
 
-    // 1) Continuous top paved surface (v = 0 building cobbles -> central red-brick strip -> street cobbles -> v = 1 granite curb)
+    // 1) Continuous top paved surface draped onto real terrain (v = 0 building cobbles -> red-brick strip -> v = 1 granite curb)
+    const backY = backPts.map(([x, z]) => getTerrainHeight(x, z));
+    const curbY = curbPts.map(([x, z]) => getTerrainHeight(x, z));
+    const skirtDrop = 0.28;
     const topPos = [];
     const topUvs = [];
     const topIdx = [];
     for (let i = 0; i < n; i++) {
       const u = arcS[i] / repeatLen;
-      topPos.push(backPts[i][0], H, backPts[i][1]);
+      topPos.push(backPts[i][0], backY[i] + H, backPts[i][1]);
       topUvs.push(u, 0);
-      topPos.push(curbPts[i][0], H, curbPts[i][1]);
+      topPos.push(curbPts[i][0], curbY[i] + H, curbPts[i][1]);
       topUvs.push(u, 1);
       if (i < n - 1) {
         const a = i * 2, d0 = i * 2 + 1, b = (i + 1) * 2, c0 = (i + 1) * 2 + 1;
@@ -4466,7 +4562,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     topMesh.receiveShadow = true;
     group.add(topMesh);
 
-    // 2) Continuous smooth curved vertical stone curb face + back edge skirt + end caps
+    // 2) Continuous smooth curved vertical stone curb face + back edge skirt + end caps (rooted below terrain)
     const sidePos = [];
     const sideUvs = [];
     const sideIdx = [];
@@ -4487,34 +4583,34 @@ export function buildMalthouseAndSquare(mats, colliders) {
       const u0 = arcS[i] / 1.4, u1 = arcS[i + 1] / 1.4;
       // Outer street curb wall (outward +N normal)
       addQuad(
-        [curbPts[i][0], H, curbPts[i][1]],
-        [curbPts[i][0], 0, curbPts[i][1]],
-        [curbPts[i + 1][0], 0, curbPts[i + 1][1]],
-        [curbPts[i + 1][0], H, curbPts[i + 1][1]],
+        [curbPts[i][0], curbY[i] + H, curbPts[i][1]],
+        [curbPts[i][0], curbY[i] - skirtDrop, curbPts[i][1]],
+        [curbPts[i + 1][0], curbY[i + 1] - skirtDrop, curbPts[i + 1][1]],
+        [curbPts[i + 1][0], curbY[i + 1] + H, curbPts[i + 1][1]],
         u0, u1
       );
       // Inner building-side skirt (outward -N normal)
       addQuad(
-        [backPts[i + 1][0], H, backPts[i + 1][1]],
-        [backPts[i + 1][0], 0, backPts[i + 1][1]],
-        [backPts[i][0], 0, backPts[i][1]],
-        [backPts[i][0], H, backPts[i][1]],
+        [backPts[i + 1][0], backY[i + 1] + H, backPts[i + 1][1]],
+        [backPts[i + 1][0], backY[i + 1] - skirtDrop, backPts[i + 1][1]],
+        [backPts[i][0], backY[i] - skirtDrop, backPts[i][1]],
+        [backPts[i][0], backY[i] + H, backPts[i][1]],
         u1, u0
       );
     }
     // Start & end stone caps
     addQuad(
-      [backPts[0][0], H, backPts[0][1]],
-      [backPts[0][0], 0, backPts[0][1]],
-      [curbPts[0][0], 0, curbPts[0][1]],
-      [curbPts[0][0], H, curbPts[0][1]],
+      [backPts[0][0], backY[0] + H, backPts[0][1]],
+      [backPts[0][0], backY[0] - skirtDrop, backPts[0][1]],
+      [curbPts[0][0], curbY[0] - skirtDrop, curbPts[0][1]],
+      [curbPts[0][0], curbY[0] + H, curbPts[0][1]],
       0, 1
     );
     addQuad(
-      [curbPts[n - 1][0], H, curbPts[n - 1][1]],
-      [curbPts[n - 1][0], 0, curbPts[n - 1][1]],
-      [backPts[n - 1][0], 0, backPts[n - 1][1]],
-      [backPts[n - 1][0], H, backPts[n - 1][1]],
+      [curbPts[n - 1][0], curbY[n - 1] + H, curbPts[n - 1][1]],
+      [curbPts[n - 1][0], curbY[n - 1] - skirtDrop, curbPts[n - 1][1]],
+      [backPts[n - 1][0], backY[n - 1] - skirtDrop, backPts[n - 1][1]],
+      [backPts[n - 1][0], backY[n - 1] + H, backPts[n - 1][1]],
       0, 1
     );
 
@@ -4535,6 +4631,71 @@ export function buildMalthouseAndSquare(mats, colliders) {
     root.add(createCurvedPavementRibbon(ribbon));
   }
 
+  // Flush terrain-draped cobbled forecourt apron bridging the Brewery Cottages setback pocket to the High St East pavement ribbon
+  {
+    const apronPts = [
+      [17.70, -2.07],
+      [20.43, 8.95],
+      [22.45, 7.38],
+      [21.37, 6.28]
+    ];
+    const apronGeo = new THREE.BufferGeometry();
+    const pos = [];
+    const uvs = [];
+    for (const [x, z] of apronPts) {
+      pos.push(x, getTerrainHeight(x, z) + 0.126, z);
+      uvs.push(x * 0.28, z * 0.28);
+    }
+    apronGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+    apronGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    apronGeo.setIndex([0, 1, 2, 0, 2, 3]);
+    apronGeo.computeVertexNormals();
+    const apronMesh = new THREE.Mesh(apronGeo, mats.cobble);
+    apronMesh.receiveShadow = true;
+    root.add(apronMesh);
+  }
+
+  // Helper: convert optional world-space OSM polygon into building-local XZ coordinates
+  const worldPolyToLocal = (pts, cx, cz, rotY) => {
+    const c = Math.cos(rotY), s = Math.sin(rotY);
+    return pts.map(([wx, wz]) => {
+      const dx = wx - cx, dz = wz - cz;
+      return [dx * c - dz * s, dx * s + dz * c];
+    });
+  };
+
+  // Helper: seat any building solidly on real LiDAR ground at its street-facing threshold + add masonry foundation skirt!
+  const seatBuildingOnTerrain = (group, cfg, { polyLocal = null, brickType = 'brickBrewery' } = {}) => {
+    const c = Math.cos(cfg.rotY), s = Math.sin(cfg.rotY);
+    const toW = (lx, lz) => [cfg.x + lx * c + lz * s, cfg.z - lx * s + lz * c];
+    const worldPts = cfg.polyWorld
+      ? cfg.polyWorld
+      : [
+          toW(-cfg.w / 2, -cfg.d / 2),
+          toW(cfg.w / 2, -cfg.d / 2),
+          toW(cfg.w / 2, cfg.d / 2),
+          toW(-cfg.w / 2, cfg.d / 2)
+        ];
+    const info = getFootprintGroundInfo(worldPts);
+    const [fx, fz] = toW(0, cfg.d / 2);
+    const frontY = getTerrainHeight(fx, fz);
+    // Use front-door threshold elevation so street entrances sit flush with the pavement!
+    const baseY = frontY;
+    const skirtDepth = Math.max(1.05, (baseY - info.minY) + 0.60);
+    group.position.set(cfg.x, baseY, cfg.z);
+    group.rotation.y = cfg.rotY;
+    const localSkirtPoly = polyLocal || (cfg.polyWorld ? worldPolyToLocal(cfg.polyWorld, cfg.x, cfg.z, cfg.rotY) : null);
+    group.add(createFoundationSkirt({
+      w: cfg.w,
+      d: cfg.d,
+      polyLocal: localSkirtPoly,
+      depth: skirtDepth,
+      mats,
+      brickType
+    }));
+    return baseY;
+  };
+
   // 2. THE MALTHOUSE (Plot 443 — Church End, SW of Market Square!)
   // Positioned directly in world coordinates inside buildMalthouse() from MALTHOUSE_LAYOUT
   const malthouseObj = buildMalthouse(mats);
@@ -4543,45 +4704,38 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
   // 3. GRAND 3-STORY BANK BUILDING (NW corner of Market Square & Duke Street — exact OSM footprint!)
   const bank = buildBankBuilding(mats);
-  bank.position.set(SQUARE_BUILDINGS.bank.x, 0, SQUARE_BUILDINGS.bank.z);
-  bank.rotation.y = SQUARE_BUILDINGS.bank.rotY;
+  seatBuildingOnTerrain(bank, SQUARE_BUILDINGS.bank, { brickType: 'brickBrewery' });
   root.add(bank);
 
   // 3B. SMALL-GABLED LINK BUILDING & SHOP BEHIND MARKET HALL (24 Market Square / Michael Graham — exact OSM footprint!)
   const bankLink = buildBankLinkBuilding(mats);
-  bankLink.position.set(SQUARE_BUILDINGS.bankLink.x, 0, SQUARE_BUILDINGS.bankLink.z);
-  bankLink.rotation.y = SQUARE_BUILDINGS.bankLink.rotY;
+  seatBuildingOnTerrain(bankLink, SQUARE_BUILDINGS.bankLink, { brickType: 'brickWarm' });
   root.add(bankLink);
 
   // 4. TWIN-GABLED HALF-TIMBERED TUDOR HOUSE ("The Gables" / Stratfords — exact OSM footprint!)
   const animatedTrees = [];
   const tudorHouses = buildTwinGableTudorHouses(mats, animatedTrees);
-  tudorHouses.position.set(SQUARE_BUILDINGS.tudor.x, 0, SQUARE_BUILDINGS.tudor.z);
-  tudorHouses.rotation.y = SQUARE_BUILDINGS.tudor.rotY;
+  seatBuildingOnTerrain(tudorHouses, SQUARE_BUILDINGS.tudor, { brickType: 'brickWarm' });
   root.add(tudorHouses);
 
   // 5. CREEPER-CLAD 2-STORY HIPPED GEORGIAN HOUSE + CLIPPED PRIVET HEDGE ("The Old Vicarage" — exact OSM footprint!)
   const wisteriaRacemes = [];
   const ivyHouse = buildIvyGeorgianHouse(mats, wisteriaRacemes);
-  ivyHouse.position.set(SQUARE_BUILDINGS.ivy.x, 0, SQUARE_BUILDINGS.ivy.z);
-  ivyHouse.rotation.y = SQUARE_BUILDINGS.ivy.rotY;
+  seatBuildingOnTerrain(ivyHouse, SQUARE_BUILDINGS.ivy, { brickType: 'brickWarm' });
   root.add(ivyHouse);
 
   // 5B. TALL 2.5-STORY BRICK GABLE HOUSE & HALF-TIMBERED CHURCH STREET COTTAGES (Radhuni — exact OSM footprint!)
   const radhuniGable = buildRadhuniGableHouse(mats);
-  radhuniGable.position.set(SQUARE_BUILDINGS.radhuniGable.x, 0, SQUARE_BUILDINGS.radhuniGable.z);
-  radhuniGable.rotation.y = SQUARE_BUILDINGS.radhuniGable.rotY;
+  seatBuildingOnTerrain(radhuniGable, SQUARE_BUILDINGS.radhuniGable, { brickType: 'brickRed' });
   root.add(radhuniGable);
 
   const radhuniCott = buildRadhuniCottages(mats);
-  radhuniCott.position.set(SQUARE_BUILDINGS.radhuniCott.x, 0, SQUARE_BUILDINGS.radhuniCott.z);
-  radhuniCott.rotation.y = SQUARE_BUILDINGS.radhuniCott.rotY;
+  seatBuildingOnTerrain(radhuniCott, SQUARE_BUILDINGS.radhuniCott, { brickType: 'brickWarm' });
   root.add(radhuniCott);
 
   // 5B-2. PICTURESQUE CREEPER-CLAD WHITEWASHED FRONT-GABLED COTTAGE AT THE BEND OF CHURCH STREET (Francis Frith photo!)
   const churchEndGable = buildChurchEndGableCottage(mats);
-  churchEndGable.position.set(SQUARE_BUILDINGS.churchEndGable.x, 0, SQUARE_BUILDINGS.churchEndGable.z);
-  churchEndGable.rotation.y = SQUARE_BUILDINGS.churchEndGable.rotY;
+  seatBuildingOnTerrain(churchEndGable, SQUARE_BUILDINGS.churchEndGable, { brickType: 'brickWarm' });
   root.add(churchEndGable);
 
   // 5C. EXACT OSM REAR WINGS (Strutt & Parker, Stratfords, Old Vicarage, plus South Market Square & Church Street South wings!)
@@ -4589,6 +4743,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const isSlate = wing.roofSet ? wing.roofSet === 'slateTile' : key.startsWith('oldVicarage');
     const brickType = wing.brickType || (isSlate ? 'brickBrewery' : 'brickWarm');
     const roofSet = wing.roofSet || (isSlate ? 'slateTile' : 'clayTile');
+    const gInfo = getFootprintGroundInfo(wing.pts);
+    const wingGroup = new THREE.Group();
+    wingGroup.position.y = gInfo.baseY;
     const prism = createPolygonPrism(wing.pts, wing.h, mats, brickType, 0.02);
     prism.traverse((ch) => {
       if (ch.isMesh) {
@@ -4596,7 +4753,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
         ch.userData.isSquareCollider = true;
       }
     });
-    root.add(prism);
+    wingGroup.add(prism);
+    wingGroup.add(createFoundationSkirt({ polyLocal: wing.pts, depth: gInfo.skirtDepth + 0.35, mats, brickType }));
     if (wing.pts.length === 4) {
       const [p0, p1, p2, p3] = wing.pts;
       const d01 = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
@@ -4606,14 +4764,14 @@ export function buildMalthouseAndSquare(mats, colliders) {
       const roof = along01to32
         ? createQuadGableRoof({ pA0: p0, pA1: p1, pB0: p3, pB1: p2, yBase: wing.h, pitchH: Math.min(2.1, Math.min(d01, d12) * 0.42), roofSet, gableBrickType: brickType, mats })
         : createQuadGableRoof({ pA0: p1, pA1: p2, pB0: p0, pB1: p3, yBase: wing.h, pitchH: Math.min(2.1, Math.min(d01, d12) * 0.42), roofSet, gableBrickType: brickType, mats });
-      root.add(roof);
+      wingGroup.add(roof);
     }
+    root.add(wingGroup);
   }
 
   // 6. BRICK COTTAGE ROW IMMEDIATELY RIGHT OF LION ARCHWAY (Plot 440, flush with Lion Arch south pier!)
   const frontCottages = buildBreweryFrontCottages(mats);
-  frontCottages.position.set(SQUARE_BUILDINGS.frontCottages.x, 0, SQUARE_BUILDINGS.frontCottages.z);
-  frontCottages.rotation.y = SQUARE_BUILDINGS.frontCottages.rotY;
+  seatBuildingOnTerrain(frontCottages, SQUARE_BUILDINGS.frontCottages, { brickType: 'brickBrewery' });
   root.add(frontCottages);
 
   // Continuing High Street East historic frontage (3 distinct OSM-aligned buildings: 439A, 439B & 436 George & Dragon!)
@@ -4629,19 +4787,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
               brickType: hs.brickType, roofSet: 'clayTile',
               hasAwning: hs.hasAwning, isRender: hs.isRender, mats
             });
-    th.position.set(hs.x, 0, hs.z);
-    th.rotation.y = hs.rotY;
+    seatBuildingOnTerrain(th, hs, { brickType: hs.brickType || 'brickWarm' });
     root.add(th);
   }
-
-  // Helper to convert optional world-space OSM polygon into building-local XZ coordinates
-  const worldPolyToLocal = (pts, cx, cz, rotY) => {
-    const c = Math.cos(rotY), s = Math.sin(rotY);
-    return pts.map(([wx, wz]) => {
-      const dx = wx - cx, dz = wz - cz;
-      return [dx * c - dz * s, dx * s + dz * c];
-    });
-  };
 
   // 7. DUKE STREET COTTAGES & SHOPS RECEDING NORTH (West & East sides — exact OSM footprints!)
   for (const ds of [...SQUARE_BUILDINGS.dukeWest, ...SQUARE_BUILDINGS.dukeEast]) {
@@ -4651,16 +4799,14 @@ export function buildMalthouseAndSquare(mats, colliders) {
       brickType: 'brickWarm', roofSet: 'clayTile',
       hasAwning: ds.hasAwning, isRender: ds.isRender, polyLocal, mats
     });
-    th.position.set(ds.x, 0, ds.z);
-    th.rotation.y = ds.rotY;
+    seatBuildingOnTerrain(th, ds, { polyLocal, brickType: 'brickWarm' });
     root.add(th);
   }
 
   // 7B. HISTORIC 3-COTTAGE ROW IMMEDIATELY LEFT OF MANAGER'S RESIDENCE ON DUKE STREET EAST (2–6 Duke St)
   {
     const d3 = buildDukeStreetThreeCottages(mats);
-    d3.position.set(SQUARE_BUILDINGS.dukeEastCottages.x, 0, SQUARE_BUILDINGS.dukeEastCottages.z);
-    d3.rotation.y = SQUARE_BUILDINGS.dukeEastCottages.rotY;
+    seatBuildingOnTerrain(d3, SQUARE_BUILDINGS.dukeEastCottages, { brickType: 'brickWarm' });
     root.add(d3);
   }
 
@@ -4672,8 +4818,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       brickType: 'brickBrewery', roofSet: 'slateTile',
       hasAwning: false, isRender: false, mats
     });
-    th.position.set(p451.x, 0, p451.z);
-    th.rotation.y = p451.rotY;
+    seatBuildingOnTerrain(th, p451, { brickType: 'brickBrewery' });
     root.add(th);
   }
 
@@ -4710,13 +4855,12 @@ export function buildMalthouseAndSquare(mats, colliders) {
       gateLeaf.rotation.y = 0.18;
       th.add(gateLeaf);
     }
-    th.position.set(ss.x, 0, ss.z);
-    th.rotation.y = ss.rotY;
+    seatBuildingOnTerrain(th, ss, { polyLocal, brickType: ss.isChurchStBrickCorner ? 'brickBrewery' : 'brickRed' });
     root.add(th);
   }
 
   // Fit subtle, distinct per-house Edwardian curtains inside ALL upstairs house windows (1st floor, 2nd floor & attic dormers)
-  // across Market Square, Duke Street, High Street & Church Street — excluding the industrial Malthouse!
+  // across Market Square, Duke Street, High Street & Church Street — measured relative to each house's ground elevation!
   const curtainVariants = mats.windowCurtainVariants || (mats.windowCurtainBacking ? [mats.windowCurtainBacking] : []);
   if (curtainVariants.length > 0) {
     root.updateMatrixWorld(true);
@@ -4729,7 +4873,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       houseGroup.traverse((obj) => {
         if (obj.isMesh && obj.userData && obj.userData.isWindowBacking) {
           obj.getWorldPosition(tmpWPos);
-          if (tmpWPos.y >= 2.85) {
+          if (tmpWPos.y - houseGroup.position.y >= 2.85) {
             obj.material = houseMat;
             hasUpstairsWindow = true;
           }
@@ -4773,7 +4917,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       lp = placeOnSidewalk(sw, spec.along, spec.inset);
     }
     const gl = createGasLamp(mats, { isWallBracket: false });
-    gl.group.position.set(lp.x, 0.13, lp.z);
+    gl.group.position.set(lp.x, getTerrainHeight(lp.x, lp.z) + 0.13, lp.z);
     root.add(gl.group);
     lights.push(gl.light);
   }
@@ -4793,12 +4937,12 @@ export function buildMalthouseAndSquare(mats, colliders) {
     bench.add(leg);
   }
   const benchSpot = placeOnSidewalk(SIDEWALKS[1], 0.40, SIDEWALKS[1].d - 0.52);
-  bench.position.set(benchSpot.x, 0.13, benchSpot.z);
+  bench.position.set(benchSpot.x, getTerrainHeight(benchSpot.x, benchSpot.z) + 0.13, benchSpot.z);
   bench.rotation.y = benchSpot.rotY;
   setShadow(bench, true, true);
   root.add(bench);
 
-  // 10. LUSH CHILTERN HILLS TREES FRAMING THE SKYLINE (placed neatly inside gardens & countryside, never in roads!)
+  // 10. LUSH CHILTERN HILLS TREES FRAMING THE SKYLINE (placed neatly inside gardens & countryside, seated on real terrain!)
   const treePxCoords = [
     // End of Duke Street / North skyline
     [468, -45, 14.5], [445, -55, 13.5], [508, -48, 13.0],
@@ -4814,7 +4958,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
   treePxCoords.forEach(([tpx, tpy, th], i) => {
     const tw = mapToWorld(tpx, tpy);
     const tree = createChilternTree(mats, th, i * 31 + 7);
-    tree.position.set(tw.x, 0, tw.z);
+    tree.position.set(tw.x, getTerrainHeight(tw.x, tw.z) - 0.18, tw.z);
     root.add(tree);
     if (tree.userData.canopy) animatedTrees.push(tree);
   });

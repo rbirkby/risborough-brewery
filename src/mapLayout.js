@@ -132,7 +132,7 @@ export function polyCentroid(pts) {
 export const BREWERY_PLAN_POLYS = {
   // Rotated Manager's Residence (tilted +12.5° parallel to Market Place frontage!) + Rear Kitchen Wing
   residence:     { h: 8.40, pts: mapPoly1([[951, 269], [1012, 281], [998, 346], [936, 333]]) },
-  residenceWing: { h: 5.40, pts: mapPoly1([[907, 299], [944, 299], [936, 333], [907, 331]]) },
+  residenceWing: { h: 4.65, pts: mapPoly1([[907, 299], [944, 299], [936, 333], [907, 331]]) },
 
   // Walled Flower Garden on the yard side of the NW rear range (extending flush to the curved garden wall & rotated Lion Arch north pier!)
   garden: {

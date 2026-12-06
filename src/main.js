@@ -20,6 +20,7 @@ import {
   BREWERY_PLAN_POLYS,
   STABLES_PLAN_POLYS,
   STABLES_YARD_LAYOUT,
+  breweryLocalToWorld,
   stablesLocalToWorld,
   polyCentroid,
   MALTHOUSE_LAYOUT,
@@ -29,6 +30,7 @@ import {
   GARDEN_POLYGONS_PX,
   worldToMapPx
 } from './mapLayout.js';
+import { getTerrainHeight } from './terrainData.js';
 
 const quality = detectQuality();
 if (quality.isMobile) document.body.classList.add('is-mobile');
@@ -101,21 +103,26 @@ const allGasLights = [];
 // ASSEMBLE HISTORIC PRINCES RISBOROUGH (Aligned to 1910s OS Map & Photos!)
 // =========================================================================
 
-// 1. Princes Risborough Market Hall (Map Ref 509) — freestanding in Market Square
+// 1. Princes Risborough Market Hall (Map Ref 509) — freestanding in Market Square (reference 0.00m terrain elevation)
 const marketHall = buildMarketHall(mats, colliders);
-marketHall.group.position.set(MARKET_HALL_LAYOUT.x, 0, MARKET_HALL_LAYOUT.z);
+marketHall.group.position.set(
+  MARKET_HALL_LAYOUT.x,
+  getTerrainHeight(MARKET_HALL_LAYOUT.x, MARKET_HALL_LAYOUT.z),
+  MARKET_HALL_LAYOUT.z
+);
 marketHall.group.rotation.y = MARKET_HALL_LAYOUT.rotY;
 scene.add(marketHall.group);
 allGasLights.push(...marketHall.lights);
 
-// 2. Lion Brewery Plot (Map Ref 441) — Archway + Full 1914 Valuation Survey Complex
+// 2. Lion Brewery Plot (Map Ref 441) — Archway + Full 1914 Valuation Survey Complex (each building seated on real 1m LiDAR slope!)
 const breweryRoot = new THREE.Group();
 breweryRoot.position.set(BREWERY_LAYOUT.x, 0, BREWERY_LAYOUT.z);
 breweryRoot.rotation.y = BREWERY_LAYOUT.rotY; // +X runs ENE straight down the brewery yard toward Back Lane!
 scene.add(breweryRoot);
 
 const lionArch = buildLionArchway(mats, colliders);
-lionArch.group.position.set(LION_ARCH_LOCAL.lx, 0, LION_ARCH_LOCAL.lz);
+const archWorld = breweryLocalToWorld(LION_ARCH_LOCAL.lx, LION_ARCH_LOCAL.lz);
+lionArch.group.position.set(LION_ARCH_LOCAL.lx, getTerrainHeight(archWorld.x, archWorld.z), LION_ARCH_LOCAL.lz);
 lionArch.group.rotation.y = LION_ARCH_LOCAL.rotY;
 breweryRoot.add(lionArch.group);
 
@@ -154,7 +161,9 @@ const env = createEnvironment(scene, mats, allGasLights, chimneyTopWorld, qualit
 const archToWorld = (lx, ly, lz) => {
   const v = new THREE.Vector3(lx, ly, lz);
   breweryRoot.updateWorldMatrix(true, false);
-  return v.applyMatrix4(breweryRoot.matrixWorld);
+  v.applyMatrix4(breweryRoot.matrixWorld);
+  v.y += getTerrainHeight(v.x, v.z);
+  return v;
 };
 
 const archPolyPin = (poly, y) => {
@@ -164,7 +173,7 @@ const archPolyPin = (poly, y) => {
 const stPolyPin = (poly, y) => {
   const [cx, cz] = polyCentroid(poly.pts);
   const p = stablesLocalToWorld(cx, cz);
-  return new THREE.Vector3(p.x, y, p.z);
+  return new THREE.Vector3(p.x, y + getTerrainHeight(p.x, p.z), p.z);
 };
 
 const SURVEY_PINS = [
@@ -184,8 +193,8 @@ const SURVEY_PINS = [
   { pos: stPolyPin(STABLES_PLAN_POLYS.mensRoom, 4.8), title: "p: Men's / Harness Room", sub: "Chamfered 1-story room at Lot Two Back Lane entrance" },
   { pos: stPolyPin(STABLES_PLAN_POLYS.storeRoom, 7.2), title: 'Cart Shed & Corner Store Room', sub: "Two-division sliding-door Cart Shed + Store Room (Loft)" },
   { pos: stPolyPin(STABLES_PLAN_POLYS.coopersShop, 6.2), title: 'o: Sugar, Open, Coopers & Dray Sheds', sub: "Exact 1899 Plan bay order • Curved Yard wall & Grass Garden" },
-  { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 16.5, MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & wind cowl' },
-  { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6, SQUARE_BUILDINGS.bank.z), title: 'Commercial Hotel (George & Dragon)', sub: 'NW corner of Market Square & Duke Street' }
+  { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 16.5 + getTerrainHeight(MALTHOUSE_LAYOUT.kilnWorld.x, MALTHOUSE_LAYOUT.kilnWorld.z), MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & wind cowl' },
+  { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6 + getTerrainHeight(SQUARE_BUILDINGS.bank.x, SQUARE_BUILDINGS.bank.z), SQUARE_BUILDINGS.bank.z), title: 'Commercial Hotel (George & Dragon)', sub: 'NW corner of Market Square & Duke Street' }
 ];
 
 const labelsLayer = document.getElementById('labels-layer');

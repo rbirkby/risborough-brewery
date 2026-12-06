@@ -35,8 +35,8 @@ export function buildMarketHall(mats, colliders) {
     mats.stone,
     mats.stone
   ];
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.14, plinthD), plinthMats);
-  plinth.position.set(0, 0.07, plinthCz);
+  const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.64, plinthD), plinthMats);
+  plinth.position.set(0, 0.14 - 0.32, plinthCz);
   plinth.receiveShadow = true;
   root.add(plinth);
 

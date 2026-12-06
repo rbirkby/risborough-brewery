@@ -8,6 +8,7 @@ import {
   LION_ARCH_LOCAL,
   MALTHOUSE_LAYOUT
 } from './mapLayout.js';
+import { getTerrainHeight } from './terrainData.js';
 
 const vMap = (px, py, y) => {
   const p = mapToWorld(px, py);
@@ -118,6 +119,14 @@ export const VIEWPOINTS = [
   }
 ];
 
+// Elevate every walk-mode viewpoint onto the real Princes Risborough 1m LiDAR topography
+for (const vp of VIEWPOINTS) {
+  if (vp.mode === 'walk') {
+    if (vp.pos) vp.pos.y += getTerrainHeight(vp.pos.x, vp.pos.z);
+    if (vp.lookAt) vp.lookAt.y += getTerrainHeight(vp.lookAt.x, vp.lookAt.z);
+  }
+}
+
 export function createWalkerController(camera, domElement, colliders, onViewChange, tourCallbacks = {}) {
   const EYE_HEIGHT = 1.70;
   const WALK_SPEED = 5.4;
@@ -155,7 +164,10 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   const MS_RETURN_POS = new THREE.Vector3(4.2, 1.85, -3.5);
   const MS_RETURN_LOOK = new THREE.Vector3(-4.0, 3.6, -1.5);
 
-  const makeCurve = (pts) => new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.5);
+  const liftPtToTerrain = (v) => (
+    v.y < 12.0 ? new THREE.Vector3(v.x, v.y + getTerrainHeight(v.x, v.z), v.z) : v.clone()
+  );
+  const makeCurve = (pts) => new THREE.CatmullRomCurve3(pts.map(liftPtToTerrain), false, 'centripetal', 0.5);
   const smoothstep = (e0, e1, x) => {
     const t = Math.max(0, Math.min(1, (x - e0) / (e1 - e0)));
     return t * t * (3 - 2 * t);
@@ -810,7 +822,8 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       }
 
       // Subtle natural walking head-bob fading cleanly in/out only when moving near ground level
-      const bobWeight = stage.holdPos ? 0 : (1 - smoothstep(2.0, 4.5, tmpTourPos.y)) * (stage.name === 'stableYardLookAround' ? 0.25 : 1.0);
+      const tourAltAboveGround = tmpTourPos.y - getTerrainHeight(tmpTourPos.x, tmpTourPos.z);
+      const bobWeight = stage.holdPos ? 0 : (1 - smoothstep(2.0, 4.5, tourAltAboveGround)) * (stage.name === 'stableYardLookAround' ? 0.25 : 1.0);
       if (bobWeight > 0.01) {
         bobTimer += dt * 7.0;
         tmpTourPos.y += Math.sin(bobTimer) * 0.018 * bobWeight;
@@ -922,11 +935,13 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       camera.position.x = res.x;
       camera.position.z = res.z;
 
-      // Subtle natural walking head-bob
+      // Smoothly follow the real Princes Risborough terrain elevation while walking!
+      const groundY = getTerrainHeight(camera.position.x, camera.position.z);
       bobTimer += dt * (isFast ? 12.0 : 8.5);
-      camera.position.y = EYE_HEIGHT + Math.sin(bobTimer) * 0.045;
+      camera.position.y = groundY + EYE_HEIGHT + Math.sin(bobTimer) * 0.045;
     } else {
-      camera.position.y += (EYE_HEIGHT - camera.position.y) * Math.min(1, dt * 8);
+      const groundY = getTerrainHeight(camera.position.x, camera.position.z);
+      camera.position.y += (groundY + EYE_HEIGHT - camera.position.y) * Math.min(1, dt * 8);
     }
   }
 
