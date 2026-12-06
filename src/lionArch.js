@@ -201,15 +201,20 @@ export function buildLionArchway(mats, colliders) {
   archShape.lineTo(archR, 0);
 
   // Authentic open arched aperture directly beneath the Lion plinth (sky visible right through the upper archway!)
+  // Cut the brick masonry opening 4cm wider than the limestone inner reveal so the brick and stone reveals are
+  // never coplanar (eliminating z-fighting inside the aperture).
   const holeR = 0.34;
   const holeBotY = 5.14;
   const holeSpringY = 5.56;
+  const brickClear = 0.04;
+  const brickHoleR = holeR + brickClear;
+  const brickHoleBotY = holeBotY - brickClear;
   const topHole = new THREE.Path();
-  topHole.moveTo(-holeR, holeBotY);
-  topHole.lineTo(holeR, holeBotY);
-  topHole.lineTo(holeR, holeSpringY);
-  topHole.absarc(0, holeSpringY, holeR, 0, Math.PI, false);
-  topHole.lineTo(-holeR, holeBotY);
+  topHole.moveTo(-brickHoleR, brickHoleBotY);
+  topHole.lineTo(brickHoleR, brickHoleBotY);
+  topHole.lineTo(brickHoleR, holeSpringY);
+  topHole.absarc(0, holeSpringY, brickHoleR, 0, Math.PI, false);
+  topHole.lineTo(-brickHoleR, brickHoleBotY);
   archShape.holes.push(topHole);
 
   const archGeo = new THREE.ExtrudeGeometry(archShape, {
@@ -331,7 +336,7 @@ export function buildLionArchway(mats, colliders) {
     const surroundGeo = new THREE.ExtrudeGeometry(fShape, {
       depth: surroundDepth,
       bevelEnabled: false,
-      curveSegments: 24
+      curveSegments: 28
     });
     surroundGeo.translate(0, 0, -surroundDepth / 2);
     surroundGeo.rotateY(Math.PI / 2);

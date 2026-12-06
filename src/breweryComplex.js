@@ -1627,14 +1627,16 @@ export function buildBreweryComplex(mats, colliders) {
 
     // Climbing Roses on Timber Trellis against the tilted Manager's Residence East Wall!
     {
-      const r0 = P.residence.pts[0]; // (6.78, -4.52)
-      const r3 = P.residenceWing.pts[1]; // approx (7.6, -8.8)
-      const tx0 = r0[0] + 0.18, tz0 = r0[1] - 0.25;
+      const r0 = gPts[10]; // Manager's Residence SE corner (exact box outer corner)
+      const r3 = P.residenceWing.pts[1]; // joined kitchen-wing corner (embedded 20 cm inside rear wall)
       const tDx = r3[0] - r0[0], tDz = r3[1] - r0[1];
-      const tLen = Math.hypot(tDx, tDz);
+      const tLen = Math.hypot(tDx, tDz) || 1;
+      // Outward garden-side normal from rear wall (+X in residence frame)
+      const nx = -tDz / tLen, nz = tDx / tLen;
       const tAng = Math.atan2(-tDz, tDx);
       const trel = new THREE.Group();
-      const trX = tx0 + tDx * 0.45, trZ = tz0 + tDz * 0.45;
+      const trX = r0[0] + tDx * 0.48 + nx * 0.19;
+      const trZ = r0[1] + tDz * 0.48 + nz * 0.19;
       trel.position.set(trX, brewGroundY(trX, trZ), trZ);
       trel.rotation.y = tAng;
       for (let ty = 0.55; ty <= 2.35; ty += 0.45) {
@@ -1806,45 +1808,166 @@ export function buildBreweryComplex(mats, colliders) {
     root.add(crGroup);
   }
 
-  // THE 60-FOOT TALL TAPERED BRICK CHIMNEY SHAFT ("Shaft 60' high" = 18.3m, tucked on outer SE flank of Boiler Shed!)
-  const chimX = 39.4 + BREWERY_YARD_SHIFT.x;
-  const chimZ = 9.4 + BREWERY_YARD_SHIFT.z;
+  // THE 60-FOOT TALL SQUARE TAPERED BRICK CHIMNEY SHAFT ("Shaft 60' high" = 18.3m, bonded directly onto the outer SE wall of Boiler Shed!)
+  // Built to match the historic Lion Brewery photograph: crisp square tapered brick shaft, dark necking band & wrought-iron
+  // tie straps, recessed upper neck, bold stepped square corbelled brick cornice, and narrower stepped-in square top parapet!
+  const boilerWallA = P.boilerShed.pts[0];
+  const boilerWallB = P.boilerShed.pts[1];
+  const bwDx = boilerWallB[0] - boilerWallA[0];
+  const bwDz = boilerWallB[1] - boilerWallA[1];
+  const bwLen = Math.hypot(bwDx, bwDz) || 1;
+  const bwNx = bwDz / bwLen;   // outward SE normal of Boiler Shed wall
+  const bwNz = -bwDx / bwLen;
+  const chimWallT = 0.165;     // ~2.22m from Brewhouse seam, right beside the Galloway & Cornish boilers
+  const chimOutOffset = 1.02;  // 2.38m square plinth embeds 17cm into Boiler Shed brick wall; 2.04m shaft rises flush against it
+  const chimX = boilerWallA[0] + bwDx * chimWallT + bwNx * chimOutOffset;
+  const chimZ = boilerWallA[1] + bwDz * chimWallT + bwNz * chimOutOffset;
+  const chimRotY = Math.atan2(bwNx, bwNz); // square faces aligned squarely with the Boiler Shed outer brick wall!
   const chimBaseY = brewGroundY(chimX, chimZ);
-  const chimneyTopLocal = new THREE.Vector3(chimX, chimBaseY + 18.7, chimZ);
+  const chimneyTopLocal = new THREE.Vector3(chimX, chimBaseY + 18.82, chimZ);
   {
     const ch = new THREE.Group();
     ch.position.set(chimX, chimBaseY, chimZ);
+    ch.rotation.y = chimRotY;
 
-    const ped = createBrickBox(2.35, 4.9, 2.35, mats, 'brickChimney');
-    ped.position.y = 3.8 - 2.45;
+    // Helper: flat-faced 4-sided tapered square brick frustum with crisp corners & constant-scale brick UVs
+    const createSquareFrustum = (botW, topW, h, mat, segsY = 14) => {
+      const positions = [];
+      const normals = [];
+      const uvs = [];
+      const indices = [];
+      const slope = (botW - topW) / 2;
+      const hyp = Math.hypot(h, slope) || 1;
+      const ny = slope / hyp;
+      const nHoriz = h / hyp;
+      // 4 faces: +Z (south), +X (east), -Z (north), -X (west)
+      const faces = [
+        { uAxis: [1, 0],  nDir: [0, 1]  },
+        { uAxis: [0, -1], nDir: [1, 0]  },
+        { uAxis: [-1, 0], nDir: [0, -1] },
+        { uAxis: [0, 1],  nDir: [-1, 0] }
+      ];
+      let vBase = 0;
+      for (const f of faces) {
+        const nx = f.nDir[0] * nHoriz;
+        const nz = f.nDir[1] * nHoriz;
+        for (let iy = 0; iy <= segsY; iy++) {
+          const t = iy / segsY;
+          const y = -h / 2 + t * h;
+          const halfW = (botW + (topW - botW) * t) / 2;
+          const uSpan = halfW / (botW / 2);
+          const uL = 0.5 - 0.5 * uSpan;
+          const uR = 0.5 + 0.5 * uSpan;
+          for (const side of [-1, 1]) {
+            const px = f.nDir[0] * halfW + f.uAxis[0] * (side * halfW);
+            const pz = f.nDir[1] * halfW + f.uAxis[1] * (side * halfW);
+            positions.push(px, y, pz);
+            normals.push(nx, ny, nz);
+            uvs.push(side < 0 ? uL : uR, t);
+          }
+        }
+        for (let iy = 0; iy < segsY; iy++) {
+          const r0 = vBase + iy * 2;
+          const r1 = r0 + 2;
+          indices.push(r0, r0 + 1, r1 + 1, r0, r1 + 1, r1);
+        }
+        vBase += (segsY + 1) * 2;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+      geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+      geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      geo.setIndex(indices);
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.castShadow = true;
+      mesh.receiveShadow = true;
+      return mesh;
+    };
+
+    // 1. Square brick base plinth seated deep into sloped yard terrain + stepped brick/stone transition collar
+    const ped = createBrickBox(2.38, 4.95, 2.38, mats, 'brickChimney');
+    ped.position.y = 3.85 - 2.475;
     ped.userData.isBreweryCollider = true;
     ped.userData.label = '60ft Chimney Shaft';
     ch.add(ped);
 
-    const collar = new THREE.Mesh(new THREE.BoxGeometry(2.55, 0.25, 2.55), mats.stone);
-    collar.position.y = 3.85;
-    ch.add(collar);
+    const collarStone = new THREE.Mesh(new THREE.BoxGeometry(2.54, 0.22, 2.54), mats.stone);
+    collarStone.position.y = 3.88;
+    ch.add(collarStone);
 
-    const shaftH = 14.3;
-    const shaftMat = mats.makeScaledBrick(mats.sets.brickChimney, 2.2, 7.5, 0.90);
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 1.08, shaftH, 12), shaftMat);
-    shaft.position.y = 3.95 + shaftH / 2;
-    shaft.castShadow = true;
-    shaft.receiveShadow = true;
+    const collarStep = createBrickBox(2.20, 0.16, 2.20, mats, 'brickChimney');
+    collarStep.position.y = 4.06;
+    ch.add(collarStep);
+
+    // 2. Tall square tapered brick shaft (clean crisp 4-sided profile tapering from 2.04m to 1.24m)
+    const shaftBaseY = 4.14;
+    const shaftH = 13.42; // top of main shaft at y = 17.56
+    const shaftBotW = 2.04;
+    const shaftTopW = 1.24;
+    const shaftMat = mats.makeScaledBrick(mats.sets.brickChimney, 1.35, 7.6, 0.91);
+    const shaft = createSquareFrustum(shaftBotW, shaftTopW, shaftH, shaftMat, 14);
+    shaft.position.y = shaftBaseY + shaftH / 2;
     ch.add(shaft);
 
-    const crownY = 3.95 + shaftH;
-    const ring1 = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.64, 0.28, 12), mats.brickChimney);
-    ring1.position.y = crownY - 0.15;
-    ch.add(ring1);
-    const ring2 = new THREE.Mesh(new THREE.CylinderGeometry(0.90, 0.78, 0.34, 12), mats.brickChimney);
-    ring2.position.y = crownY + 0.14;
-    ch.add(ring2);
-    const stoneCap = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.92, 0.18, 12), mats.stone);
-    stoneCap.position.y = crownY + 0.38;
-    ch.add(stoneCap);
-    const flue = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.12, 10), mats.ironDark);
-    flue.position.y = crownY + 0.44;
+    const widthAtY = (y) => {
+      const t = Math.max(0, Math.min(1, (y - shaftBaseY) / shaftH));
+      return shaftBotW + (shaftTopW - shaftBotW) * t;
+    };
+
+    // Subtle dark wrought-iron horizontal tie-straps spaced up the square shaft (visible as fine bands in the historic photo)
+    for (const bandY of [6.9, 9.7, 12.5, 15.0]) {
+      const bw = widthAtY(bandY) + 0.045;
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(bw, 0.075, bw), mats.ironDark);
+      strap.position.y = bandY;
+      ch.add(strap);
+    }
+
+    // Crisp darker horizontal brick/soot necking band ~1.05m below the overhanging corbelled crown (exact photo match!)
+    const neckBandY = 16.46;
+    const neckBandW = widthAtY(neckBandY) + 0.09;
+    const neckBandMat = mats.makeScaledBrick(mats.sets.brickChimney, 1.2, 0.22, 0.92).clone();
+    neckBandMat.color = new THREE.Color('#7a5b50');
+    const neckBand = new THREE.Mesh(new THREE.BoxGeometry(neckBandW, 0.17, neckBandW), neckBandMat);
+    neckBand.position.y = neckBandY;
+    ch.add(neckBand);
+
+    // 3. Stepped Square Corbelled Brick Crown & Recessed Square Top Parapet (exact silhouette from historic photo!)
+    const crownY = shaftBaseY + shaftH; // 17.56m
+    const corbelMat = mats.makeScaledBrick(mats.sets.brickChimney, 1.2, 0.35, 0.91);
+    const crownDarkMat = mats.makeScaledBrick(mats.sets.brickChimney, 1.3, 0.50, 0.92).clone();
+    crownDarkMat.color = new THREE.Color('#8e6e60');
+
+    // Lower outward-stepping corbel courses beneath the bold head
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.14, 1.38), corbelMat);
+    step1.position.y = crownY + 0.07;
+    ch.add(step1);
+
+    const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.14, 1.52), corbelMat);
+    step2.position.y = crownY + 0.21;
+    ch.add(step2);
+
+    // Main bold projecting square brick cornice block
+    const mainCrown = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.48, 1.70), crownDarkMat);
+    mainCrown.position.y = crownY + 0.52;
+    ch.add(mainCrown);
+
+    // Subtle stone drip ledge / oversailing rim atop the main square cornice
+    const corniceLedge = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.11, 1.76), mats.stone);
+    corniceLedge.position.y = crownY + 0.815;
+    ch.add(corniceLedge);
+
+    // Narrower stepped-in square upper blocking course / parapet stage (distinctive top tier in the historic photo!)
+    const topParapet = createBrickBox(1.30, 0.30, 1.30, mats, 'brickChimney');
+    topParapet.position.y = crownY + 1.02;
+    ch.add(topParapet);
+
+    // Flat weathered stone top coping + dark recessed square flue opening
+    const topCoping = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.08, 1.34), mats.stone);
+    topCoping.position.y = crownY + 1.21;
+    ch.add(topCoping);
+
+    const flue = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.84), mats.ironDark);
+    flue.position.y = crownY + 1.24;
     ch.add(flue);
 
     setShadow(ch, true, true);
@@ -1948,9 +2071,9 @@ export function buildBreweryComplex(mats, colliders) {
     hoist.add(rope);
     bhExt.add(hoist);
 
-    // Wall gas lantern on Brewhouse facing yard
+    // Wall gas lantern on Brewhouse facing yard (mounted on solid right-hand brick pier, clear of 1st-floor window & arches)
     const cLamp = createGasLamp(mats, { isWallBracket: true });
-    cLamp.group.position.set((y0[0] + y1[0]) / 2 + ynx * 0.05, 3.85, (y0[1] + y1[1]) / 2 + ynz * 0.05);
+    cLamp.group.position.set(y0[0] + ydx * 0.80 + ynx * 0.05, 3.85, y0[1] + ydz * 0.80 + ynz * 0.05);
     cLamp.group.rotation.y = yRotY;
     bhExt.add(cLamp.group);
     lights.push(cLamp.light);
@@ -1985,14 +2108,14 @@ export function buildBreweryComplex(mats, colliders) {
   // (f/g) Fermenting & Tun Room — 2-Story Trapezoid reaching Back Lane
   root.add(buildQuadRangeBlock({
     pts: P.fermenting.pts, height: P.fermenting.h, pitchH: 1.85,
-    roofSet: 'clayTile', brickType: 'brickBrewery', yardEdgeIdx: 2,
+    roofSet: 'breweryClayTile', brickType: 'brickBrewery', yardEdgeIdx: 2,
     floors: 2, windowStyle: 'diamond', windowLights: 3, groundFn: brewGroundY, mats, label: 'f/g: Fermenting & Tun Room (2 fls)'
   }));
 
   // (g-wing) SE Back Lane L-Wing of Fermenting & Tun Room
   root.add(buildQuadRangeBlock({
     pts: P.tunWingL.pts, height: P.tunWingL.h, pitchH: 1.45,
-    roofSet: 'clayTile', brickType: 'brickRed', yardEdgeIdx: 0,
+    roofSet: 'breweryClayTile', brickType: 'brickRed', yardEdgeIdx: 0,
     floors: 2, windowStyle: 'diamond', windowLights: 2, hasDoors: false, groundFn: brewGroundY, mats, label: 'g: Tun Room Back Lane L-Wing'
   }));
 
@@ -2002,31 +2125,31 @@ export function buildBreweryComplex(mats, colliders) {
   // =========================================================================
   root.add(buildQuadRangeBlock({
     pts: P.bottlingRearW.pts, height: P.bottlingRearW.h, pitchH: 1.4,
-    roofSet: 'clayTile', brickType: 'brickWarm', yardEdgeIdx: 0,
+    roofSet: 'breweryClayTile', brickType: 'brickWarm', yardEdgeIdx: 0,
     floors: 1, windowStyle: 'diamond', windowLights: 2, hasDoors: false, groundFn: brewGroundY, mats, label: 'h: Bottling Store Rear W'
   }));
   root.add(buildQuadRangeBlock({
     pts: P.bottlingRearM.pts, height: P.bottlingRearM.h + 0.04, pitchH: 1.4,
-    roofSet: 'clayTile', brickType: 'brickWarm', yardEdgeIdx: 0,
+    roofSet: 'breweryClayTile', brickType: 'brickWarm', yardEdgeIdx: 0,
     floors: 1, windowStyle: 'diamond', windowLights: 2, hasDoors: true, groundFn: brewGroundY, mats, label: 'h: Bottling Store Rear M'
   }));
   root.add(buildQuadRangeBlock({
     pts: P.bottlingRearE.pts, height: P.bottlingRearE.h, pitchH: 1.38,
-    roofSet: 'clayTile', brickType: 'brickWarm', yardEdgeIdx: 0,
+    roofSet: 'breweryClayTile', brickType: 'brickWarm', yardEdgeIdx: 0,
     floors: 1, windowStyle: 'diamond', windowLights: 2, hasDoors: false, groundFn: brewGroundY, mats, label: 'h: Bottling Store Rear E'
   }));
 
   // (I) Wine Store & 1st Spirit Store (1 fl)
   root.add(buildQuadRangeBlock({
     pts: P.wineStore.pts, height: P.wineStore.h, pitchH: 1.4,
-    roofSet: 'clayTile', brickType: 'brickBrewery', yardEdgeIdx: 0,
+    roofSet: 'breweryClayTile', brickType: 'brickBrewery', yardEdgeIdx: 0,
     floors: 1, windowStyle: 'diamond', windowLights: 3, groundFn: brewGroundY, mats, label: 'I: Wine & 1st Spirit Store (1 fl)'
   }));
 
   // (k) 2nd Spirit Store & Hop Loft (2 fls) + Exterior Wooden Step-Ladder on exact yard wall!
   root.add(buildQuadRangeBlock({
     pts: P.spiritLoft.pts, height: P.spiritLoft.h, pitchH: 1.7,
-    roofSet: 'clayTile', brickType: 'brickRed', yardEdgeIdx: 0,
+    roofSet: 'breweryClayTile', brickType: 'brickRed', yardEdgeIdx: 0,
     floors: 2, windowStyle: 'sash', windowLights: 1, groundFn: brewGroundY, mats, label: 'k: 2nd Spirit Store & Hop Loft (2 fls)'
   }));
   {
@@ -2097,7 +2220,7 @@ export function buildBreweryComplex(mats, colliders) {
       pA0: op[0], pA1: op[4],
       pB0: roofB0, pB1: op[3],
       yBase: oh, pitchH: 1.75, overhangEave: 0.22, overhangGable: 0.02,
-      roofSet: 'clayTile', gableBrickType: 'brickRed', mats
+      roofSet: 'breweryClayTile', gableBrickType: 'brickRed', mats
     }));
     decoratePolygonEdge(offG, op[0], op[1], {
       height: oh, floors: 2, windowStyle: 'sash', windowLights: 2, hasDoors: false, mats
@@ -2116,7 +2239,7 @@ export function buildBreweryComplex(mats, colliders) {
   // (m) Tapered 75ft Beer / Bottling Stores (2 fls, exact 1899 Plan widening toward Back Lane!)
   root.add(buildQuadRangeBlock({
     pts: P.beerStore.pts, height: P.beerStore.h, pitchH: 2.1,
-    roofSet: 'clayTile', brickType: 'brickBrewery', yardEdgeIdx: 0,
+    roofSet: 'breweryClayTile', brickType: 'brickBrewery', yardEdgeIdx: 0,
     floors: 2, windowStyle: 'diamond', windowLights: 3, groundFn: brewGroundY, mats, label: 'm: Beer / Bottling Stores (2 fls)'
   }));
 
@@ -2190,12 +2313,12 @@ export function buildBreweryComplex(mats, colliders) {
   dray1.rotation.y = 0.05;
   root.add(dray1);
 
-  // Wall-mounted Victorian Yard Gas Lanterns mounted FLUSH onto the exact NW building walls!
+  // Wall-mounted Victorian Yard Gas Lanterns mounted FLUSH onto solid brickwork piers between windows!
   for (const [p0, p1, t, ly] of [
-    [P.wineStore.pts[0], P.wineStore.pts[1], 0.48, 2.55],
-    [P.spiritLoft.pts[0], P.spiritLoft.pts[1], 0.62, 3.55],
-    [P.office.pts[0], P.office.pts[1], 0.50, 3.55],
-    [P.beerStore.pts[0], P.beerStore.pts[1], 0.25, 3.65]
+    [P.wineStore.pts[0], P.wineStore.pts[1], 0.352, 2.45],
+    [P.spiritLoft.pts[0], P.spiritLoft.pts[1], 0.651, 3.45],
+    [P.office.pts[0], P.office.pts[1], 0.84, 3.45],
+    [P.beerStore.pts[0], P.beerStore.pts[1], 0.186, 3.55]
   ]) {
     const m = edgePointAndNormal(p0, p1, t, 0.025);
     const lamp = createGasLamp(mats, { isWallBracket: true });
@@ -2429,7 +2552,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       pA0: stPts[0], pA1: stPts[3],
       pB0: stPts[1], pB1: stPts[2],
       yBase: h, pitchH: 2.3, overhangEave: 0.24, overhangGable: 0.02,
-      roofSet: 'clayTile', gableBrickType: 'brickRed', mats
+      roofSet: 'breweryClayTile', gableBrickType: 'brickRed', mats
     }));
     stG.add(createPolygonCollider(stPts, h, 'isStablesCollider', 'n: Modern 7-Stall Stables (2 fls)'));
 
@@ -2829,9 +2952,9 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     roadWin.position.set(bmX - 0.02, 3.9, bmZ);
     stG.add(roadWin);
 
-    // Wall gas lantern mounted on Stables facing yard
+    // Wall gas lantern mounted on Stables brickwork pier facing yard (centered between bay 1 hayloft window & bay 2 loft staging)
     const stLamp = createGasLamp(mats, { isWallBracket: true });
-    stLamp.group.position.set(y0[0] + ydx * 0.40 + ynx * 0.05, 3.3, y0[1] + ydz * 0.40 + ynz * 0.05);
+    stLamp.group.position.set(y0[0] + ydx * 0.506 + ynx * 0.05, 3.40, y0[1] + ydz * 0.506 + ynz * 0.05);
     stLamp.group.rotation.y = yRotY;
     stG.add(stLamp.group);
     lights.push(stLamp.light);
@@ -2850,7 +2973,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       pA0: cp[0], pA1: cp[3],
       pB0: cp[1], pB1: cp[2],
       yBase: ch, pitchH: 1.70, overhangEave: 0.22, overhangGable: 0.0,
-      roofSet: 'clayTile', gableBrickType: 'brickBrewery', mats
+      roofSet: 'breweryClayTile', gableBrickType: 'brickBrewery', mats
     }));
     csG.add(createPolygonCollider(cp, ch, 'isStablesCollider', 'Cart Shed (Sliding Doors & Loft)'));
 
@@ -2903,7 +3026,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       pA0: sp[0], pA1: sp[3],
       pB0: sp[1], pB1: sp[2],
       yBase: sh, pitchH: 1.82, overhangEave: 0.22, overhangGable: 0.02,
-      roofSet: 'clayTile', gableBrickType: 'brickWarm', mats
+      roofSet: 'breweryClayTile', gableBrickType: 'brickWarm', mats
     }));
     srG.add(createPolygonCollider(sp, sh, 'isStablesCollider', 'Corner Store Room (Loft over)'));
 
@@ -2954,7 +3077,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       pA0: mp[0], pA1: mp[1],
       pB0: [mp[0][0], mp[2][1]], pB1: mp[2],
       yBase: mh, pitchH: 1.12, overhangEave: 0.16, overhangGable: 0.04,
-      roofSet: 'clayTile', gableBrickType: 'brickRed', mats
+      roofSet: 'breweryClayTile', gableBrickType: 'brickRed', mats
     }));
     mrG.add(createPolygonCollider(mp, mh, 'isStablesCollider', "p: Men's Room / Harness Room"));
 
@@ -2986,7 +3109,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       pA0: full[0], pA1: full[1],
       pB0: full[3], pB1: full[2],
       yBase: sh, pitchH: 1.55, overhangEave: 0.24, overhangGable: 0.04,
-      roofSet: 'clayTile', gableBrickType: 'brickBrewery', mats
+      roofSet: 'breweryClayTile', gableBrickType: 'brickBrewery', mats
     }));
 
     // Continuous solid brick rear wall along NE outer edge (full[3] -> full[0]) with hillside footing

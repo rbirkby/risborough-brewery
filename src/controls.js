@@ -5,6 +5,7 @@ import {
   brewerySeLocalToWorld,
   stablesLocalToWorld,
   BREWERY_LAYOUT,
+  BREWERY_YARD_SHIFT,
   LION_ARCH_LOCAL,
   MALTHOUSE_LAYOUT
 } from './mapLayout.js';
@@ -18,6 +19,20 @@ const vMap = (px, py, y) => {
 const vBrew = (lx, y, lz) => {
   const p = breweryLocalToWorld(lx, lz);
   return new THREE.Vector3(p.x, y, p.z);
+};
+
+// Shifted brewery yard helper (tracks BREWERY_YARD_SHIFT automatically so camera stays centered in the yard!)
+const vYard = (lx, y, lz) => vBrew(lx + BREWERY_YARD_SHIFT.x, y, lz + BREWERY_YARD_SHIFT.z);
+
+// Rotated Lion Arch centerline helper (tracks LION_ARCH_LOCAL.lx/lz/rotY so camera passes dead center through the arch!)
+const vArch = (ax, y, az) => {
+  const c = Math.cos(LION_ARCH_LOCAL.rotY);
+  const s = Math.sin(LION_ARCH_LOCAL.rotY);
+  return vBrew(
+    LION_ARCH_LOCAL.lx + ax * c + az * s,
+    y,
+    LION_ARCH_LOCAL.lz - ax * s + az * c
+  );
 };
 
 const vBrewSe = (sx, y, sz) => {
@@ -82,16 +97,16 @@ export const VIEWPOINTS = [
     name: 'Beneath the Lion Arch',
     subtitle: 'Red brick archway, red terra cotta lion & solid panelled carriage doors',
     mode: 'walk',
-    pos: vBrew(-11.0, 1.72, 0.4),
-    lookAt: vBrew(LION_ARCH_LOCAL.lx, 4.8, LION_ARCH_LOCAL.lz)
+    pos: vArch(-8.8, 1.72, 0.0),
+    lookAt: vArch(0.0, 4.8, 0.0)
   },
   {
     id: 'breweryyard',
     name: 'Inside the Brewery Yard',
     subtitle: 'Denner Hill stone yard, angled walled Flower Garden, rounded Copper Room, 4-story Brewhouse with Arches & Back Lane gates',
     mode: 'walk',
-    pos: vBrew(23.5, 1.72, -0.6),
-    lookAt: vBrew(44.5, 6.2, 2.5)
+    pos: vYard(23.5, 1.72, -1.0),
+    lookAt: vYard(44.5, 6.2, 2.0)
   },
   {
     id: 'stables',
@@ -156,8 +171,8 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   const AERIAL_LOOK = new THREE.Vector3(18.0, 2.0, -12.0);
   const MS_START_POS = new THREE.Vector3(-12.2, 1.75, 4.2);
   const MS_START_LOOK = new THREE.Vector3(-7.5, 3.2, -3.5);
-  const LION_APPROACH_POS = vBrew(-9.2, 1.75, 0.0);
-  const LION_APPROACH_LOOK = vBrew(0.0, 3.6, 0.0);
+  const LION_APPROACH_POS = vArch(-7.5, 1.75, 0.0);
+  const LION_APPROACH_LOOK = vArch(0.0, 3.6, 0.0);
   const STABLE_CENTER_POS = vStables(10.8, 1.78, 10.6);
   const STABLE_ARRIVE_LOOK = vStables(11.5, 2.0, -0.5);
   const STABLE_EXIT_LOOK = vStables(-1.5, 1.85, 12.75);
@@ -220,19 +235,20 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     new THREE.Vector3(-10.2, 1.75, -5.6),     // 5: Passing W. M. Harris entrance & horse trap
     new THREE.Vector3(-6.2, 1.75, -10.2),     // 6: Passing Princes Risborough Post Office
     new THREE.Vector3(1.5, 1.75, -11.6),      // 7: Rounding NE side of Market Hall
-    LION_APPROACH_POS,                        // 8: Facing Lion Brewery Archway
-    vBrew(0.0, 1.75, 0.0),                    // 9: Entering Lion Arch
-    vBrew(14.0, 1.75, 0.2),                   // 10: Past Flower Garden
-    vBrew(23.5, 1.75, -0.8),                  // 11: Brewery Yard
-    vBrew(30.5, 1.75, -2.8),                  // 12: Passing Brewery Dray Cart
-    vBrew(39.5, 1.75, -2.5),                  // 13: Passing Copper Room & Brewhouse
-    vBrew(49.0, 1.75, -2.0),                  // 14: Past 4-story Brewhouse Tower
-    vBrew(60.0, 1.75, -1.4),                  // 15: Past Offices & Mash Tun
-    vBrew(69.5, 1.75, -0.5),                  // 16: Approaching Back Lane passage (gates open!)
-    vBrew(75.5, 1.75, -0.1),                  // 17: Exiting Brewery Back Lane passage
-    vBrew(80.2, 1.75, -0.1),                  // 18: Crossing Back Lane toward open Stable Gates
-    vStables(3.8, 1.75, 12.5),                // 19: Stepping through Stable Yard gates
-    STABLE_CENTER_POS                         // 20: Center of Stable Yard
+    LION_APPROACH_POS,                        // 8: Facing Lion Brewery Archway (centered on rotated arch axis)
+    vArch(0.0, 1.75, 0.0),                    // 9: Passing dead-center through Lion Arch
+    vArch(5.5, 1.75, 0.0),                    // 10: Emerging into cobbled archway apron
+    vYard(14.0, 1.75, 0.3),                   // 11: Past Flower Garden
+    vYard(23.5, 1.75, -1.5),                  // 12: Brewery Yard
+    vYard(30.5, 1.75, -3.1),                  // 13: Passing north of Brewery Dray Cart
+    vYard(39.5, 1.75, -2.1),                  // 14: Passing Copper Room & Brewhouse
+    vYard(49.0, 1.75, -1.5),                  // 15: Past 4-story Brewhouse Tower
+    vYard(60.0, 1.75, -1.0),                  // 16: Past Offices & Mash Tun
+    vYard(69.5, 1.75, -0.25),                 // 17: Approaching Back Lane passage (gates open!)
+    vYard(75.2, 1.75, -0.11),                 // 18: Exiting Brewery Back Lane gates dead-center
+    vStables(-4.2, 1.75, 12.75),              // 19: Crossing Back Lane aligned perpendicularly to Stable Gates
+    vStables(3.8, 1.75, 12.75),               // 20: Stepping cleanly through Stable Yard gates
+    STABLE_CENTER_POS                         // 21: Center of Stable Yard
   ];
   const outboundLookPts = [
     AERIAL_LOOK,
@@ -244,23 +260,24 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     new THREE.Vector3(-3.0, 3.0, -14.5),      // Commercial Hotel & Duke St corner
     new THREE.Vector3(11.5, 3.4, -13.0),      // Sweeping toward Lion Arch
     LION_APPROACH_LOOK,
-    vBrew(16.0, 2.5, 0.0),
-    vBrew(28.0, 2.6, -0.2),
-    vBrew(36.0, 3.2, 0.0),
-    vBrew(44.0, 4.0, -0.2),
-    vBrew(52.0, 4.2, -0.5),
-    vBrew(62.0, 3.0, -0.6),
-    vBrew(72.0, 2.2, -0.3),
+    vArch(12.0, 2.5, 0.0),
+    vYard(20.0, 2.5, -0.2),
+    vYard(28.0, 2.6, -0.4),
+    vYard(36.0, 3.2, -0.2),
+    vYard(44.0, 4.0, -0.2),
+    vYard(52.0, 4.2, -0.5),
+    vYard(62.0, 3.0, -0.5),
+    vYard(72.0, 2.2, -0.2),
     vStables(-0.3, 1.8, 12.75),               // Watching Stable Yard gates swing open!
-    vStables(4.5, 1.9, 12.2),
-    vStables(10.0, 2.0, 10.5),
+    vStables(3.5, 1.9, 12.6),
+    vStables(8.5, 2.0, 11.2),
     vStables(11.2, 2.0, 4.0),
     STABLE_ARRIVE_LOOK
   ];
 
   const uGroundStart = waypointFraction(outboundPosPts, 3);
   const uLionStart = waypointFraction(outboundPosPts, 8);
-  const uStableGateTrigger = waypointFraction(outboundPosPts, 15);
+  const uStableGateTrigger = waypointFraction(outboundPosPts, 16);
 
   const outboundWarp = buildSmoothWarp((u) => {
     // Gentle ease-in out of Aerial View, brisk smooth aerial descent, calm ground walking pace, soft ease-out into Stable Yard!
@@ -274,38 +291,40 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   // Lion Arch -> Market Square -> Sweeping look down Church Street (Old Vicarage climbers on the right!) -> Smooth Aerial Rise!
   const returnPosPts = [
     STABLE_CENTER_POS,                        // 0: Departing Stable Yard
-    vStables(3.8, 1.75, 12.5),                // 1: Exiting Stable Yard gates
-    vBrew(80.2, 1.75, -0.1),                  // 2: Back Lane
-    vBrew(75.5, 1.75, -0.1),                  // 3: Re-entering Brewery passage
-    vBrew(69.5, 1.75, -0.5),                  // 4: Inside Brewery Yard (gates close gently!)
-    vBrew(60.0, 1.75, -1.4),                  // 5
-    vBrew(49.0, 1.75, -2.0),                  // 6
-    vBrew(39.5, 1.75, -2.5),                  // 7
-    vBrew(30.5, 1.75, -2.8),                  // 8
-    vBrew(23.5, 1.75, -0.8),                  // 9
-    vBrew(14.0, 1.75, 0.2),                   // 10
-    vBrew(0.0, 1.75, 0.0),                    // 11: Exiting Lion Arch
-    LION_APPROACH_POS,                        // 12: Emerging back into Market Square
-    new THREE.Vector3(8.4, 1.80, 3.8),        // 13: Sweeping cleanly past Market Hall's SE side
-    new THREE.Vector3(2.2, 1.85, 11.8),       // 14: Entering south side of Market Square
-    new THREE.Vector3(-5.8, 1.88, 15.2),      // 15: Framing Church Street with The Old Vicarage climbers on the right!
-    new THREE.Vector3(-12.2, 1.95, 16.8),     // 16: Lingering look straight down Church Street before rising
-    new THREE.Vector3(-6.5, 16.0, 26.0),      // 17: Smooth curved climb out of Market Square
-    new THREE.Vector3(4.5, 48.0, 40.0),       // 18: Mid aerial rise
-    AERIAL_POS                                // 19: Aerial overview
+    vStables(3.8, 1.75, 12.75),               // 1: Exiting Stable Yard gates dead-center
+    vStables(-4.2, 1.75, 12.75),              // 2: Back Lane
+    vYard(75.2, 1.75, -0.11),                 // 3: Re-entering Brewery Back Lane passage dead-center
+    vYard(69.5, 1.75, -0.25),                 // 4: Inside Brewery Yard (gates close gently!)
+    vYard(60.0, 1.75, -1.0),                  // 5
+    vYard(49.0, 1.75, -1.5),                  // 6
+    vYard(39.5, 1.75, -2.1),                  // 7
+    vYard(30.5, 1.75, -3.1),                  // 8
+    vYard(23.5, 1.75, -1.5),                  // 9
+    vYard(14.0, 1.75, 0.3),                   // 10
+    vArch(5.5, 1.75, 0.0),                    // 11: Approaching Lion Arch from yard
+    vArch(0.0, 1.75, 0.0),                    // 12: Exiting Lion Arch dead-center
+    LION_APPROACH_POS,                        // 13: Emerging back into Market Square
+    new THREE.Vector3(8.4, 1.80, 3.8),        // 14: Sweeping cleanly past Market Hall's SE side
+    new THREE.Vector3(2.2, 1.85, 11.4),       // 15: Entering south side of Market Square
+    new THREE.Vector3(-5.8, 1.88, 14.2),      // 16: Framing Church Street with The Old Vicarage climbers on the right!
+    new THREE.Vector3(-11.6, 1.95, 15.0),     // 17: Lingering look straight down Church Street before rising
+    new THREE.Vector3(-6.0, 17.5, 20.5),      // 18: Smooth curved climb cleanly clear of South Square roofs
+    new THREE.Vector3(4.5, 48.0, 38.0),       // 19: Mid aerial rise
+    AERIAL_POS                                // 20: Aerial overview
   ];
   const returnLookPts = [
     STABLE_EXIT_LOOK,
-    vBrew(74.0, 2.0, -0.2),
-    vBrew(66.0, 2.2, -0.4),
-    vBrew(58.0, 2.5, -0.8),
-    vBrew(48.0, 2.8, -1.2),
-    vBrew(40.0, 3.0, -1.2),
-    vBrew(30.0, 2.6, -0.8),
-    vBrew(20.0, 2.4, -0.2),
-    vBrew(10.0, 2.4, 0.0),
-    vBrew(0.0, 2.6, 0.0),
-    vBrew(-6.0, 2.8, 0.0),
+    vYard(76.0, 2.0, -0.15),
+    vYard(68.0, 2.2, -0.3),
+    vYard(58.0, 2.5, -0.8),
+    vYard(48.0, 2.8, -1.2),
+    vYard(40.0, 3.0, -1.2),
+    vYard(30.0, 2.6, -0.8),
+    vYard(20.0, 2.4, -0.2),
+    vYard(10.0, 2.4, 0.0),
+    vArch(4.0, 2.6, 0.0),
+    vArch(0.0, 2.6, 0.0),
+    vArch(-6.0, 2.8, 0.0),
     new THREE.Vector3(1.0, 3.2, -2.0),
     new THREE.Vector3(-5.5, 3.4, 2.0),
     new THREE.Vector3(-18.0, 3.4, 9.5),       // Sweeping onto The Old Vicarage (climbers) & Church St
@@ -318,8 +337,8 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   ];
 
   const uReturnCloseGates = waypointFraction(returnPosPts, 5);
-  const uReturnChurchStVista = waypointFraction(returnPosPts, 14);
-  const uReturnRiseStart = waypointFraction(returnPosPts, 16);
+  const uReturnChurchStVista = waypointFraction(returnPosPts, 15);
+  const uReturnRiseStart = waypointFraction(returnPosPts, 17);
 
   const returnWarp = buildSmoothWarp((u) => {
     const startRamp = 0.22 + 0.78 * smoothstep(0.0, 0.06, u);

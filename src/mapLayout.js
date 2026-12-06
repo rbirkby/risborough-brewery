@@ -223,6 +223,51 @@ export const BREWERY_YARD_SHIFT = { x: 0, z: 0 };
   for (let i = 0; i < wPts.length - 1; i++) {
     wPts[i] = [wPts[i][0] + sx, wPts[i][1] + sz];
   }
+
+  // Extend Manager's Residence kitchen wing (residenceWing) west edges (pts[1], pts[2])
+  // cleanly into the Manager's Residence rear (+X) brick wall so there is zero gap
+  // between the two buildings after the −8° residence rotation.
+  {
+    const rp = P.residence.pts;
+    const [cx, cz] = polyCentroid(rp);
+    const rdx = rp[0][0] - rp[1][0];
+    const rdz = rp[0][1] - rp[1][1];
+    const rw = Math.hypot(rdx, rdz);
+    const rd = Math.hypot(rp[1][0] - rp[2][0], rp[1][1] - rp[2][1]);
+    const rRotY = Math.atan2(-rdz, rdx);
+    const rc = Math.cos(rRotY);
+    const rs = Math.sin(rRotY);
+
+    const toBh = ([x, z]) => {
+      const ux = x - cx;
+      const uz = z - cz;
+      return [ux * rc - uz * rs, ux * rs + uz * rc];
+    };
+    const fromBh = ([bx, bz]) => [
+      cx + bx * rc + bz * rs,
+      cz - bx * rs + bz * rc
+    ];
+
+    const targetBx = rw / 2 - 0.20; // embed 20 cm inside Manager's Residence rear wall
+    const extendEdgeToBx = (pStart, pEnd, minBz = -Infinity) => {
+      const a = toBh(pStart);
+      const b = toBh(pEnd);
+      const dx = b[0] - a[0];
+      const dz = b[1] - a[1];
+      const t = Math.abs(dx) > 1e-6 ? (targetBx - a[0]) / dx : 1;
+      const bz = Math.max(minBz, a[1] + dz * t);
+      return fromBh([targetBx, bz]);
+    };
+
+    const wp = P.residenceWing.pts;
+    wp[1] = extendEdgeToBx(wp[0], wp[1]);
+    wp[2] = extendEdgeToBx(wp[3], wp[2], -rd / 2 + 0.14);
+
+    // Keep the Flower Garden lawn flush against the Manager's Residence SE corner
+    // and the newly joined kitchen-wing corner (zero gap between lawn & buildings).
+    gPts[10] = fromBh([rw / 2, rd / 2]);
+    gPts[11] = [wp[1][0], wp[1][1]];
+  }
 })();
 
 // Exact Brewery North-West Range bounding reference (retained for compatibility)

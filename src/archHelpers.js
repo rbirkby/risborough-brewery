@@ -1088,6 +1088,7 @@ function createRoofSlabMesh(p0, p1, p2, p3, thickness, mat) {
 
   const uAxis = new THREE.Vector3().subVectors(p1, p0).normalize();
   const vAxis = new THREE.Vector3().crossVectors(n, uAxis).normalize();
+  if (vAxis.y < 0) vAxis.negate(); // always orient v upward from eaves (0) toward ridge (+) so scalloped tiles hang down!
   const uvOf = (pt) => {
     const rel = new THREE.Vector3().subVectors(pt, p0);
     return [rel.dot(uAxis) / 2.2, rel.dot(vAxis) / 2.0];
@@ -1188,16 +1189,107 @@ export function createQuadGableRoof({
   );
   g.add(s2);
 
-  // Ridge tile cylinder along exact centerline from rA to rB
-  const ridgeCyl = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.145, 0.145, ridgeLen + overhangGable * 2 + 0.06, 6),
-    roofSet === 'slateTile' ? mats.ironDark : mats.terracotta
-  );
-  ridgeCyl.position.copy(rA).addScaledVector(ridgeDir, 0.5);
-  ridgeCyl.position.y += 0.10;
-  ridgeCyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rUnit);
-  ridgeCyl.castShadow = true;
-  g.add(ridgeCyl);
+  // Ridge cap along exact centerline from rA to rB:
+  // Brewery clay roofs get authentic Victorian pale-buff terracotta saddle ridge tiles with crenellated 3-tooth cresting!
+  if (roofSet === 'breweryClayTile') {
+    const ridgeGroup = new THREE.Group();
+    const totalLen = ridgeLen + overhangGable * 2 + 0.04;
+    const mid = rA.clone().addScaledVector(ridgeDir, 0.5);
+    ridgeGroup.position.set(mid.x, mid.y + 0.04, mid.z);
+    // Align ridgeGroup local +X along horizontal ridge direction rUnit
+    ridgeGroup.rotation.y = Math.atan2(-rUnit.z, rUnit.x);
+
+    const ridgeMat = mats.buffTerracotta || mats.stone;
+    const seamMat = new THREE.MeshStandardMaterial({ color: '#4c493b', roughness: 0.94 });
+
+    // Angled inverted-V buff terracotta saddle ridge profile extruded along full ridge length
+    const saddleShape = new THREE.Shape();
+    saddleShape.moveTo(-0.24, -0.08);
+    saddleShape.lineTo(0, 0.16);
+    saddleShape.lineTo(0.24, -0.08);
+    saddleShape.lineTo(0.18, -0.14);
+    saddleShape.lineTo(0, 0.06);
+    saddleShape.lineTo(-0.18, -0.14);
+    saddleShape.closePath();
+    const saddleGeo = new THREE.ExtrudeGeometry(saddleShape, { depth: totalLen, bevelEnabled: false });
+    saddleGeo.translate(0, 0, -totalLen / 2);
+    saddleGeo.rotateY(Math.PI / 2);
+    const saddleMesh = new THREE.Mesh(saddleGeo, ridgeMat);
+    saddleMesh.castShadow = true;
+    saddleMesh.receiveShadow = true;
+    ridgeGroup.add(saddleMesh);
+
+    // Individual buff terracotta ridge tile mortar joints + ornamental 3-tooth crenellated / battlemented cresting!
+    const tileLen = 0.44;
+    const tileCount = Math.max(2, Math.round(totalLen / tileLen));
+    const actualTileLen = totalLen / tileCount;
+    const crestBase = new THREE.Mesh(
+      new THREE.BoxGeometry(totalLen - 0.04, 0.07, 0.062),
+      ridgeMat
+    );
+    crestBase.position.set(0, 0.175, 0);
+    crestBase.castShadow = true;
+    ridgeGroup.add(crestBase);
+
+    // Build all crenellated merlon teeth & tile joint lines efficiently using InstancedMesh (1 draw call each!)
+    const merlonGeo = new THREE.BoxGeometry(actualTileLen * 0.18, 0.14, 0.054);
+    const totalMerlons = tileCount * 3;
+    const merlonInst = new THREE.InstancedMesh(merlonGeo, ridgeMat, totalMerlons);
+    merlonInst.castShadow = true;
+    merlonInst.receiveShadow = true;
+    const dummy = new THREE.Object3D();
+    let mIdx = 0;
+
+    const seamShape = new THREE.Shape();
+    seamShape.moveTo(-0.246, -0.082);
+    seamShape.lineTo(0, 0.166);
+    seamShape.lineTo(0.246, -0.082);
+    seamShape.lineTo(0.21, -0.118);
+    seamShape.lineTo(0, 0.095);
+    seamShape.lineTo(-0.21, -0.118);
+    seamShape.closePath();
+    const seamGeo = new THREE.ExtrudeGeometry(seamShape, { depth: 0.016, bevelEnabled: false });
+    seamGeo.translate(0, 0, -0.008);
+    seamGeo.rotateY(Math.PI / 2);
+    const seamInst = new THREE.InstancedMesh(seamGeo, seamMat, Math.max(1, tileCount - 1));
+
+    for (let i = 0; i < tileCount; i++) {
+      const tileStartX = -totalLen / 2 + i * actualTileLen;
+      const tileCenterX = tileStartX + actualTileLen * 0.5;
+      // 3 crisp battlemented teeth/merlons per ridge tile (matching the 3-tooth crenellations in the photo!)
+      for (const offsetFrac of [-0.26, 0.0, 0.26]) {
+        dummy.position.set(tileCenterX + offsetFrac * actualTileLen, 0.27, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        merlonInst.setMatrixAt(mIdx++, dummy.matrix);
+      }
+      if (i > 0) {
+        dummy.position.set(tileStartX, 0, 0);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        seamInst.setMatrixAt(i - 1, dummy.matrix);
+      }
+    }
+    merlonInst.instanceMatrix.needsUpdate = true;
+    seamInst.instanceMatrix.needsUpdate = true;
+    ridgeGroup.add(merlonInst);
+    if (tileCount > 1) ridgeGroup.add(seamInst);
+
+    g.add(ridgeGroup);
+  } else {
+    // Standard ridge tile cylinder along exact centerline from rA to rB
+    const ridgeCyl = new THREE.Mesh(
+      new THREE.CylinderGeometry(0.145, 0.145, ridgeLen + overhangGable * 2 + 0.06, 6),
+      roofSet === 'slateTile' ? mats.ironDark : mats.terracotta
+    );
+    ridgeCyl.position.copy(rA).addScaledVector(ridgeDir, 0.5);
+    ridgeCyl.position.y += 0.10;
+    ridgeCyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rUnit);
+    ridgeCyl.castShadow = true;
+    g.add(ridgeCyl);
+  }
 
   // Two brick gable triangles (inset slightly inward along ridge & below roof so zero Z-fighting!)
   // Callers that supply their own thick parapet walls can pass omitGables: true.

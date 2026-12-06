@@ -202,6 +202,140 @@ function createRoofTileSet({ isSlate = false, seed = 101 } = {}) {
   };
 }
 
+// 6A-2. Lion Brewery Ornamental Scalloped / Club-Ended Clay Plain Tiles (warm weathered Buckinghamshire red-brown clay + occasional lighter terracotta replacement tiles!)
+function createBreweryClayTileSet(seed = 1914) {
+  const W = 512, H = 512;
+  const colC = createCanvas(W, H);
+  const bumpC = createCanvas(W, H);
+  const ctx = colC.getContext('2d');
+  const bctx = bumpC.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Dark burnt-clay under-tile shadow background
+  ctx.fillStyle = '#3a2016';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#202020';
+  bctx.fillRect(0, 0, W, H);
+
+  const rows = 16;
+  const cols = 14;
+  const rh = H / rows; // 32 px per exposed course
+  const cw = W / cols; // ~36.6 px per tile width
+
+  // Helper: trace a single Victorian club-ended / scalloped hanging plain clay tile (butt hanging downward to +Y!)
+  const traceClubTile = (c2d, x, y, w, h) => {
+    const pad = 0.8;
+    const xL = x + pad;
+    const xR = x + w - pad;
+    const tw = xR - xL;
+    const shoulderY = y + h * 0.56;
+    const clubInset = tw * 0.20;
+    const botY = y + h * 1.12; // hangs down slightly over the course below!
+    const rad = tw * 0.14;
+
+    c2d.beginPath();
+    c2d.moveTo(xL, y);
+    c2d.lineTo(xR, y);
+    c2d.lineTo(xR, shoulderY);
+    c2d.quadraticCurveTo(xR, shoulderY + h * 0.14, xR - clubInset, shoulderY + h * 0.16);
+    c2d.lineTo(xR - clubInset, botY - rad);
+    c2d.quadraticCurveTo(xR - clubInset, botY, xR - clubInset - rad, botY);
+    c2d.lineTo(xL + clubInset + rad, botY);
+    c2d.quadraticCurveTo(xL + clubInset, botY, xL + clubInset, botY - rad);
+    c2d.lineTo(xL + clubInset, shoulderY + h * 0.16);
+    c2d.quadraticCurveTo(xL, shoulderY + h * 0.14, xL, shoulderY);
+    c2d.closePath();
+  };
+
+  // Pre-generate tile attributes per (row, col) wrapped cleanly modulo (rows, cols) for seamless tiling!
+  const tileAttr = Array.from({ length: rows }, () =>
+    Array.from({ length: cols }, () => {
+      const isBuff = rand() < 0.085; // ~8.5% scattered pale buff/cream clay tiles as in photo!
+      const vShift = (rand() - 0.5);
+      const tilt = (rand() - 0.5) * 0.04;
+      const moss = rand();
+      return { isBuff, vShift, tilt, moss };
+    })
+  );
+
+  // Paint top-to-bottom so lower courses sit cleanly under upper overlapping clubs?
+  // Wait: on a real roof, UPPER courses overlap ON TOP of LOWER courses!
+  // So paint bottom-to-top (r = rows-1 down to -1) so each upper scalloped club overhangs the tile below it!
+  for (let r = rows - 1; r >= -1; r--) {
+    const rMod = ((r % rows) + rows) % rows;
+    const offset = (rMod % 2) * (cw * 0.5);
+    for (let c = -1; c <= cols; c++) {
+      const cMod = ((c % cols) + cols) % cols;
+      const a = tileAttr[rMod][cMod];
+      const tx = c * cw + offset;
+      const ty = r * rh;
+
+      // 1) Deep cast drop-shadow just underneath the overhanging scalloped club butt
+      ctx.save();
+      ctx.translate(0, 3.2);
+      traceClubTile(ctx, tx, ty, cw, rh);
+      ctx.fillStyle = 'rgba(22, 11, 7, 0.56)';
+      ctx.fill();
+      ctx.restore();
+
+      // 2) Tile face fill (warm aged Buckinghamshire russet-red clay vs occasional lighter orange-ochre replacement clay tile!)
+      traceClubTile(ctx, tx, ty, cw, rh);
+      if (a.isBuff) {
+        const rr = Math.round(176 + a.vShift * 24);
+        const gg = Math.round(112 + a.vShift * 20);
+        const bb = Math.round(74 + a.vShift * 16);
+        const grad = ctx.createLinearGradient(0, ty, 0, ty + rh * 1.12);
+        grad.addColorStop(0, `rgb(${rr - 24},${gg - 18},${bb - 14})`);
+        grad.addColorStop(0.55, `rgb(${rr},${gg},${bb})`);
+        grad.addColorStop(1, `rgb(${Math.min(220, rr + 14)},${Math.min(165, gg + 12)},${Math.min(120, bb + 8)})`);
+        ctx.fillStyle = grad;
+      } else {
+        const rr = Math.round(118 + a.vShift * 34);
+        const gg = Math.round(62 + a.vShift * 20);
+        const bb = Math.round(42 + a.vShift * 14);
+        const grad = ctx.createLinearGradient(0, ty, 0, ty + rh * 1.12);
+        grad.addColorStop(0, `rgb(${Math.max(48, rr - 22)},${Math.max(26, gg - 14)},${Math.max(18, bb - 10)})`);
+        grad.addColorStop(0.60, `rgb(${rr},${gg},${bb})`);
+        grad.addColorStop(1, `rgb(${Math.min(185, rr + 18)},${Math.min(115, gg + 12)},${Math.min(84, bb + 8)})`);
+        ctx.fillStyle = grad;
+      }
+      ctx.fill();
+
+      // Subtle darker weathered edge outline
+      ctx.strokeStyle = 'rgba(32, 16, 10, 0.44)';
+      ctx.lineWidth = 1.1;
+      ctx.stroke();
+
+      // Faint natural ochre/moss weathering patina on a few aged tiles
+      if (!a.isBuff && a.moss > 0.80) {
+        ctx.fillStyle = `rgba(92, 88, 56, ${0.14 + (a.moss - 0.80) * 0.35})`;
+        ctx.fillRect(tx + cw * 0.25, ty + rh * 0.45, cw * 0.50, rh * 0.42);
+      }
+
+      // 3) Matched high-relief bump map for the scalloped club profile
+      bctx.save();
+      bctx.translate(0, 2.5);
+      traceClubTile(bctx, tx, ty, cw, rh);
+      bctx.fillStyle = '#181818';
+      bctx.fill();
+      bctx.restore();
+
+      traceClubTile(bctx, tx, ty, cw, rh);
+      const bGrad = bctx.createLinearGradient(0, ty, 0, ty + rh * 1.12);
+      bGrad.addColorStop(0, '#787878');
+      bGrad.addColorStop(0.72, '#d8d8d8');
+      bGrad.addColorStop(1, '#f4f4f4');
+      bctx.fillStyle = bGrad;
+      bctx.fill();
+    }
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bumpC, 1, 1, false)
+  };
+}
+
 // 6B. Buckinghamshire Tudor Herringbone Brick Nogging (exact 45° chevron brick infill from J.W. 1908 drawing!)
 function createHerringboneBrickSet(seed = 509) {
   const W = 512, H = 512;
@@ -1964,6 +2098,7 @@ export function createMaterialLibrary() {
   const brickWarm = createBrickSet({ seed: 118, baseR: 158, baseG: 86, baseB: 60, mortar: '#cbc0ac', sootAmount: 0.10 });
   const brickSilverGrey = createVitrifiedBrickSet(439);
   const clayTile = createRoofTileSet({ isSlate: false, seed: 101 });
+  const breweryClayTile = createBreweryClayTileSet(1914);
   const slateTile = createRoofTileSet({ isSlate: true, seed: 109 });
   const cobble = createCobbleSet(202);
   const marketGround = createMarketGroundSet(303);
@@ -2443,7 +2578,7 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, clayTile, slateTile, cobble, marketGround, flagstone, brickCobblePavement, halfTimber, herringboneBrick, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, brickCobblePavement, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,
@@ -2479,6 +2614,14 @@ export function createMaterialLibrary() {
       bumpScale: 0.03,
       roughness: 0.84,
       metalness: 0.04
+    }),
+    buffTerracotta: new THREE.MeshStandardMaterial({
+      color: '#d4a678',
+      map: stone.map,
+      bumpMap: stone.bumpMap,
+      bumpScale: 0.028,
+      roughness: 0.86,
+      metalness: 0.02
     }),
     limestoneLion: new THREE.MeshStandardMaterial({
       map: stone.map,

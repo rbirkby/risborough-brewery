@@ -2023,17 +2023,18 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
     yardFloor.receiveShadow = true;
     yard.add(yardFloor);
 
-    // Helper: weathered warm-brick courtyard boundary wall with pale limestone coping
+    // Helper: weathered warm-brick courtyard boundary wall with limestone coping (deep footing into sloped rear terrain)
     const addYardWall = (x0, z0, x1, z1, wallH = 2.15, thick = 0.30) => {
       const len = Math.hypot(x1 - x0, z1 - z0);
       const ang = Math.atan2(-(z1 - z0), x1 - x0);
-      const wall = createBrickBox(len, wallH, thick, mats, 'brickWarm');
-      wall.position.set((x0 + x1) / 2, wallH / 2, (z0 + z1) / 2);
+      const skirt = 0.85;
+      const wall = createBrickBox(len, wallH + skirt, thick, mats, 'brickWarm');
+      wall.position.set((x0 + x1) / 2, (wallH - skirt) / 2, (z0 + z1) / 2);
       wall.rotation.y = ang;
       wall.userData.isSquareCollider = true;
       yard.add(wall);
 
-      const coping = new THREE.Mesh(new THREE.BoxGeometry(len + 0.06, 0.11, thick + 0.08), mats.stoneLight);
+      const coping = new THREE.Mesh(new THREE.BoxGeometry(len + 0.06, 0.11, thick + 0.08), mats.stone);
       coping.position.set((x0 + x1) / 2, wallH + 0.055, (z0 + z1) / 2);
       coping.rotation.y = ang;
       yard.add(coping);
@@ -2051,11 +2052,11 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
 
     // Brick gate piers & plank timber paddock gate centered in the far rear brick wall (straight down the archway axis!)
     for (const px of [gateL - 0.16, gateR + 0.16]) {
-      const pier = createBrickBox(0.42, 2.38, 0.42, mats, 'brickWarm');
-      pier.position.set(px, 1.19, rearWallZ);
+      const pier = createBrickBox(0.42, 2.38 + 0.85, 0.42, mats, 'brickWarm');
+      pier.position.set(px, (2.38 - 0.85) / 2, rearWallZ);
       pier.userData.isSquareCollider = true;
       yard.add(pier);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.12, 0.50), mats.stoneLight);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.12, 0.50), mats.stone);
       cap.position.set(px, 2.44, rearWallZ);
       yard.add(cap);
     }
@@ -2187,7 +2188,7 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
       // Placed along OSM struttRear SW wall (7.14,-3.48)->(8.47,-24.42) at t=0.35, inset 0.42m into yard
       troughGroup.position.set(7.18, 0, -10.85);
       troughGroup.rotation.y = Math.atan2(20.94, 1.33); // parallel to struttRear SW wall
-      const tOuter = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.62, 0.64), mats.stoneLight);
+      const tOuter = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.62, 0.64), mats.stone);
       tOuter.position.y = 0.31;
       troughGroup.add(tOuter);
       const tWater = new THREE.Mesh(
@@ -4944,8 +4945,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
   // 10. LUSH CHILTERN HILLS TREES FRAMING THE SKYLINE (placed neatly inside gardens & countryside, seated on real terrain!)
   const treePxCoords = [
-    // End of Duke Street / North skyline
-    [468, -45, 14.5], [445, -55, 13.5], [508, -48, 13.0],
+    // North skyline behind Duke Street East & West gardens (clear of Duke Street road!)
+    [380, -52, 14.0], [525, -55, 14.0], [508, -48, 13.0],
     // Plot 507 & 508 gardens NW of Market Square & behind Malthouse
     [255, 85, 13.5], [295, 140, 12.5], [160, 120, 14.5], [115, 70, 14.0],
     // West & South of Malthouse / Church End (+ lush deciduous tree beside the far west end of the jettied Church St cottages!)

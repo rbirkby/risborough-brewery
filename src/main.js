@@ -182,7 +182,7 @@ const SURVEY_PINS = [
   { pos: archPolyPin(BREWERY_PLAN_POLYS.residence, 12.2), title: "Manager's Residence (3 fls)", sub: "Rotated flush with Market Place • South 1st-fl balcony & side bay" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.garden, 3.6), title: 'Walled Flower Garden', sub: "Exact 1899 Plan angled polygon • Lawn, paths, sundial & roses" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.copperRoom, 7.6), title: 'Copper & Hop Back Room', sub: "Rounded SW corner brick & iron Copper Room + 43' Boiler Shed" },
-  { pos: archToWorld(39.4, 19.6, 9.4), title: 'Chimney Shaft (60 ft)', sub: "1914 Survey: Shaft 60' high beside Galloway & Cornish Boilers" },
+  { pos: chimneyTopWorld.clone().add(new THREE.Vector3(0, 0.85, 0)), title: 'Chimney Shaft (60 ft)', sub: "1914 Survey: Shaft 60' high beside Galloway & Cornish Boilers" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.brewhouse, 16.5), title: 'c: 4-Story Brewhouse Tower', sub: "Brewhouse with Arches Under • Refrigerator Room & Tank Lofts" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.mashTun, 11.5), title: 'd: Engine Room & Mash Tun', sub: "10 HP Ramsden Steam Engine, Meal Room & Malt Hopper (3 fls)" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.fermenting, 8.2), title: 'f/g: Fermenting & Tun Room', sub: "60-bbl & 15-bbl vats + Back Lane L-wing • Closed gates" },
