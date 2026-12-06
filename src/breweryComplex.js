@@ -308,6 +308,79 @@ export function buildBreweryComplex(mats, colliders) {
   mainYard.receiveShadow = true;
   root.add(mainYard);
 
+  // Seamless yard-side Denner Hill cobble strip running flush up to the exterior of the Flower Garden brick wall
+  // (strictly on the YARD side — zero cobbles inside the garden!) so coarse grid depression never leaves a dirt gap along the wall!
+  {
+    const wPts = P.garden.yardWallPts;
+    const stripMat = mats.makeTiledMat(mats.sets.cobble, 0.295, 0.295, 0.82, 0.055).clone();
+    stripMat.color = new THREE.Color('#d2c7b2');
+    stripMat.polygonOffset = true;
+    stripMat.polygonOffsetFactor = -4;
+    stripMat.polygonOffsetUnits = -4;
+
+    // Dense samples along yardWallPts + smooth mitered outward normals pointing strictly into the Brewery Yard
+    const denseWall = [];
+    const denseOut = [];
+    const segNormals = [];
+    for (let i = 0; i < wPts.length - 1; i++) {
+      const dx = wPts[i + 1][0] - wPts[i][0], dz = wPts[i + 1][1] - wPts[i][1];
+      const len = Math.hypot(dx, dz) || 1;
+      segNormals.push([dz / len, -dx / len]);
+    }
+    const vertNormals = wPts.map((_, k) => {
+      if (k === 0) return segNormals[0];
+      if (k === wPts.length - 1) return segNormals[segNormals.length - 1];
+      const nA = segNormals[k - 1], nB = segNormals[k];
+      const bx = nA[0] + nB[0], bz = nA[1] + nB[1];
+      const bl = Math.hypot(bx, bz) || 1;
+      const ux = bx / bl, uz = bz / bl;
+      const denom = Math.max(0.65, ux * nA[0] + uz * nA[1]);
+      return [ux / denom, uz / denom];
+    });
+    const stripW = 2.6;
+    for (let i = 0; i < wPts.length - 1; i++) {
+      const a = wPts[i], b = wPts[i + 1];
+      const nA = vertNormals[i], nB = vertNormals[i + 1];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      const subs = Math.max(2, Math.ceil(len / 1.2));
+      for (let s = 0; s <= subs; s++) {
+        if (i > 0 && s === 0) continue;
+        const t = s / subs;
+        const wx = a[0] + (b[0] - a[0]) * t;
+        const wz = a[1] + (b[1] - a[1]) * t;
+        const nx = nA[0] + (nB[0] - nA[0]) * t;
+        const nz = nA[1] + (nB[1] - nA[1]) * t;
+        denseWall.push([wx, wz]);
+        denseOut.push([wx + nx * stripW, wz + nz * stripW]);
+      }
+    }
+
+    const sPos = [];
+    const sUvs = [];
+    const sIdx = [];
+    for (let i = 0; i < denseWall.length; i++) {
+      const [ax, az] = denseWall[i];
+      const [bx, bz] = denseOut[i];
+      sPos.push(ax, brewGroundY(ax, az) + 0.044, az);
+      sUvs.push(ax, az);
+      sPos.push(bx, brewGroundY(bx, bz) + 0.044, bz);
+      sUvs.push(bx, bz);
+      if (i < denseWall.length - 1) {
+        const a0 = i * 2, b0 = i * 2 + 1, a1 = (i + 1) * 2, b1 = (i + 1) * 2 + 1;
+        // Verified upward (+Y) winding: (a0, a1, b1) & (a0, b1, b0)
+        sIdx.push(a0, a1, b1, a0, b1, b0);
+      }
+    }
+    const stripGeo = new THREE.BufferGeometry();
+    stripGeo.setAttribute('position', new THREE.Float32BufferAttribute(sPos, 3));
+    stripGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sUvs, 2));
+    stripGeo.setIndex(sIdx);
+    stripGeo.computeVertexNormals();
+    const stripMesh = new THREE.Mesh(stripGeo, stripMat);
+    stripMesh.receiveShadow = true;
+    root.add(stripMesh);
+  }
+
   // Cobbled driveway threshold bridging smoothly under & behind the rotated Lion Archway into the main Brewery Yard
   {
     const apronGeo = new THREE.PlaneGeometry(4.6, 6.8, 10, 10);
