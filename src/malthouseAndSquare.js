@@ -627,6 +627,77 @@ function buildMalthouse(mats) {
   mYard.receiveShadow = true;
   hallGroup.add(mYard);
 
+  // COVERED PASSAGEWAY BRIDGE JOINING THE MALTHOUSE ROOF DIRECTLY INTO THE CIRCULAR MALT KILN ROOF!
+  // Embeds cleanly inside the Malthouse -X slate roof slope (ridge 8.15m meets hall roof cleanly) and straight into
+  // the circular brick Kiln cylinder & steep conical clay-tile kiln roof with zero gap on either end!
+  {
+    const kUx = MALTHOUSE_LAYOUT.kilnWorld.x - MALTHOUSE_LAYOUT.x;
+    const kUz = MALTHOUSE_LAYOUT.kilnWorld.z - MALTHOUSE_LAYOUT.z;
+    const kx = kUx * hc - kUz * hs;
+    const kz = kUx * hs + kUz * hc;
+
+    const p0 = [-2.4, -12.5]; // anchored deep inside Malthouse hall roof slope (hallRoofY = 8.4m > passRidgeY = 8.15m)
+    const dx = kx - p0[0];
+    const dz = kz - p0[1];
+    const totDist = Math.hypot(dx, dz) || 1;
+    const ux = dx / totDist;
+    const uz = dz / totDist;
+    const passLen = totDist - 1.0; // ends 1.0m short of kiln center so full 3.2m width stays safely inside 4.5m kiln cylinder
+    const p1 = [p0[0] + ux * passLen, p0[1] + uz * passLen];
+    const passW = 3.20;
+    const passEaveY = 6.20;
+    const passPitchH = 1.95; // ridge at y = 8.15m — joins cleanly into both Malthouse slate roof (5.3..9.8m) & Kiln conical roof (7.4..16.3m)!
+
+    const passG = new THREE.Group();
+    passG.position.set((p0[0] + p1[0]) / 2, 0, (p0[1] + p1[1]) / 2);
+    passG.rotation.y = Math.atan2(ux, uz);
+
+    // Pale limewashed masonry walls & deep foundation skirt matching the Malthouse hall
+    const passWallMat = makeMaltingsBrickMat(passLen / 2.2, passEaveY / 2.2);
+    const passBody = new THREE.Mesh(new THREE.BoxGeometry(passW, passEaveY, passLen), passWallMat);
+    passBody.position.y = passEaveY / 2;
+    passBody.castShadow = true;
+    passBody.receiveShadow = true;
+    passBody.userData.isSquareCollider = true;
+    passG.add(passBody);
+
+    const passSkirt = new THREE.Mesh(new THREE.BoxGeometry(passW + 0.04, 1.40, passLen + 0.04), maltSkirtMat);
+    passSkirt.position.y = -0.68;
+    passG.add(passSkirt);
+
+    // Dark weathered slate pitched roof spanning seamlessly from Malthouse roof valley straight into the Kiln conical roof!
+    const passRoof = createGableRoof({
+      width: passW,
+      length: passLen,
+      pitchHeight: passPitchH,
+      overhangX: 0.16,
+      overhangZ: 0.0,
+      mats,
+      roofSet: 'slateTile',
+      gableBrickType: 'brickSilverGrey'
+    });
+    passRoof.traverse((ch) => {
+      if (ch.isMesh && ch.geometry && ch.geometry.type === 'ExtrudeGeometry') {
+        ch.material = maltGableMat;
+      }
+    });
+    passRoof.position.y = passEaveY;
+    passG.add(passRoof);
+
+    // Dark-framed multi-pane maltings window on the exposed SW (+X) bridge wall between Malthouse & Kiln
+    const passWin = createMaltingsWindow({ w: 1.08, h: 0.94, cols: 3, rows: 2 });
+    passWin.rotation.y = Math.PI / 2;
+    passWin.position.set(passW / 2 + 0.015, 3.92, 0.85);
+    passG.add(passWin);
+
+    // Subtle eaves gutter on exposed SW side of the covered passageway
+    const passGutter = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.10, passLen * 0.45), mats.ironDark);
+    passGutter.position.set(passW / 2 + 0.14, passEaveY - 0.02, 0.85);
+    passG.add(passGutter);
+
+    hallGroup.add(passG);
+  }
+
   g.add(hallGroup);
 
   // Long SE projecting brick wing extending from Malthouse toward Market Square (exact OS map footprint!)

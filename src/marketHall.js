@@ -19,26 +19,70 @@ export function buildMarketHall(mats, colliders) {
   const upperH = 2.35;
   const pierSize = 0.68;
 
-  // 1. Cobblestone raised platform under the Market House & 3-sided veranda (no lower awning on the -Z Post Office / west side!)
+  // 1. Uneven, weathered Denner Hill cobblestone apron under the Market House & 3-sided veranda
+  //    (no smart cut-stone rectangular curb — organically mounded cobbles rolling unevenly into the dirt square,
+  //     bordered by irregular hand-laid individual sarsen edge stones!)
   const verW = coreW + 4.00;
   const verD = coreD + 3.70;
-  const verBackZ = -coreD / 2 - 0.12; // ends cleanly flush at the -Z (Post Office / west) brick arcade wall!
+  const verBackZ = -coreD / 2 - 0.12; // ends cleanly along the -Z (Post Office / west) brick arcade wall
   const plinthD = verD / 2 - verBackZ;
   const plinthCz = (verD / 2 + verBackZ) / 2;
-  const plinthCobbleMat = mats.makeTiledMat(mats.sets.cobble, 3.5, 2.5, 0.82, 0.055).clone();
-  plinthCobbleMat.color = new THREE.Color('#d2c7b2');
-  const plinthMats = [
-    mats.stone,
-    mats.stone,
-    plinthCobbleMat,
-    mats.stone,
-    mats.stone,
-    mats.stone
-  ];
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(verW, 0.64, plinthD), plinthMats);
-  plinth.position.set(0, 0.14 - 0.32, plinthCz);
-  plinth.receiveShadow = true;
-  root.add(plinth);
+  {
+    const plinthCobbleMat = mats.makeTiledMat(mats.sets.cobble, 4.2, 3.2, 0.88, 0.085).clone();
+    plinthCobbleMat.color = new THREE.Color('#c8bda8');
+
+    const padX = 0.34;
+    const padZ = 0.34;
+    const halfW = verW / 2;
+    const halfD = plinthD / 2;
+    const geo = new THREE.PlaneGeometry(verW + padX * 2, plinthD + padZ * 2, 46, 36);
+    geo.rotateX(-Math.PI / 2);
+
+    // Deterministic organic noise for irregular cobbled perimeter & worn surface undulation
+    const cobbleNoise = (x, z) => (
+      Math.sin(x * 1.9 + z * 1.3) * 0.45 +
+      Math.cos(x * 3.7 - z * 2.9 + 1.1) * 0.32 +
+      Math.sin(x * 6.3 + z * 5.4 - 0.7) * 0.23
+    );
+
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      let lx = pos.getX(i);
+      let lz = pos.getZ(i);
+      const n = cobbleNoise(lx, lz);
+      const n2 = cobbleNoise(lx * 1.6 + 4.2, lz * 1.6 - 3.1);
+
+      // Signed distance outside the inner veranda footprint (with wavy irregular boundary!)
+      const edgeJitter = n * 0.13 + n2 * 0.06;
+      const dx = Math.abs(lx) - (halfW - 0.06 + edgeJitter);
+      const dz = Math.abs(lz) - (halfD - 0.06 + edgeJitter);
+      const outDist = Math.hypot(Math.max(0, dx), Math.max(0, dz)) + Math.min(0, Math.max(dx, dz));
+
+      // Wiggle outer perimeter vertices horizontally so the cobble edge is organically uneven (never ruler-straight!)
+      if (outDist > -0.25) {
+        const edgeBlend = Math.max(0, Math.min(1, (outDist + 0.25) / 0.45));
+        lx += Math.sign(lx || 1) * n * 0.09 * edgeBlend;
+        lz += Math.sign(lz || 1) * n2 * 0.09 * edgeBlend;
+        pos.setX(i, lx);
+        pos.setZ(i, lz);
+      }
+
+      // Inner cobbles undulate gently around y = 0.14m; outer edge rolls unevenly down into the dirt road (-0.34m)
+      let y = 0.142 + n * 0.022 + n2 * 0.012;
+      if (outDist > 0) {
+        const t = Math.min(1, outDist / 0.40);
+        const drop = t * t * (3 - 2 * t);
+        y = (0.142 + n * 0.028) * (1 - drop) + (-0.34) * drop;
+      }
+      pos.setY(i, y);
+    }
+    geo.computeVertexNormals();
+
+    const cobbleMound = new THREE.Mesh(geo, plinthCobbleMat);
+    cobbleMound.position.set(0, 0, plinthCz);
+    cobbleMound.receiveShadow = true;
+    root.add(cobbleMound);
+  }
 
   // 2. Ground Floor Open Brick Arcade with Pointed Gothic/Tudor Arches (walkable underneath!)
   const cornerX = coreW / 2 - pierSize / 2;
@@ -225,17 +269,31 @@ export function buildMarketHall(mats, colliders) {
   };
   root.add(buildVerandaSkirt());
 
-  // Slender square timber veranda posts along the 3 awning sides (+Z front, -X left, +X right — none across -Z back!)
+  // Slender square timber veranda posts along the 3 awning sides (+Z long front, +X Arch side, -X opposite side — none across -Z back!)
+  // Authentic layout:
+  //   • Each short side (±X): 4 posts — 1 at each corner + 1 about 2 yards (1.84m) inward from each corner.
+  //   • Long front side (+Z): 5 posts — shared front corner posts, 1 about 2 yards inward from each corner, and 1 centered in the middle.
   // Authentic two-tone finish matching archival close-up photo: pitch-tarred lower ~40% finishing in an arched top line
   // on each face, and crisp cream-white painted upper ~60% widening slightly into the square head under the eaves!
   const postX = verW / 2 - 0.14;
   const postZ = verD / 2 - 0.14;
   const postBackZ = zEnd + 0.12;
-  const postMidZ = (postZ + postBackZ) / 2;
+  const yardOff = 1.84; // ~2 yards inset from each corner post
   const postCoords = [
-    [-postX, postZ], [-postX / 3, postZ], [postX / 3, postZ], [postX, postZ],
-    [-postX, postMidZ], [-postX, postBackZ],
-    [postX, postMidZ], [postX, postBackZ]
+    // Long front side (+Z): 5 posts (corners, ~1 yd inset from each corner, and center post)
+    [-postX, postZ],
+    [-postX + yardOff, postZ],
+    [0, postZ],
+    [postX - yardOff, postZ],
+    [postX, postZ],
+    // Opposite short side (-X): remaining 3 of 4 posts (front corner already above)
+    [-postX, postZ - yardOff],
+    [-postX, postBackZ + yardOff],
+    [-postX, postBackZ],
+    // Arch-facing short side (+X): remaining 3 of 4 posts (front corner already above)
+    [postX, postZ - yardOff],
+    [postX, postBackZ + yardOff],
+    [postX, postBackZ]
   ];
   {
     const pCv = document.createElement('canvas');
@@ -278,8 +336,8 @@ export function buildMarketHall(mats, colliders) {
 
     const postH = skirtYBot - 0.14;
     const shaftGeo = new THREE.BoxGeometry(0.122, postH, 0.122);
-    const baseStopGeo = new THREE.BoxGeometry(0.136, 0.18, 0.136);
-    const socketGeo = new THREE.BoxGeometry(0.19, 0.04, 0.19);
+    const baseStopGeo = new THREE.BoxGeometry(0.136, 0.34, 0.136);
+    const socketGeo = new THREE.BoxGeometry(0.19, 0.16, 0.19);
     const headGeo = new THREE.BoxGeometry(0.146, 0.20, 0.146);
 
     for (const [px, pz] of postCoords) {
@@ -289,14 +347,14 @@ export function buildMarketHall(mats, colliders) {
       col.receiveShadow = true;
       root.add(col);
 
-      // Squared pitch-tarred lower base stop & low flush stone socket pad at plinth level
+      // Squared pitch-tarred lower base stop & stone socket pad rooted solidly into the uneven cobbles
       const baseStop = new THREE.Mesh(baseStopGeo, postTarMat);
-      baseStop.position.set(px, 0.23, pz);
+      baseStop.position.set(px, 0.15, pz);
       baseStop.castShadow = true;
       root.add(baseStop);
 
       const socket = new THREE.Mesh(socketGeo, mats.stone);
-      socket.position.set(px, 0.155, pz);
+      socket.position.set(px, 0.095, pz);
       root.add(socket);
 
       // Slightly widened white-painted square capital head meeting the veranda eaves beam cleanly

@@ -114,7 +114,7 @@ marketHall.group.rotation.y = MARKET_HALL_LAYOUT.rotY;
 scene.add(marketHall.group);
 allGasLights.push(...marketHall.lights);
 
-// 2. Lion Brewery Plot (Map Ref 441) — Archway + Full 1914 Valuation Survey Complex (each building seated on real 1m LiDAR slope!)
+// 2. Lion Brewery Plot (Map Ref 441) — Archway + Full Brewery Complex (each building seated on real 1m LiDAR slope!)
 const breweryRoot = new THREE.Group();
 breweryRoot.position.set(BREWERY_LAYOUT.x, 0, BREWERY_LAYOUT.z);
 breweryRoot.rotation.y = BREWERY_LAYOUT.rotY; // +X runs ENE straight down the brewery yard toward Back Lane!
@@ -156,7 +156,7 @@ const chimneyTopWorld = breweryComplex.getChimneyTopWorld();
 const env = createEnvironment(scene, mats, allGasLights, chimneyTopWorld, quality);
 
 // =========================================================================
-// 1914 VALUATION SURVEY FLOATING 3D PINS (Toggleable with [H])
+// LANDMARK FLOATING 3D PINS (Toggleable with [H])
 // =========================================================================
 const archToWorld = (lx, ly, lz) => {
   const v = new THREE.Vector3(lx, ly, lz);

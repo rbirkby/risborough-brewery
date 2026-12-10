@@ -1,4 +1,4 @@
-// Shared 1910s Ordnance Survey / 1914 Valuation Survey Map Layout
+// Shared Princes Risborough Historic Map Layout
 // Derived directly from the Princes Risborough 25-inch OS Map (1024 x 446 px crop).
 //
 // Scale verification (0.255 m/px):

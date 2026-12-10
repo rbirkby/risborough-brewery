@@ -138,7 +138,7 @@ export const VIEWPOINTS = [
   },
   {
     id: 'aerial',
-    name: 'Aerial 1910s OS Map',
+    name: 'Aerial View',
     subtitle: 'North-up bird’s-eye orbit over Market Square, Brewery, Back Lane & Stables',
     mode: 'aerial',
     target: vMap(560, 195, 2.0),
