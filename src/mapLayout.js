@@ -439,12 +439,6 @@ export const OSM_MARKET_REAR_POLYS = {
     pts: [[-25.165, -60.247], [-23.476, -54.180], [-12.995, -57.097], [-15.946, -62.819]]
   },
   // South Market Square, Church Street South & High Street West exact OSM wings (signedAreaXZ < 0 for outward normals!)
-  churchEndGableFront: {
-    h: 4.55,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: [[-59.892, 36.278], [-58.782, 36.189], [-59.306, 29.888], [-60.415, 29.979]]
-  },
   cesRearMid: {
     h: 5.0,
     brickType: 'brickBrewery',
@@ -546,7 +540,7 @@ export const SQUARE_BUILDINGS = {
   bank: { x: -1.940, z: -20.594, rotY: 0.7665, w: 12.406, d: 6.440 },
   bankLink: { x: -10.305, z: -13.198, rotY: 0.7259, w: 10.198, d: 6.980 },
   tudor: { x: -19.173, z: -5.559, rotY: 0.6998, w: 13.395, d: 6.980 },
-  ivy: { x: -22.837, z: 8.931, rotY: 0.7652, w: 14.207, d: 6.934 },
+  ivy: { x: -23.322, z: 8.426, rotY: 0.7652, w: 14.207, d: 5.534 },
   radhuniGable: { x: -29.560, z: 14.751, rotY: 0.5544, w: 5.118, d: 6.934 },
   radhuniCott: { x: -38.902, z: 16.955, rotY: 0.3151, w: 15.803, d: 9.550 },
   // Creeper-clad whitewashed front-gabled cottage facing straight back ENE up Church Street at the bend (exact OSM 186237884!)
@@ -685,7 +679,6 @@ export const SIDEWALKS = [
   makeFrontPavement(SQUARE_BUILDINGS.ivy, 1.95, 2.22, 1.6),
   makeFrontPavement(SQUARE_BUILDINGS.radhuniGable, 2.1, 0.0, 1.0),
   makeFrontPavement(SQUARE_BUILDINGS.radhuniCott, 2.1, 0.0, 1.0),
-  makeFrontPavement(SQUARE_BUILDINGS.churchEndGable, 1.25, 0.0, 1.4),
   // East side of Market Square & High Street East (Manager's Residence + curved wall, Front Cottages right of Lion Arch, High St East 439A/439B/436)
   { x: 12.215, z: -15.210, rotY: -1.2418, w: 12.4, d: 2.1 },
   makeFrontPavement(SQUARE_BUILDINGS.frontCottages, 4.20, 0.0, 0.9),
@@ -706,21 +699,16 @@ export const PAVEMENT_RIBBONS = [
   {
     name: 'NW_MarketSq_to_DukeStW',
     width: 2.35,
-    // Narrow on Church Street North (toward Malthouse), full width once into Market Square / Duke St
-    widths: [1.25, 1.55, 2.10, 2.35, 2.35, 2.35, 2.35, 2.35, 2.35, 2.35],
+    // Historically, the raised pavement ended at the Post Office (W. M. Harris, Stratfords, Old Vicarage & Church St North had no pavement!)
     pts: [
-      [-44.94, 23.94],  // Church Street North (west end of Radhuni cottages)
-      [-29.91, 19.05],  // Radhuni cottages / gable house seam
-      [-24.02, 17.96],  // The Old Vicarage privet hedge SW corner
-      [-13.77, 8.12],   // The Old Vicarage privet hedge NE corner (smooth convex curve!)
-      [-22.05, 1.42],   // Stratfords / Twin-Gabled Tudor left corner (smooth concave sweep!)
+      [-11.80, -7.20],  // Post Office SW corner (pavement ends cleanly at the Post Office / W. M. Harris seam!)
       [-4.18, -13.97],  // Post Office / Commercial Hotel seam
       [4.76, -22.58],   // Commercial Hotel / Duke St West corner (sweeping corner curve!)
       [3.67, -28.42],   // Commercial Hotel / Duke Street West #1 seam
       [0.65, -44.65],   // Duke Street West #2 north end
       [-8.12, -78.91]   // Duke Street West north end
     ],
-    radii: [3.2, 3.0, 1.8, 3.0, 3.0, 2.8, 2.8, 2.8]
+    radii: [3.0, 3.0, 2.8, 2.8]
   },
   {
     name: 'DukeStE_to_LionArchNorth',
@@ -765,15 +753,6 @@ export const PAVEMENT_RIBBONS = [
       [-59.09, 36.85]   // Church Street South CE-S-West far west end
     ],
     radii: [8.0, 8.0, 8.0, 8.0, 6.0]
-  },
-  {
-    name: 'ChurchEndGable',
-    width: 1.25,
-    pts: [
-      [-58.78, 36.19],
-      [-59.31, 29.89]
-    ],
-    radii: []
   },
   {
     name: 'ChurchStSFar',

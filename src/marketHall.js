@@ -403,14 +403,14 @@ export function buildMarketHall(mats, colliders) {
   sashEast.rotation.y = Math.PI / 2;
   root.add(sashEast);
 
-  // 5. Main Hipped Welsh Slate Roof
+  // 5. Main Hipped Welsh Slate Roof (shallow Georgian hipped pitch — keeps ridge, clock & bell cupola low and authentic!)
   const roofBaseY = groundH + 0.14 + upperH + 0.06;
-  const roofH = 2.15;
+  const roofH = 1.35;
   const roofGeo = new THREE.CylinderGeometry(0.95, Math.hypot(coreW + 0.7, coreD + 0.7) * 0.5, roofH, 4);
   roofGeo.rotateY(Math.PI / 4);
   // Scale to rectangular aspect ratio
   roofGeo.scale((coreW + 0.72) / ((coreW + coreD) * 0.5 + 0.7), 1, (coreD + 0.72) / ((coreW + coreD) * 0.5 + 0.7));
-  const hipRoofMat = mats.makeTiledMat(mats.sets.slateTile, 3.5, 2.2, 0.72, 0.05);
+  const hipRoofMat = mats.makeTiledMat(mats.sets.slateTile, 3.5, 1.7, 0.72, 0.05);
   const hipRoof = new THREE.Mesh(roofGeo, hipRoofMat);
   hipRoof.position.y = roofBaseY + roofH / 2;
   hipRoof.castShadow = true;

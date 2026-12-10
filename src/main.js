@@ -177,7 +177,7 @@ const stPolyPin = (poly, y) => {
 };
 
 const SURVEY_PINS = [
-  { pos: new THREE.Vector3(MARKET_HALL_LAYOUT.x, 10.6, MARKET_HALL_LAYOUT.z), title: 'Market House (Ref 509)', sub: 'Brick arcade, veranda & bell cupola' },
+  { pos: new THREE.Vector3(MARKET_HALL_LAYOUT.x, 9.8, MARKET_HALL_LAYOUT.z), title: 'Market House (Ref 509)', sub: 'Brick arcade, veranda & bell cupola' },
   { pos: archToWorld(LION_ARCH_LOCAL.lx, 8.1, LION_ARCH_LOCAL.lz), title: 'Lion Brewery Entrance Arch', sub: 'Red brick arch, red terra cotta lion & solid panelled doors' },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.residence, 12.2), title: "Manager's Residence (3 fls)", sub: "Rotated flush with Market Place • South 1st-fl balcony & side bay" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.garden, 3.6), title: 'Walled Flower Garden', sub: "Exact 1899 Plan angled polygon • Lawn, paths, sundial & roses" },

@@ -3475,8 +3475,8 @@ export function createMaterialLibrary() {
       roughness: 0.36,
       metalness: 0.08
     }),
-    signMarketSquare: new THREE.MeshStandardMaterial({
-      map: createSignTexture(['MARKET SQUARE'], {
+    signChurchStreet: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['CHURCH STREET'], {
         w: 512, h: 112, bg: '#f2eee4', border: '#2e2b27',
         textColor: '#1f1d1a', fontMain: 'bold 46px Georgia, serif', weathered: true
       }),
