@@ -348,7 +348,7 @@
       const brewery = [];
       const secondary = []; // awnings, archways, yards
 
-      // 1. Market Hall (core brick block + 3-sided veranda awning)
+      // 1. Market House (core brick block + 3-sided veranda awning)
       const mh = MARKET_HALL_LAYOUT;
       const coreW = 7.64, coreD = 6.18;
       const verW = coreW + 4.00, verD = coreD + 3.70;
@@ -359,8 +359,8 @@
         localToWorld(mh.x, mh.z, mh.rotY,  verW / 2, verD / 2),
         localToWorld(mh.x, mh.z, mh.rotY, -verW / 2, verD / 2)
       ];
-      secondary.push({ name: 'Market Hall — 3-Sided Veranda Awning', category: 'town', pts: verPts, isOutlineOnly: false });
-      town.push({ name: 'Market Hall (Core Block)', category: 'town', pts: rectPoly(mh.x, mh.z, mh.rotY, coreW, coreD) });
+      secondary.push({ name: 'Market House — 3-Sided Veranda Awning', category: 'town', pts: verPts, isOutlineOnly: false });
+      town.push({ name: 'Market House (Core Block)', category: 'town', pts: rectPoly(mh.x, mh.z, mh.rotY, coreW, coreD) });
 
       // 2. Commercial Hotel (exact obtuse trapezoidal Duke Street footprint from buildBankBuilding / OSM 199258317!)
       {
@@ -805,7 +805,7 @@
         // Draw 3D mask in red
         c3.fillStyle = '#ef4444';
         for (const b of active3dPolys) { tracePoly(c3, b.pts); c3.fill(); }
-        // Include Market Hall awning in 3D mask for faithful comparison with OSM roof!
+        // Include Market House awning in 3D mask for faithful comparison with OSM roof!
         for (const s of activeSecondary) {
           if (s.name.includes('Awning') || s.name.includes('Shed')) { tracePoly(c3, s.pts); c3.fill(); }
         }
@@ -873,7 +873,7 @@
           ctx.restore();
         }
 
-        // 2. Secondary 3D footprints (Market Hall awning, Lion Archway, Flower Garden, Harris Stable Shed)
+        // 2. Secondary 3D footprints (Market House awning, Lion Archway, Flower Garden, Harris Stable Shed)
         ctx.save();
         for (const s of activeSecondary) {
           tracePoly(ctx, s.pts);
@@ -951,7 +951,7 @@
 
         // Key 3D landmark labels
         const shortNames = {
-          'Market Hall (Core Block)': 'Market Hall',
+          'Market House (Core Block)': 'Market House',
           'Commercial Hotel (The Wheatsheaf / Lloyds)': 'Commercial Hotel',
           'Post Office (24 Market Sq)': 'Post Office',
           'The Gables & W. M. Harris': 'Tudor / W.M. Harris',

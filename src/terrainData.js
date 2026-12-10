@@ -1,11 +1,11 @@
 // Official UK Environment Agency 1m Bare-Earth LiDAR Composite DTM (OGL v3.0)
 // Extracted for Princes Risborough Market Square & surrounds (BNG E 480540..480960, N 203300..203720)
-// Smoothed (sigma = 2.5m) onto a 4m grid relative to Princes Risborough Market Hall (108.28 m AOD).
+// Smoothed (sigma = 2.5m) onto a 4m grid relative to Princes Risborough Market House (108.28 m AOD).
 // Vertical units stored as integer centimeters for compact loading & 1cm precision.
 
 export const TERRAIN_META = {
   source: "Environment Agency LiDAR Composite DTM 1m (OGL v3.0)",
-  anchorName: "Princes Risborough Market Hall",
+  anchorName: "Princes Risborough Market House",
   anchorAOD: 108.283,
   anchorWorldXZ: [-2.04, 0.255],
   minX: -192,
@@ -417,7 +417,7 @@ const HEIGHTS_CM = new Int16Array([
 ]);
 
 /**
- * Smooth bilinear bare-earth terrain height (in world meters, relative to Market Hall = 0.00 m).
+ * Smooth bilinear bare-earth terrain height (in world meters, relative to Market House = 0.00 m).
  * Clamps cleanly at the outer 384m x 384m map boundary.
  */
 export function getTerrainHeight(wx, wz) {

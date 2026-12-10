@@ -423,28 +423,108 @@ function createHerringboneBrickSet(seed = 509) {
 // 6C. Arched Edwardian Harness Maker Signboard over the Trap Entrance (exact archival photograph!)
 //     Line 1 curved UPWARD ("W. M. HARRIS."), Line 2 straight ("HARNESS MAKER"), Line 3 curved DOWNWARD ("HORSES & TRAPS FOR HIRE.")
 function createHarnessMakerSignTex() {
-  const W = 512, H = 280;
+  const W = 1024, H = 700;
   const c = createCanvas(W, H);
   const ctx = c.getContext('2d');
+  const rand = seededRand(1908);
 
-  // Weathered warm cream/plaster archival signboard
-  ctx.fillStyle = '#e5dcc8';
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#3a3026';
-  ctx.lineWidth = 5;
-  ctx.strokeRect(6, 6, W - 12, H - 12);
+  // 1. Weathered pale-cream/stone-grey painted vertical tongue-and-groove wooden planks (exact match to historic photo!)
+  const numPlanks = 16;
+  const plankW = W / numPlanks;
+  for (let i = 0; i < numPlanks; i++) {
+    const px = i * plankW;
+    const tone = (rand() - 0.5) * 14;
+    const r = Math.round(208 + tone);
+    const g = Math.round(199 + tone * 0.95);
+    const b = Math.round(181 + tone * 0.85);
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.fillRect(px, 0, plankW + 1, H);
 
-  ctx.fillStyle = '#201a15';
-  ctx.textAlign = 'center';
-  ctx.textBaseline = 'middle';
+    // Subtle vertical wood-grain streaks inside each painted plank
+    for (let s = 0; s < 14; s++) {
+      const gx = px + rand() * plankW;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(65,55,44,0.045)' : 'rgba(255,250,240,0.05)';
+      ctx.fillRect(gx, 0, 1 + rand() * 2.2, H);
+    }
 
-  // Helper to render crisp curved serif text along an arc (upward arch or downward smile curve)
-  const drawArcText = (text, radius, centerY, totalAngle, font, upward = true) => {
+    // Crisp vertical V-groove plank seam (slightly deeper shadow + subtle highlight edge)
+    if (i > 0) {
+      const isCenterSeam = i === numPlanks / 2;
+      ctx.fillStyle = isCenterSeam ? 'rgba(32,26,20,0.52)' : 'rgba(42,35,28,0.38)';
+      ctx.fillRect(px - (isCenterSeam ? 2.5 : 1.5), 0, isCenterSeam ? 4.5 : 3, H);
+      ctx.fillStyle = 'rgba(248,242,230,0.22)';
+      ctx.fillRect(px + (isCenterSeam ? 2 : 1.5), 0, 2, H);
+    }
+  }
+
+  // Subtle horizontal rail shadow near very top & bottom edges of the vertical plank board
+  const topGrad = ctx.createLinearGradient(0, 0, 0, 56);
+  topGrad.addColorStop(0, 'rgba(30,24,18,0.42)');
+  topGrad.addColorStop(1, 'rgba(30,24,18,0.0)');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(0, 0, W, 56);
+
+  const botGrad = ctx.createLinearGradient(0, H - 36, 0, H);
+  botGrad.addColorStop(0, 'rgba(30,24,18,0.0)');
+  botGrad.addColorStop(1, 'rgba(30,24,18,0.26)');
+  ctx.fillStyle = botGrad;
+  ctx.fillRect(0, H - 36, W, 36);
+
+  // Dark recessed upper corner triangular spandrels behind the arched/diagonal corner braces (exact photo framing!)
+  const braceDropY = 235;
+  const braceInsetX = 245;
+  ctx.fillStyle = '#2b241d';
+  ctx.beginPath();
+  ctx.moveTo(0, 0);
+  ctx.lineTo(braceInsetX, 0);
+  ctx.lineTo(0, braceDropY);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.beginPath();
+  ctx.moveTo(W, 0);
+  ctx.lineTo(W - braceInsetX, 0);
+  ctx.lineTo(W, braceDropY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Subtle curved arch shadow hugging the inner underside of the corner braces & top rail
+  ctx.save();
+  ctx.strokeStyle = 'rgba(30,24,18,0.24)';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.moveTo(0, braceDropY + 8);
+  ctx.quadraticCurveTo(W / 2, -38, W, braceDropY + 8);
+  ctx.stroke();
+  ctx.restore();
+
+  // Helper: proportional-width curved Victorian signwriting along an arc (so narrow chars like "." & "I" space naturally!)
+  const drawProportionalArcText = (text, radius, centerY, font, {
+    upward = true,
+    scaleX = 1.0,
+    letterSpacing = 2,
+    yStretch = 1.0
+  } = {}) => {
     ctx.font = font;
-    const n = text.length;
-    for (let i = 0; i < n; i++) {
-      const t = n === 1 ? 0 : (i / (n - 1)) - 0.5;
-      const ang = t * totalAngle;
+    ctx.fillStyle = '#1d1814';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+
+    const chars = [...text];
+    const widths = chars.map((ch) => {
+      const w = ctx.measureText(ch).width * scaleX;
+      return ch === '.' ? Math.max(w * 0.72, 16) : w;
+    });
+    const totalArc = widths.reduce((sum, w) => sum + w, 0) + letterSpacing * Math.max(0, chars.length - 1);
+    const totalAngle = totalArc / radius;
+
+    let cursor = -totalAngle / 2;
+    for (let i = 0; i < chars.length; i++) {
+      const ch = chars[i];
+      const charAng = widths[i] / radius;
+      const ang = cursor + charAng / 2;
+      cursor += charAng + letterSpacing / radius;
+
       ctx.save();
       if (upward) {
         ctx.translate(W / 2 + Math.sin(ang) * radius, centerY - Math.cos(ang) * radius);
@@ -453,27 +533,160 @@ function createHarnessMakerSignTex() {
         ctx.translate(W / 2 + Math.sin(ang) * radius, centerY + Math.cos(ang) * radius);
         ctx.rotate(-ang);
       }
-      ctx.fillText(text[i], 0, 0);
+      ctx.scale(scaleX, yStretch);
+      // Slight double-pass paint edge for crisp heavy Victorian hand-painted slab lettering
+      ctx.fillText(ch, 0, 0);
+      ctx.fillText(ch, 0.8, 0.4);
       ctx.restore();
     }
   };
 
-  // Line 1: Curved UPWARD ("W. M. HARRIS.")
-  drawArcText('W. M. HARRIS.', 245, 298, 1.08, 'bold 40px Georgia, serif', true);
+  // Line 1: Bold heavy arched "W.M.HARRIS." curving dramatically up beneath the braced timber arch!
+  drawProportionalArcText(
+    'W.M.HARRIS.',
+    440,
+    558,
+    '900 124px Rockwell, "Clarendon", Georgia, serif',
+    { upward: true, scaleX: 1.00, letterSpacing: 5, yStretch: 1.06 }
+  );
 
-  // Line 2: Straight horizontal across center ("HARNESS MAKER")
-  ctx.font = 'bold 34px Georgia, serif';
-  ctx.fillText('HARNESS MAKER', W / 2, 134);
+  // Line 2: Bold horizontal straight "HARNESS MAKER." centered tightly across the mid-panel!
+  ctx.save();
+  ctx.font = '900 72px Rockwell, "Clarendon", Georgia, serif';
+  ctx.fillStyle = '#1d1814';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.translate(W / 2, 386);
+  ctx.scale(0.95, 1.08);
+  ctx.fillText('HARNESS MAKER', 0, 0);
+  ctx.fillText('HARNESS MAKER', 0.8, 0.4);
+  ctx.restore();
 
-  // Line 3: Curved DOWNWARD the other way ("HORSES & TRAPS FOR HIRE.")
-  drawArcText('HORSES & TRAPS FOR HIRE.', 295, -56, 1.18, 'bold 24px Georgia, serif', false);
+  // Line 3: Bold deeply curved downward "HORSES & TRAPS FOR HIRE." sweeping across the lower half!
+  drawProportionalArcText(
+    'HORSES & TRAPS FOR HIRE.',
+    525,
+    88,
+    '900 72px Rockwell, "Clarendon", "Arial Narrow", Georgia, serif',
+    { upward: false, scaleX: 0.78, letterSpacing: 3, yStretch: 1.12 }
+  );
 
-  // Light Edwardian patina & grain
-  const rand = seededRand(1908);
-  for (let i = 0; i < 1100; i++) {
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(60,48,36,0.07)' : 'rgba(255,250,240,0.08)';
+  // Subtle Edwardian weathering & plank-seam bleed over lettering so paint sits genuinely on the timber boards
+  for (let i = 1; i < numPlanks; i++) {
+    const px = i * plankW;
+    ctx.fillStyle = 'rgba(28,22,16,0.22)';
+    ctx.fillRect(px - 1, 0, 2, H);
+  }
+  for (let i = 0; i < 2400; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(55,45,35,0.06)' : 'rgba(245,238,224,0.065)';
     ctx.fillRect(rand() * W, rand() * H, 3, 2);
   }
+
+  return configureTex(c, 1, 1, true);
+}
+
+// 6F. Authentic Victorian White Vitreous Enamel Post Office Plate ("POST OFFICE / FOR / MONEY ORDER, SAVINGS BANK / PARCEL POST, TELEGRAPH / INSURANCE AND ANNUITY BUSINESS")
+function createPostOfficeNoticeTex() {
+  const W = 1024, H = 480;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(1904);
+
+  // Crisp glossy off-white vitreous enamel ground (slightly warm cream-white, no dark box frame!)
+  ctx.fillStyle = '#f2efe6';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle top/bottom enamel edge vignette & faint age patina
+  const topV = ctx.createLinearGradient(0, 0, 0, 26);
+  topV.addColorStop(0, 'rgba(65,60,52,0.16)');
+  topV.addColorStop(1, 'rgba(65,60,52,0.0)');
+  ctx.fillStyle = topV;
+  ctx.fillRect(0, 0, W, 26);
+
+  for (let i = 0; i < 650; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(90,84,72,0.035)' : 'rgba(255,255,252,0.06)';
+    ctx.fillRect(rand() * W, rand() * H, 2 + rand() * 4, 2 + rand() * 3);
+  }
+
+  const ink = '#171715';
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Helper: draw bold Victorian grotesque sans-serif with custom tracking & maxW fit
+  const drawTrackedSans = (text, cx, y, font, { scaleX = 1.0, scaleY = 1.0, tracking = 0, maxW = W - 44 } = {}) => {
+    ctx.save();
+    ctx.font = font;
+    const chars = [...text];
+    const widths = chars.map((ch) => ctx.measureText(ch).width);
+    const rawW = widths.reduce((a, b) => a + b, 0) + tracking * Math.max(0, chars.length - 1);
+    let sx = scaleX;
+    if (rawW * sx > maxW) sx = maxW / rawW;
+
+    ctx.translate(cx, y);
+    ctx.scale(sx, scaleY);
+    let x = -rawW / 2;
+    for (let i = 0; i < chars.length; i++) {
+      ctx.fillText(chars[i], x + widths[i] / 2, 0);
+      x += widths[i] + tracking;
+    }
+    ctx.restore();
+  };
+
+  // Line 1: Huge wide-tracked bold sans-serif "POST OFFICE"
+  drawTrackedSans('POST OFFICE', W / 2, 82, '900 112px "Arial Black", "Helvetica Neue", Arial, sans-serif', {
+    scaleX: 1.04, scaleY: 1.02, tracking: 10, maxW: W - 44
+  });
+
+  // Line 2: Small wide-spaced "FOR"
+  drawTrackedSans('FOR', W / 2, 162, '900 36px "Helvetica Neue", Arial, sans-serif', {
+    scaleX: 1.12, scaleY: 0.96, tracking: 24, maxW: 240
+  });
+
+  // Line 3: Bold condensed "MONEY ORDER, SAVINGS BANK"
+  drawTrackedSans('MONEY ORDER ,  SAVINGS BANK', W / 2, 232, '900 68px "Arial Narrow", "Helvetica Neue", Impact, Arial, sans-serif', {
+    scaleX: 0.88, scaleY: 1.04, tracking: 1.5, maxW: W - 36
+  });
+
+  // Line 4: Larger bold condensed "PARCEL POST, TELEGRAPH"
+  drawTrackedSans('PARCEL POST ,  TELEGRAPH', W / 2, 326, '900 84px "Arial Narrow", "Helvetica Neue", Impact, Arial, sans-serif', {
+    scaleX: 0.86, scaleY: 1.06, tracking: 2, maxW: W - 36
+  });
+
+  // Line 5: "INSURANCE" + small "AND" + "ANNUITY BUSINESS"
+  {
+    const y5 = 420;
+    drawTrackedSans('INSURANCE', 190, y5, '900 68px "Arial Narrow", "Helvetica Neue", Arial, sans-serif', {
+      scaleX: 0.82, scaleY: 1.04, tracking: 1, maxW: 345
+    });
+    drawTrackedSans('AND', 402, y5 + 5, '900 30px "Helvetica Neue", Arial, sans-serif', {
+      scaleX: 0.95, scaleY: 0.98, tracking: 3, maxW: 82
+    });
+    drawTrackedSans('ANNUITY BUSINESS', 725, y5, '900 68px "Arial Narrow", "Helvetica Neue", Arial, sans-serif', {
+      scaleX: 0.84, scaleY: 1.04, tracking: 1, maxW: 545
+    });
+  }
+
+  // Authentic tiny brass/rust mounting screws (top-center & bottom-center) + subtle enamel chips (matching photo!)
+  for (const [sx, sy] of [[W * 0.49, 18], [W * 0.495, H - 14]]) {
+    ctx.fillStyle = '#5e4b30';
+    ctx.beginPath();
+    ctx.arc(sx, sy, 7, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = '#9c8359';
+    ctx.beginPath();
+    ctx.arc(sx - 1.5, sy - 1.5, 3, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  // Tiny weathered enamel rust-chip beside the "T" in TELEGRAPH (just like the photo!)
+  ctx.fillStyle = '#8b734b';
+  ctx.beginPath();
+  ctx.arc(W * 0.568, 336, 9, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.fillStyle = '#dfd9cc';
+  ctx.beginPath();
+  ctx.arc(W * 0.568, 336, 5, 0, Math.PI * 2);
+  ctx.fill();
 
   return configureTex(c, 1, 1, true);
 }
@@ -1591,7 +1804,7 @@ function createWisteriaBlossomTex(seed = 966) {
   return tex;
 }
 
-// 11. Market Hall Clock Face Texture
+// 11. Market House Clock Face Texture
 function createClockFaceTex() {
   const S = 512;
   const c = createCanvas(S, S);
@@ -1971,7 +2184,272 @@ function createBreweryGableSignTex() {
   return tex;
 }
 
-// 13. Public Notice Poster (for Market Hall brick piers)
+// 13C. Carved Limestone Square Oculus Date-Stone Face Texture (for Lion Brewery Archway round oculus!)
+// Matches the archival close-up photo: pale weathered limestone square plaque with recessed bevel frame,
+// circular inner moulded chamfer around the open round hole, and carved spandrel corner numerals (1 8 / 4 0).
+function createArchOculusFaceTex() {
+  const S = 512;
+  const c = createCanvas(S, S);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(1840);
+  const cx = S / 2, cy = S / 2;
+  const holeR = S * (0.35 / 0.98); // exact ratio of oculusR (0.35) to frameW (0.98)
+
+  // Clear to transparent, then draw weathered pale limestone square with circular hole punched cleanly out
+  ctx.clearRect(0, 0, S, S);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(0, 0, S, S);
+  ctx.arc(cx, cy, holeR, 0, Math.PI * 2, true);
+  ctx.clip('evenodd');
+
+  // Pale weathered Buckinghamshire limestone base
+  ctx.fillStyle = '#d4cbb8';
+  ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 1800; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(90,80,66,0.065)' : 'rgba(255,250,240,0.07)';
+    ctx.fillRect(rand() * S, rand() * S, 2 + rand() * 5, 2 + rand() * 4);
+  }
+
+  // Moulded outer recessed square border bevel
+  ctx.strokeStyle = 'rgba(55,48,40,0.55)';
+  ctx.lineWidth = 10;
+  ctx.strokeRect(14, 14, S - 28, S - 28);
+  ctx.strokeStyle = 'rgba(248,244,234,0.65)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(22, 22, S - 44, S - 44);
+
+  // Moulded concentric stone ring bevel hugging the circular oculus
+  ctx.strokeStyle = 'rgba(65,58,48,0.48)';
+  ctx.lineWidth = 14;
+  ctx.beginPath();
+  ctx.arc(cx, cy, holeR + 10, 0, Math.PI * 2);
+  ctx.stroke();
+  ctx.strokeStyle = 'rgba(250,246,238,0.55)';
+  ctx.lineWidth = 5;
+  ctx.beginPath();
+  ctx.arc(cx, cy, holeR + 19, 0, Math.PI * 2);
+  ctx.stroke();
+
+  // Four carved relief date numerals tucked neatly into the 4 square spandrel corners ("1" "8" / "3" "8" = 1838)
+  const corners = [
+    ['1', 56, 62],
+    ['8', S - 56, 62],
+    ['3', 56, S - 56],
+    ['8', S - 56, S - 56]
+  ];
+  ctx.font = '900 44px Georgia, "Times New Roman", serif';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  for (const [ch, x, y] of corners) {
+    // Deep recessed carved shadow + pale stone highlight lip
+    ctx.fillStyle = 'rgba(42,36,30,0.78)';
+    ctx.fillText(ch, x - 2, y - 2);
+    ctx.fillStyle = 'rgba(248,244,234,0.75)';
+    ctx.fillText(ch, x + 1.5, y + 1.5);
+    ctx.fillStyle = '#52493e';
+    ctx.fillText(ch, x, y);
+  }
+
+  ctx.restore();
+  return configureTex(c, 1, 1, true);
+}
+
+// 13D. Dark Weathered Molded Horizontal Brewery Arch Signboard (directly beneath the round oculus in archival photo!)
+function createArchFriezeSignTex() {
+  const W = 1024, H = 200;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(19142);
+
+  // Dark weathered charcoal-slate painted signboard panel (high contrast against the pale limestone oculus above!)
+  ctx.fillStyle = '#33312d';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle horizontal weathered timber/slate mottling & aged rain streaks
+  for (let i = 0; i < 2200; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(20,18,16,0.14)' : 'rgba(180,172,154,0.06)';
+    ctx.fillRect(rand() * W, rand() * H, 4 + rand() * 14, 1 + rand() * 3);
+  }
+
+  // Recessed inner bevel shadow from the surrounding 3D moulded frame
+  const topGrad = ctx.createLinearGradient(0, 0, 0, 26);
+  topGrad.addColorStop(0, 'rgba(10,10,8,0.68)');
+  topGrad.addColorStop(1, 'rgba(10,10,8,0.0)');
+  ctx.fillStyle = topGrad;
+  ctx.fillRect(0, 0, W, 26);
+
+  ctx.strokeStyle = 'rgba(195,186,166,0.32)';
+  ctx.lineWidth = 4;
+  ctx.strokeRect(12, 12, W - 24, H - 24);
+
+  // Weathered raised/gilt Victorian brewery lettering across the dark panel
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.font = 'bold 64px Georgia, "Times New Roman", serif';
+  ctx.fillStyle = 'rgba(12,11,10,0.72)';
+  ctx.fillText('THE LION BREWERY', W / 2 + 3, 78 + 3);
+  ctx.fillStyle = '#cfc5ae';
+  ctx.fillText('THE LION BREWERY', W / 2, 78);
+
+  ctx.font = '600 32px Georgia, "Times New Roman", serif';
+  ctx.fillStyle = 'rgba(12,11,10,0.65)';
+  ctx.fillText('WELCH ALE BREWERY, LIMITED', W / 2 + 2, 146 + 2);
+  ctx.fillStyle = '#b4aa93';
+  ctx.fillText('WELCH ALE BREWERY, LIMITED', W / 2, 146);
+
+  // Subtle weathered distressing across the lettering so it reads authentically historic
+  for (let i = 0; i < 700; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(46,44,40,0.22)' : 'rgba(210,202,184,0.07)';
+    ctx.fillRect(rand() * W, rand() * H, 3 + rand() * 6, 2 + rand() * 4);
+  }
+
+  return configureTex(c, 1, 1, true);
+}
+
+// 13B. Authentic September 1905 West Wycombe Farm Stock Auction Broadsheet Poster (for Market House brick piers!)
+// Matches the exact Edwardian letterpress wood-type hierarchy & stacked "24 [head of / SHORTHORN] CATTLE" layout in the archival photo.
+function createMarketHallAuctionPosterTex(seed = 1905) {
+  const W = 512, H = 768;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(seed);
+
+  // Off-white weathered Edwardian newsprint / poster paper stock (clean pasted sheet, no heavy black frame)
+  ctx.fillStyle = '#ebe5d6';
+  ctx.fillRect(0, 0, W, H);
+
+  // Subtle paper fiber mottling, light vertical/horizontal paste creases & edge toning
+  for (let i = 0; i < 1600; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(95,82,62,0.045)' : 'rgba(255,252,244,0.06)';
+    ctx.fillRect(rand() * W, rand() * H, 2 + rand() * 4, 2 + rand() * 3);
+  }
+  // Subtle aged paper vignette along outer edges
+  const edgeShade = ctx.createRadialGradient(W / 2, H / 2, W * 0.34, W / 2, H / 2, H * 0.62);
+  edgeShade.addColorStop(0, 'rgba(0,0,0,0)');
+  edgeShade.addColorStop(1, 'rgba(72,60,44,0.16)');
+  ctx.fillStyle = edgeShade;
+  ctx.fillRect(0, 0, W, H);
+
+  // Faint horizontal fold crease across mid-sheet
+  ctx.fillStyle = 'rgba(70,58,44,0.08)';
+  ctx.fillRect(0, H * 0.49, W, 2);
+  ctx.fillStyle = 'rgba(255,252,245,0.14)';
+  ctx.fillRect(0, H * 0.49 + 2, W, 2);
+
+  const ink = '#191613';
+  ctx.fillStyle = ink;
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+
+  // Helper: draw crisp condensed/stretched letterpress line fitted neatly within maxW
+  const drawScaledLine = (text, x, y, font, { scaleX = 1.0, scaleY = 1.0, maxW = W - 48, doubleInk = false } = {}) => {
+    ctx.save();
+    ctx.font = font;
+    const rawW = ctx.measureText(text).width || 1;
+    let sx = scaleX;
+    if (rawW * sx > maxW) sx = maxW / rawW;
+    ctx.translate(x, y);
+    ctx.scale(sx, scaleY);
+    ctx.fillText(text, 0, 0);
+    if (doubleInk) ctx.fillText(text, 0.7, 0.3);
+    ctx.restore();
+  };
+
+  // Helper: small Victorian printer's ornamental rule
+  const drawRule = (y, halfW = 120, thick = 2) => {
+    ctx.fillStyle = '#2a241e';
+    ctx.fillRect(W / 2 - halfW, y - thick / 2, halfW * 2, thick);
+    ctx.beginPath();
+    ctx.arc(W / 2, y, thick * 1.35, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = ink;
+  };
+
+  // Line 1: Top compact bold condensed farm heading
+  drawScaledLine('FILLINGDON AND CHIPPS FARMS', W / 2, 46, '900 26px "Impact", "Arial Narrow", Georgia, sans-serif', {
+    scaleX: 0.92, scaleY: 1.05, maxW: W - 52
+  });
+
+  // Line 2: Massive heavy ultra-bold block capitals "WEST WYCOMBE"
+  drawScaledLine('WEST WYCOMBE', W / 2, 102, '900 62px "Impact", "Arial Black", "Rockwell", sans-serif', {
+    scaleX: 0.96, scaleY: 1.06, maxW: W - 42, doubleInk: true
+  });
+
+  // Fine printer's rule + Date line
+  drawRule(146, 130, 2);
+  drawScaledLine('Monday, September 25th, 1905', W / 2, 174, 'italic 700 25px Georgia, "Times New Roman", serif', {
+    scaleX: 0.98, maxW: W - 64
+  });
+
+  // Line 4: HUGE tall condensed wood-type headline "FARMING STOCK"
+  drawScaledLine('FARMING STOCK', W / 2, 244, '900 84px "Impact", "Arial Narrow", "Rockwell", sans-serif', {
+    scaleX: 0.80, scaleY: 1.18, maxW: W - 38, doubleInk: true
+  });
+
+  // Line 5: Bold condensed "10 YOUNG CART HORSES"
+  drawScaledLine('10 YOUNG CART HORSES', W / 2, 320, '900 48px "Impact", "Arial Narrow", Georgia, sans-serif', {
+    scaleX: 0.86, scaleY: 1.10, maxW: W - 48, doubleInk: true
+  });
+
+  // Line 6: Iconic Edwardian stacked letterpress row: HUGE "24" | stacked "head of / SHORTHORN" | HUGE "CATTLE"
+  {
+    const rowY = 398;
+    // Left: HUGE tall condensed "24"
+    drawScaledLine('24', 86, rowY + 2, '900 88px "Impact", "Arial Narrow", sans-serif', {
+      scaleX: 0.82, scaleY: 1.12, maxW: 112, doubleInk: true
+    });
+    // Center-top: small serif italic "head of"
+    drawScaledLine('head of', 216, rowY - 24, 'italic 700 23px Georgia, "Times New Roman", serif', {
+      scaleX: 0.98, maxW: 130
+    });
+    // Center-bottom: bold condensed "SHORTHORN"
+    drawScaledLine('SHORTHORN', 216, rowY + 18, '900 35px "Impact", "Arial Narrow", sans-serif', {
+      scaleX: 0.74, scaleY: 1.12, maxW: 136, doubleInk: true
+    });
+    // Right: HUGE tall condensed "CATTLE"
+    drawScaledLine('CATTLE', 384, rowY + 2, '900 86px "Impact", "Arial Narrow", sans-serif', {
+      scaleX: 0.72, scaleY: 1.12, maxW: 186, doubleInk: true
+    });
+  }
+
+  // Line 7: Fine Victorian serif body line "6 sows with litters in pig, 100 head of poultry,"
+  drawScaledLine('6 sows with litters in pig, 100 head of poultry,', W / 2, 466, '700 22px Georgia, "Times New Roman", serif', {
+    scaleX: 0.94, maxW: W - 46
+  });
+
+  // Line 8: "Collection of" (small italic) + bold condensed "AGRICULTURAL IMPLEMENTS."
+  drawScaledLine('Collection of', W / 2, 498, 'italic 700 20px Georgia, "Times New Roman", serif', {
+    scaleX: 1.0, maxW: W - 90
+  });
+  drawScaledLine('AGRICULTURAL IMPLEMENTS.', W / 2, 534, '900 38px "Impact", "Arial Narrow", sans-serif', {
+    scaleX: 0.84, scaleY: 1.06, maxW: W - 46, doubleInk: true
+  });
+
+  // Printer's divider rule + Sale time
+  drawRule(572, 90, 2);
+  drawScaledLine("Sale at 12.30 o'clock", W / 2, 608, '700 28px Georgia, "Times New Roman", serif', {
+    scaleX: 0.96, maxW: W - 70
+  });
+
+  // Auctioneers: small "Messrs." + huge tall bold condensed "FRANKLIN & JONES"
+  drawScaledLine('Messrs.', W / 2, 644, 'italic 700 21px Georgia, "Times New Roman", serif', {
+    scaleX: 1.0, maxW: 160
+  });
+  drawScaledLine('FRANKLIN & JONES', W / 2, 692, '900 64px "Impact", "Arial Narrow", "Rockwell", sans-serif', {
+    scaleX: 0.80, scaleY: 1.15, maxW: W - 42, doubleInk: true
+  });
+
+  // Subtle ink-bleed speckles & weathered dust over the printed sheet
+  for (let i = 0; i < 420; i++) {
+    ctx.fillStyle = rand() > 0.45 ? 'rgba(235,228,212,0.18)' : 'rgba(65,54,40,0.07)';
+    ctx.fillRect(rand() * W, rand() * H, 2 + rand() * 3, 1 + rand() * 2);
+  }
+
+  return configureTex(c, 1, 1, true);
+}
+
+// 13. Public Notice Poster (for Lion Arch pier notice)
 function createNoticePosterTex(seed = 808) {
   const c = createCanvas(256, 360);
   const ctx = c.getContext('2d');
@@ -2741,6 +3219,10 @@ export function createMaterialLibrary() {
       map: createNoticePosterTex(808),
       roughness: 0.9
     }),
+    marketHallPoster: new THREE.MeshStandardMaterial({
+      map: createMarketHallAuctionPosterTex(1905),
+      roughness: 0.92
+    }),
     signArchPlaque: new THREE.MeshStandardMaterial({
       map: createSignTexture(['LION BREWERY', 'EST. 1840'], {
         w: 512, h: 512, bg: '#e9e1cf', border: '#6e5e4b',
@@ -2749,11 +3231,16 @@ export function createMaterialLibrary() {
       roughness: 0.82
     }),
     signArchFrieze: new THREE.MeshStandardMaterial({
-      map: createSignTexture(['WELCH ALE BREWERY LTD  •  LION BREWERY'], {
-        w: 1024, h: 160, bg: '#c5b89e', border: '#5c4e3d',
-        textColor: '#2d2118', fontMain: 'bold 34px Georgia, serif'
-      }),
-      roughness: 0.86
+      map: createArchFriezeSignTex(),
+      roughness: 0.88,
+      metalness: 0.04
+    }),
+    archOculusFace: new THREE.MeshStandardMaterial({
+      map: createArchOculusFaceTex(),
+      transparent: true,
+      alphaTest: 0.25,
+      roughness: 0.86,
+      metalness: 0.02
     }),
     signBreweryGable: new THREE.MeshStandardMaterial({
       map: createBreweryGableSignTex(),
@@ -2797,11 +3284,9 @@ export function createMaterialLibrary() {
       metalness: 0.1
     }),
     signPostOfficeNotice: new THREE.MeshStandardMaterial({
-      map: createSignTexture(['POST OFFICE', 'HOURS OF BUSINESS'], {
-        w: 256, h: 160, bg: '#eee8d8', border: '#2e2924',
-        textColor: '#221d18', fontMain: 'bold 26px Georgia, serif', fontSub: '600 18px Georgia, serif', weathered: true
-      }),
-      roughness: 0.85
+      map: createPostOfficeNoticeTex(),
+      roughness: 0.36,
+      metalness: 0.08
     }),
     signMarketSquare: new THREE.MeshStandardMaterial({
       map: createSignTexture(['MARKET SQUARE'], {

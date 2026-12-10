@@ -103,7 +103,7 @@ const allGasLights = [];
 // ASSEMBLE HISTORIC PRINCES RISBOROUGH (Aligned to 1910s OS Map & Photos!)
 // =========================================================================
 
-// 1. Princes Risborough Market Hall (Map Ref 509) — freestanding in Market Square (reference 0.00m terrain elevation)
+// 1. Princes Risborough Market House (Map Ref 509) — freestanding in Market Square (reference 0.00m terrain elevation)
 const marketHall = buildMarketHall(mats, colliders);
 marketHall.group.position.set(
   MARKET_HALL_LAYOUT.x,
@@ -177,7 +177,7 @@ const stPolyPin = (poly, y) => {
 };
 
 const SURVEY_PINS = [
-  { pos: new THREE.Vector3(MARKET_HALL_LAYOUT.x, 10.6, MARKET_HALL_LAYOUT.z), title: 'Market Hall (Ref 509)', sub: 'Brick arcade, veranda & bell cupola' },
+  { pos: new THREE.Vector3(MARKET_HALL_LAYOUT.x, 10.6, MARKET_HALL_LAYOUT.z), title: 'Market House (Ref 509)', sub: 'Brick arcade, veranda & bell cupola' },
   { pos: archToWorld(LION_ARCH_LOCAL.lx, 8.1, LION_ARCH_LOCAL.lz), title: 'Lion Brewery Entrance Arch', sub: 'Red brick arch, red terra cotta lion & solid panelled doors' },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.residence, 12.2), title: "Manager's Residence (3 fls)", sub: "Rotated flush with Market Place • South 1st-fl balcony & side bay" },
   { pos: archPolyPin(BREWERY_PLAN_POLYS.garden, 3.6), title: 'Walled Flower Garden', sub: "Exact 1899 Plan angled polygon • Lawn, paths, sundial & roses" },
@@ -193,7 +193,7 @@ const SURVEY_PINS = [
   { pos: stPolyPin(STABLES_PLAN_POLYS.mensRoom, 4.8), title: "p: Men's / Harness Room", sub: "Chamfered 1-story room at Lot Two Back Lane entrance" },
   { pos: stPolyPin(STABLES_PLAN_POLYS.storeRoom, 7.2), title: 'Cart Shed & Corner Store Room', sub: "Two-division sliding-door Cart Shed + Store Room (Loft)" },
   { pos: stPolyPin(STABLES_PLAN_POLYS.coopersShop, 6.2), title: 'o: Sugar, Open, Coopers & Dray Sheds', sub: "Exact 1899 Plan bay order • Curved Yard wall & Grass Garden" },
-  { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 21.6 + getTerrainHeight(MALTHOUSE_LAYOUT.kilnWorld.x, MALTHOUSE_LAYOUT.kilnWorld.z), MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & wind cowl' },
+  { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 23.0 + getTerrainHeight(MALTHOUSE_LAYOUT.kilnWorld.x, MALTHOUSE_LAYOUT.kilnWorld.z), MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & octagonal louvred cupola' },
   { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6 + getTerrainHeight(SQUARE_BUILDINGS.bank.x, SQUARE_BUILDINGS.bank.z), SQUARE_BUILDINGS.bank.z), title: 'Commercial Hotel (George & Dragon)', sub: 'NW corner of Market Square & Duke Street' }
 ];
 
@@ -310,7 +310,7 @@ function drawMinimap() {
     mmCtx.restore();
   };
 
-  // Market Hall (509)
+  // Market House (509)
   drawRectWorld(MARKET_HALL_LAYOUT.x, MARKET_HALL_LAYOUT.z, MARKET_HALL_LAYOUT.verW, MARKET_HALL_LAYOUT.verD, MARKET_HALL_LAYOUT.rotY, '#e5b262');
 
   // NW Market Square (Bank, Bank Link, Stratfords Tudor House, The Old Vicarage, Radhuni) — exact OSM footprints!

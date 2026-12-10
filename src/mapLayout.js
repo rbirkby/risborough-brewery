@@ -2,13 +2,13 @@
 // Derived directly from the Princes Risborough 25-inch OS Map (1024 x 446 px crop).
 //
 // Scale verification (0.255 m/px):
-//   - Market Hall (Ref 509): 36.9 x 31.8 px -> 9.4 m x 8.1 m (exact match to veranda footprint)
+//   - Market House (Ref 509): 36.9 x 31.8 px -> 9.4 m x 8.1 m (exact match to veranda footprint)
 //   - Lion Brewery Archway span: 29.0 px -> 7.4 m (exact match between Brewery House & Cottages)
 //   - Brewery Plot (Ref 441) Market Sq to Back Lane: 305 px -> 77.8 m (exact match to 1914 survey)
 //
 // World coordinate system (Three.js):
 //   +X = East, -X = West, -Z = North, +Z = South
-//   Origin (0, 0) corresponds to map pixel (450, 262) in Market Square beside Market Hall.
+//   Origin (0, 0) corresponds to map pixel (450, 262) in Market Square beside Market House.
 
 export const MAP_WIDTH_PX = 1024;
 export const MAP_HEIGHT_PX = 446;
@@ -31,7 +31,7 @@ export function worldToMapPx(wx, wz) {
 }
 
 // Modern OpenStreetMap Market Square survey (716 x 728 px, true North up, 0.096 m/px)
-// Anchored to Market Hall center (-2.04, 0.255) so all Market Square buildings match exact modern sizes & positions
+// Anchored to Market House center (-2.04, 0.255) so all Market Square buildings match exact modern sizes & positions
 // while preserving the untouched 1899 Lion Brewery & Duke Street East frontage on the right.
 export const OSM_SCALE = 0.096;
 export function osmToWorld(ox, oy) {

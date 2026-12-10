@@ -715,11 +715,12 @@ function buildMalthouse(mats) {
     kilnGroup.add(band);
   }
 
-  // Tall, steeply pointed conical aged clay-tile Malt Kiln roof (~68° pitch sweeping smoothly into the oast cowl!)
-  const kilnRoofH = 10.4;
-  const kilnRoofMat = mats.makeTiledMat(mats.sets.clayTile, 6.5, 4.8, 0.84, 0.055);
+  // Tall, steeply pointed conical aged clay-tile Malt Kiln roof (~69° pitch rising cleanly into the octagonal louvred cupola!)
+  const kilnRoofH = 9.0;
+  const kilnRoofTopR = 1.42;
+  const kilnRoofMat = mats.makeTiledMat(mats.sets.clayTile, 6.5, 4.4, 0.84, 0.055);
   const kilnRoof = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.72, kilnR + 0.42, kilnRoofH, 32),
+    new THREE.CylinderGeometry(kilnRoofTopR, kilnR + 0.42, kilnRoofH, 32),
     kilnRoofMat
   );
   kilnRoof.position.set(0, kilnH + kilnRoofH / 2 - 0.10, 0);
@@ -727,33 +728,144 @@ function buildMalthouse(mats) {
   kilnRoof.receiveShadow = true;
   kilnGroup.add(kilnRoof);
 
-  // Rotating White Wooden Oast Wind Cowl atop the tall pointed Kiln!
+  // AUTHENTIC OCTAGONAL LOUVRED TIMBER MALT-KILN CUPOLA, FACETED LEAD ROOF CAP, BALL FINIAL & WEATHERVANE
+  // (Exact match to archival close-up photo of the Princes Risborough Malthouse Kiln!)
+  const cupola = new THREE.Group();
+  cupola.position.set(0, kilnH + kilnRoofH - 0.10, 0);
+
+  const cupR = 1.38; // circumradius of octagon
+  const cupH = 2.40;
+  const nSides = 8;
+  const faceW = 2 * cupR * Math.sin(Math.PI / nSides);
+  const apothem = cupR * Math.cos(Math.PI / nSides);
+  const cupTimberMat = new THREE.MeshStandardMaterial({ color: '#6b5a49', roughness: 0.86, metalness: 0.04 });
+  const cupDarkMat = new THREE.MeshStandardMaterial({ color: '#24201c', roughness: 0.90, metalness: 0.04 });
+  const cupLeadRoofMat = new THREE.MeshStandardMaterial({
+    color: '#8e9396',
+    roughness: 0.44,
+    metalness: 0.44,
+    flatShading: true
+  });
+  const finialDarkMat = new THREE.MeshStandardMaterial({ color: '#2c2d2f', roughness: 0.46, metalness: 0.58 });
+
+  // Moulded octagonal timber sill curb sitting cleanly atop the truncated tiled kiln cone
+  const baseCurb = new THREE.Mesh(new THREE.CylinderGeometry(cupR + 0.10, cupR + 0.16, 0.16, nSides), cupTimberMat);
+  baseCurb.rotation.y = Math.PI / nSides;
+  baseCurb.position.y = 0.06;
+  cupola.add(baseCurb);
+
+  // Inner dark shadowed flue core covering only the lower louvred 76% so bright sky shines straight through the open upper gallery!
+  const innerCore = new THREE.Mesh(new THREE.CylinderGeometry(cupR * 0.74, cupR * 0.78, cupH * 0.75, nSides), cupDarkMat);
+  innerCore.rotation.y = Math.PI / nSides;
+  innerCore.position.y = 0.10 + (cupH * 0.75) / 2;
+  cupola.add(innerCore);
+
+  // 8 vertical timber corner posts + 12 angled horizontal louvre slats + open top gallery transom rail on all 8 faces
+  for (let i = 0; i < nSides; i++) {
+    const cornerAng = (i / nSides) * Math.PI * 2 + Math.PI / nSides;
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.12, cupH, 0.12), cupTimberMat);
+    post.position.set(Math.sin(cornerAng) * (cupR - 0.04), cupH / 2 + 0.08, Math.cos(cornerAng) * (cupR - 0.04));
+    post.rotation.y = cornerAng;
+    cupola.add(post);
+
+    const faceAng = (i / nSides) * Math.PI * 2;
+    const faceG = new THREE.Group();
+    faceG.position.set(Math.sin(faceAng) * (apothem - 0.02), 0.10, Math.cos(faceAng) * (apothem - 0.02));
+    faceG.rotation.y = faceAng;
+
+    // 12 closely spaced horizontal angled wooden louvres across the lower 76% of the bay
+    const numLouvres = 12;
+    for (let l = 0; l < numLouvres; l++) {
+      const ly = 0.12 + (l / (numLouvres - 1)) * 1.62;
+      const slat = new THREE.Mesh(new THREE.BoxGeometry(faceW - 0.12, 0.062, 0.11), cupTimberMat);
+      slat.position.set(0, ly, 0);
+      slat.rotation.x = 0.44;
+      faceG.add(slat);
+    }
+
+    // Horizontal transom rail separating the dense louvres from the open upper ventilation gallery (daylight visible above!)
+    const transom = new THREE.Mesh(new THREE.BoxGeometry(faceW - 0.04, 0.085, 0.11), cupTimberMat);
+    transom.position.set(0, 1.84, 0);
+    faceG.add(transom);
+
+    // Subtle central short mullion post inside the open upper gallery slot (matching photo!)
+    const galleryMullion = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.44, 0.08), cupTimberMat);
+    galleryMullion.position.set(0, 2.08, 0);
+    faceG.add(galleryMullion);
+
+    cupola.add(faceG);
+  }
+
+  // Octagonal top eaves cornice plate capping the 8 corner posts
+  const topPlate = new THREE.Mesh(new THREE.CylinderGeometry(cupR + 0.08, cupR + 0.04, 0.11, nSides), cupTimberMat);
+  topPlate.rotation.y = Math.PI / nSides;
+  topPlate.position.y = cupH + 0.06;
+  cupola.add(topPlate);
+
+  // Faceted 8-sided overhanging lead/metal conical roof cap (flat-shaded facets catching sky reflection like the photo!)
+  const capH = 1.28;
+  const capR = 1.84;
+  const capTopR = 0.14;
+  const capRoof = new THREE.Mesh(new THREE.CylinderGeometry(capTopR, capR, capH, nSides, 1), cupLeadRoofMat);
+  capRoof.rotation.y = Math.PI / nSides;
+  capRoof.position.y = cupH + 0.08 + capH / 2;
+  cupola.add(capRoof);
+
+  // 8 crisp raised standing-seam hip ribs running down the octagonal roof facets
+  const hipLen = Math.hypot(capR - capTopR, capH);
+  const hipTilt = Math.atan2(capR - capTopR, capH);
+  for (let i = 0; i < nSides; i++) {
+    const a = (i / nSides) * Math.PI * 2 + Math.PI / nSides;
+    const ribG = new THREE.Group();
+    ribG.position.set(0, cupH + 0.08 + capH / 2, 0);
+    ribG.rotation.y = a;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.045, hipLen, 0.05), finialDarkMat);
+    rib.position.set(0, 0, (capR + capTopR) / 2);
+    rib.rotation.x = -hipTilt;
+    ribG.add(rib);
+    cupola.add(ribG);
+  }
+
+  // Graceful concave swept neck + bold dark Ball Finial + slender iron spire rod atop the octagonal cap
+  const finialBaseY = cupH + 0.08 + capH - 0.04;
+  const neckPts = [
+    new THREE.Vector2(0.24, 0.00),
+    new THREE.Vector2(0.15, 0.14),
+    new THREE.Vector2(0.085, 0.30),
+    new THREE.Vector2(0.065, 0.44)
+  ];
+  const neckMesh = new THREE.Mesh(new THREE.LatheGeometry(neckPts, 14), finialDarkMat);
+  neckMesh.position.y = finialBaseY;
+  cupola.add(neckMesh);
+
+  const ballFinial = new THREE.Mesh(new THREE.SphereGeometry(0.24, 16, 12), finialDarkMat);
+  ballFinial.position.y = finialBaseY + 0.62;
+  cupola.add(ballFinial);
+
+  const spireRod = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.028, 1.65, 8), finialDarkMat);
+  spireRod.position.y = finialBaseY + 0.80 + 0.825;
+  cupola.add(spireRod);
+
+  const spireTip = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.24, 8), finialDarkMat);
+  spireTip.position.y = finialBaseY + 2.52;
+  cupola.add(spireTip);
+
+  // Rotating wrought-iron arrow weathervane mounted near the top of the finial spire rod (turns gently in breeze!)
   const cowlPivot = new THREE.Group();
-  cowlPivot.position.set(0, kilnH + kilnRoofH - 0.14, 0);
+  cowlPivot.position.set(0, finialBaseY + 1.98, 0);
+  const vaneShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.96, 6), finialDarkMat);
+  vaneShaft.rotation.z = Math.PI / 2;
+  cowlPivot.add(vaneShaft);
+  const vaneHead = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.26, 4), finialDarkMat);
+  vaneHead.rotation.z = -Math.PI / 2;
+  vaneHead.position.x = 0.48;
+  cowlPivot.add(vaneHead);
+  const vaneTail = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.022), finialDarkMat);
+  vaneTail.position.x = -0.36;
+  cowlPivot.add(vaneTail);
+  cupola.add(cowlPivot);
 
-  const cowlCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.78, 0.76, 16), mats.whitePaint);
-  cowlCollar.position.y = 0.34;
-  cowlPivot.add(cowlCollar);
-
-  const cowlHood = new THREE.Mesh(new THREE.ConeGeometry(0.94, 2.55, 16), mats.whitePaint);
-  cowlHood.rotation.z = -0.32;
-  cowlHood.position.set(0.32, 1.62, 0);
-  cowlPivot.add(cowlHood);
-
-  const cowlMouth = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.58, 0.65, 12), mats.ironDark);
-  cowlMouth.rotation.z = Math.PI / 2 - 0.25;
-  cowlMouth.position.set(-0.30, 1.04, 0);
-  cowlPivot.add(cowlMouth);
-
-  const vane = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.46, 0.06), mats.whitePaint);
-  vane.position.set(-1.25, 1.22, 0);
-  cowlPivot.add(vane);
-
-  const finial = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 1.05, 6), mats.ironDark);
-  finial.position.set(0.60, 2.98, 0);
-  cowlPivot.add(finial);
-
-  kilnGroup.add(cowlPivot);
+  kilnGroup.add(cupola);
 
   setShadow(g, true, true);
   return { group: g, cowlPivot };
@@ -1424,11 +1536,61 @@ function buildBankLinkBuilding(mats) {
     g.add(gableWall);
   }
 
-  // Slender 2-pot chimney stack on the ridge at the W. M. Harris party wall
-  const partyChim = createChimneyStack({ w: 0.86, d: 0.72, h: 2.35, pots: 2, mats });
+  // Slender tall 2-pot chimney stack tucked against the W. M. Harris party wall (exact match to archival close-up photo!):
+  // Narrow across X (0.56m), broader front-to-back along Z (1.06m), crisp stepped corbelled brick head,
+  // and 2 tall tapered cylindrical clay pots with flared top lips lined up front-to-back along Z!
   const poChimBaseY = h + poPitchH - 0.28;
-  partyChim.position.set(-w / 2 + 0.62, poChimBaseY, 0);
-  g.add(partyChim);
+  {
+    const partyChim = new THREE.Group();
+    const shaftW = 0.56;
+    const shaftD = 1.06;
+    const belowRoof = 1.05; // extends cleanly down through the front roof slope with zero gap
+    const aboveBase = 2.65;
+    const totalShaftH = belowRoof + aboveBase;
+
+    const shaft = createBrickBox(shaftW, totalShaftH, shaftD, mats, 'brickChimney');
+    shaft.position.y = (aboveBase - belowRoof) / 2;
+    partyChim.add(shaft);
+
+    // Crisp 4-course stepped corbelled brick crown & weathered flaunching cap (exact silhouette from photo!)
+    const c1 = createBrickBox(shaftW + 0.12, 0.09, shaftD + 0.12, mats, 'brickChimney');
+    c1.position.y = aboveBase + 0.045;
+    partyChim.add(c1);
+
+    const c2 = createBrickBox(shaftW + 0.22, 0.11, shaftD + 0.22, mats, 'brickChimney');
+    c2.position.y = aboveBase + 0.145;
+    partyChim.add(c2);
+
+    const c3 = createBrickBox(shaftW + 0.12, 0.09, shaftD + 0.12, mats, 'brickChimney');
+    c3.position.y = aboveBase + 0.245;
+    partyChim.add(c3);
+
+    const flaunch = new THREE.Mesh(new THREE.BoxGeometry(shaftW + 0.02, 0.10, shaftD + 0.02), mats.stone);
+    flaunch.position.y = aboveBase + 0.34;
+    partyChim.add(flaunch);
+
+    // Two tall tapered cylindrical clay chimney pots aligned front-to-back along Z with crisp rolled rims
+    const potMat = new THREE.MeshStandardMaterial({ color: '#c49674', roughness: 0.84, metalness: 0.02 });
+    const potBaseY = aboveBase + 0.38;
+    const potH = 0.96;
+    for (const pz of [-0.26, 0.26]) {
+      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.132, 0.184, potH, 14), potMat);
+      pot.position.set(0, potBaseY + potH / 2, pz);
+      partyChim.add(pot);
+
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(0.140, 0.022, 8, 16), potMat);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.set(0, potBaseY + potH - 0.015, pz);
+      partyChim.add(rim);
+
+      const bore = new THREE.Mesh(new THREE.CylinderGeometry(0.112, 0.112, 0.05, 12), mats.ironDark);
+      bore.position.set(0, potBaseY + potH - 0.02, pz);
+      partyChim.add(bore);
+    }
+
+    partyChim.position.set(-w / 2 + 0.36, poChimBaseY, 0.36);
+    g.add(partyChim);
+  }
 
   // Tall multi-pot stack on the right (Commercial Hotel) end of the Post Office ridge —
   // pot rims rise to the same height as the Commercial Hotel chimney tops
@@ -1439,26 +1601,184 @@ function buildBankLinkBuilding(mats) {
   poTallChim.position.set(w / 2 - 0.72, poChimBaseY, 0);
   g.add(poTallChim);
 
-  // POST OFFICE SHALLOW CATSLIDE ROOF DORMERS (left dormer directly above Post Office bay window as in archival photo + matching right dormer!)
-  for (const smX of [-2.35, 2.05]) {
-    const smW = 1.56, smH = 1.02, smD = 2.05;
-    const smBox = new THREE.Mesh(new THREE.BoxGeometry(smW, smH, smD), mats.creamRender);
-    smBox.position.set(smX, h + 0.60, d / 2 - 1.25);
-    g.add(smBox);
-    const smSlope = new THREE.Mesh(new THREE.BoxGeometry(smW + 0.22, 0.12, smD + 0.28), mats.clayRoof);
-    smSlope.position.set(smX, h + 0.60 + smH / 2 + 0.04, d / 2 - 1.25);
-    smSlope.rotation.x = 0.16;
-    g.add(smSlope);
-    const smWin = createWindow({ w: 1.18, h: 0.80, style: 'sash', lights: 2, mats, hasArchLintel: false });
-    smWin.position.set(smX, h + 0.60, d / 2 - 0.20);
-    g.add(smWin);
+  // POST OFFICE SHALLOW CATSLIDE CLAY-TILED ROOF DORMERS (exact match to archival close-up photo!):
+  // Triangular lead-flashed cheeks seated flush onto the main roof slope, shallow tiled catslide roof,
+  // dark timber fascia & outer frame, side-by-side white 2×2 Yorkshire sliding sashes (left sash stepped proud!),
+  // and parted white Edwardian lace curtains revealing the shadowed attic interior!
+  {
+    const mainHalfD = d / 2 + 0.16;
+    const mainSlope = poPitchH / mainHalfD;
+    const mainRoofY = (zPos) => h + poPitchH * (1 - zPos / mainHalfD) + 0.12;
+    const leadMat = new THREE.MeshStandardMaterial({ color: '#5b5f63', roughness: 0.56, metalness: 0.34 });
+    const cheekMat = new THREE.MeshStandardMaterial({ color: '#8f897d', roughness: 0.86, metalness: 0.04 });
+    const dormerRoofMat = mats.makeTiledMat(mats.sets.clayTile, 1.35, 1.55, 0.84, 0.045);
+
+    // Procedural gathered sheer white Edwardian lace curtains parted cleanly at the center over dark shadowed attic!
+    const curtCv = document.createElement('canvas');
+    curtCv.width = 256;
+    curtCv.height = 176;
+    const cctx = curtCv.getContext('2d');
+    // Dark shadowed attic room interior behind the parted curtains
+    cctx.fillStyle = '#252320';
+    cctx.fillRect(0, 0, 256, 176);
+    // Soft ambient bounce near lower interior sill
+    const ig = cctx.createLinearGradient(0, 0, 0, 176);
+    ig.addColorStop(0, 'rgba(12,11,10,0.45)');
+    ig.addColorStop(1, 'rgba(85,80,72,0.28)');
+    cctx.fillStyle = ig;
+    cctx.fillRect(0, 0, 256, 176);
+    // Left & right gathered white lace curtain drapes curving smoothly apart in the middle (matching photo!)
+    for (const side of [-1, 1]) {
+      cctx.save();
+      cctx.beginPath();
+      if (side < 0) {
+        cctx.moveTo(0, 0);
+        cctx.lineTo(108, 0);
+        cctx.bezierCurveTo(96, 52, 82, 92, 114, 132);
+        cctx.lineTo(126, 176);
+        cctx.lineTo(0, 176);
+      } else {
+        cctx.moveTo(256, 0);
+        cctx.lineTo(148, 0);
+        cctx.bezierCurveTo(160, 52, 174, 92, 142, 132);
+        cctx.lineTo(130, 176);
+        cctx.lineTo(256, 176);
+      }
+      cctx.closePath();
+      cctx.fillStyle = 'rgba(232, 227, 214, 0.88)';
+      cctx.fill();
+      cctx.clip();
+      // Subtle vertical pleated lace folds
+      for (let fx = 0; fx < 256; fx += 9) {
+        cctx.fillStyle = (fx % 18 === 0) ? 'rgba(130,124,114,0.22)' : 'rgba(255,253,248,0.26)';
+        cctx.fillRect(fx, 0, 4, 176);
+      }
+      cctx.restore();
+    }
+    // Lower sheer lace sill valance spanning across the bottom of the window
+    cctx.fillStyle = 'rgba(230, 225, 212, 0.62)';
+    cctx.fillRect(0, 132, 256, 44);
+    const curtTex = new THREE.CanvasTexture(curtCv);
+    curtTex.colorSpace = THREE.SRGBColorSpace;
+    const dormerCurtainMat = new THREE.MeshStandardMaterial({
+      map: curtTex,
+      roughness: 0.42,
+      metalness: 0.14
+    });
+
+    const smW = 1.46;
+    const dormH = 1.00;
+    const frontZ = d / 2 - 0.88; // leaves several courses of clay tiles visible below the lead apron!
+    const sillY = mainRoofY(frontZ) - 0.04;
+    const eaveY = sillY + dormH;
+    const catslideSlope = 0.24; // ~13.5° shallow catslide roof pitch
+    const depthRun = (dormH - 0.04) / (mainSlope - catslideSlope);
+    const backZ = Math.max(0.22, frontZ - depthRun);
+    const backY = eaveY + catslideSlope * (frontZ - backZ);
+    const roofLen = Math.hypot(frontZ - backZ + 0.16, (backY - eaveY) + catslideSlope * 0.16);
+    const roofAngle = Math.atan2(backY - eaveY, frontZ - backZ);
+
+    // Triangular dormer body extruded across smW so cheeks meet the main roof slope cleanly with zero overhang!
+    const cheekShape = new THREE.Shape();
+    cheekShape.moveTo(frontZ, sillY - 0.20);
+    cheekShape.lineTo(frontZ, eaveY);
+    cheekShape.lineTo(backZ - 0.12, backY + 0.02);
+    cheekShape.lineTo(backZ - 0.12, mainRoofY(backZ - 0.12) - 0.20);
+    cheekShape.closePath();
+    const cheekGeo = new THREE.ExtrudeGeometry(cheekShape, { depth: smW, bevelEnabled: false });
+    cheekGeo.translate(0, 0, -smW / 2);
+    cheekGeo.rotateY(-Math.PI / 2); // maps shape X->+Z, shape Y->+Y, extrude Z->X!
+
+    for (const smX of [-2.35, 2.05]) {
+      const dm = new THREE.Group();
+      dm.position.set(smX, 0, 0);
+
+      const cheekMesh = new THREE.Mesh(cheekGeo, cheekMat);
+      cheekMesh.castShadow = true;
+      cheekMesh.receiveShadow = true;
+      dm.add(cheekMesh);
+
+      // Shallow clay-tiled catslide dormer roof overhanging front fascia & side cheeks
+      const roofMidZ = (frontZ + 0.14 + backZ - 0.06) / 2;
+      const roofMidY = (eaveY - catslideSlope * 0.14 + backY + catslideSlope * 0.06) / 2 + 0.04;
+      const smRoof = new THREE.Mesh(new THREE.BoxGeometry(smW + 0.22, 0.10, roofLen + 0.08), dormerRoofMat);
+      smRoof.position.set(0, roofMidY, roofMidZ);
+      smRoof.rotation.x = roofAngle;
+      smRoof.castShadow = true;
+      smRoof.receiveShadow = true;
+      dm.add(smRoof);
+
+      // Dark painted timber front fascia board directly under the catslide eaves
+      const fascia = new THREE.Mesh(new THREE.BoxGeometry(smW + 0.14, 0.09, 0.05), mats.woodDark);
+      fascia.position.set(0, eaveY - 0.02, frontZ + 0.07);
+      dm.add(fascia);
+
+      // Sloped lead flashing apron resting on the main clay roof tiles directly below the dormer sill (prominent in photo!)
+      const apronRun = 0.28;
+      const apronLen = Math.hypot(apronRun, apronRun * mainSlope);
+      const apron = new THREE.Mesh(new THREE.BoxGeometry(smW + 0.26, 0.025, apronLen), leadMat);
+      apron.position.set(0, mainRoofY(frontZ + apronRun / 2) + 0.015, frontZ + apronRun / 2);
+      apron.rotation.x = Math.atan(mainSlope);
+      dm.add(apron);
+
+      // Dark outer timber dormer window surround framing the pair of white sliding casement sashes
+      const winW = 1.28;
+      const winH = 0.84;
+      const winCY = sillY + winH / 2 + 0.06;
+      const winZ = frontZ + 0.01;
+      const outerFrame = new THREE.Mesh(new THREE.BoxGeometry(smW + 0.02, dormH, 0.04), mats.woodDark);
+      outerFrame.position.set(0, sillY + dormH / 2, frontZ - 0.005);
+      dm.add(outerFrame);
+
+      // Recessed parted white lace curtains & shadowed interior backing
+      const curtBacking = new THREE.Mesh(new THREE.PlaneGeometry(winW - 0.04, winH - 0.04), dormerCurtainMat);
+      curtBacking.position.set(0, winCY, winZ + 0.012);
+      dm.add(curtBacking);
+
+      // Two side-by-side white 2×2-pane Yorkshire sliding sashes (left leaf stepped slightly proud, matching photo!)
+      const leafW = winW / 2 + 0.018; // slight center overlap where left sliding sash passes over right sash
+      const leafH = winH;
+      const stileT = 0.052;
+      const barT = 0.022;
+      const buildDormerLeaf = (cx, zOff) => {
+        const lf = new THREE.Group();
+        lf.position.set(cx, winCY, winZ + zOff);
+        // Outer white sash rails & stiles
+        const topR = new THREE.Mesh(new THREE.BoxGeometry(leafW, stileT, 0.032), mats.whitePaint);
+        topR.position.y = leafH / 2 - stileT / 2;
+        lf.add(topR);
+        const botR = new THREE.Mesh(new THREE.BoxGeometry(leafW, stileT, 0.032), mats.whitePaint);
+        botR.position.y = -leafH / 2 + stileT / 2;
+        lf.add(botR);
+        for (const sx of [-1, 1]) {
+          const st = new THREE.Mesh(new THREE.BoxGeometry(stileT, leafH, 0.032), mats.whitePaint);
+          st.position.x = sx * (leafW / 2 - stileT / 2);
+          lf.add(st);
+        }
+        // Fine 2×2 muntin cross dividing each leaf into 4 crisp panes
+        const vBar = new THREE.Mesh(new THREE.BoxGeometry(barT, leafH - stileT * 2, 0.024), mats.whitePaint);
+        lf.add(vBar);
+        const hBar = new THREE.Mesh(new THREE.BoxGeometry(leafW - stileT * 2, barT, 0.024), mats.whitePaint);
+        lf.add(hBar);
+        return lf;
+      };
+      dm.add(buildDormerLeaf(-winW / 4 + 0.008, 0.056)); // Left sliding sash stepped slightly proud (front track!)
+      dm.add(buildDormerLeaf( winW / 4 - 0.008, 0.032)); // Right sash on inner track
+
+      // Timber dormer sill ledge above the lead apron
+      const dSill = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.14, 0.055, 0.11), mats.woodDark);
+      dSill.position.set(0, sillY + 0.03, frontZ + 0.045);
+      dm.add(dSill);
+
+      g.add(dm);
+    }
   }
 
   // POST OFFICE 1ST FLOOR: 3 crisp multi-pane white windows spanning the full wider facade
   const poUpperSpecs = [
     { x: -2.35, w: 1.38, h: 1.26 }, // directly above the Post Office bay window (archival photo 3)
     { x: 1.65, w: 1.32, h: 1.24 },  // center-right bay clear of the arched doorway crest
-    { x: 4.10, w: 1.28, h: 1.22 }   // right bay peeking out between Market Hall & Commercial Hotel (archival photo 1!)
+    { x: 4.10, w: 1.28, h: 1.22 }   // right bay peeking out between Market House & Commercial Hotel (archival photo 1!)
   ];
   for (const u of poUpperSpecs) {
     const uw = createWindow({ w: u.w, h: u.h, style: 'sash', lights: 2, mats, hasArchLintel: false });
@@ -1467,10 +1787,37 @@ function buildBankLinkBuilding(mats) {
   }
 
   // POST OFFICE GROUND FLOOR (matching archival photos 1 & 3!):
-  // 1) White-framed "POST OFFICE" postal-hours notice board + Victorian wall-mounted Post Box with real recessed letter slot!
-  const poNotice = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.56, 0.05), mats.signPostOfficeNotice);
-  poNotice.position.set(-4.35, 2.66, d / 2 + 0.04);
-  g.add(poNotice);
+  // 1) Dark-framed white vitreous enamel "POST OFFICE / FOR / MONEY ORDER, SAVINGS BANK / PARCEL POST, TELEGRAPH / INSURANCE AND ANNUITY BUSINESS" sign + wall Post Box!
+  {
+    const pnG = new THREE.Group();
+    pnG.position.set(-4.40, 2.66, d / 2 + 0.015);
+    const innerW = 0.96;
+    const innerH = 0.45; // exact 2.13:1 enamel plate proportions
+    const frameT = 0.048;
+    const frameD = 0.055;
+
+    // Recessed white vitreous enamel sign plate
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerH), mats.signPostOfficeNotice);
+    plate.position.z = 0.022;
+    pnG.add(plate);
+    const backBoard = new THREE.Mesh(new THREE.BoxGeometry(innerW + frameT * 2, innerH + frameT * 2, 0.020), mats.woodDark);
+    backBoard.position.z = 0.010;
+    pnG.add(backBoard);
+
+    // 3D moulded dark outer frame rails projecting proudly around all 4 sides of the enamel plate!
+    const topRail = new THREE.Mesh(new THREE.BoxGeometry(innerW + frameT * 2, frameT, frameD), mats.woodDark);
+    topRail.position.set(0, innerH / 2 + frameT / 2, frameD / 2);
+    pnG.add(topRail);
+    const botRail = new THREE.Mesh(new THREE.BoxGeometry(innerW + frameT * 2, frameT, frameD), mats.woodDark);
+    botRail.position.set(0, -innerH / 2 - frameT / 2, frameD / 2);
+    pnG.add(botRail);
+    for (const side of [-1, 1]) {
+      const sideRail = new THREE.Mesh(new THREE.BoxGeometry(frameT, innerH, frameD), mats.woodDark);
+      sideRail.position.set(side * (innerW / 2 + frameT / 2), 0, frameD / 2);
+      pnG.add(sideRail);
+    }
+    g.add(pnG);
+  }
   {
     const pb = new THREE.Group();
     pb.position.set(-4.64, 1.48, d / 2 + 0.025);
@@ -1703,7 +2050,7 @@ function buildBankLinkBuilding(mats) {
   poDoor.position.set(poDoorX, 0, d / 2 + 0.03);
   g.add(poDoor);
 
-  // 5) Right-hand ground-floor windows visible through & beside the Market Hall arches (matches archival photo 1!)
+  // 5) Right-hand ground-floor windows visible through & beside the Market House arches (matches archival photo 1!)
   const poMidShopWin = createWindow({ w: 2.05, h: 1.56, style: 'sash', lights: 4, mats, hasArchLintel: false });
   poMidShopWin.position.set(2.35, 1.62, d / 2 + 0.03);
   g.add(poMidShopWin);
@@ -2030,11 +2377,34 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
   addTimber(w / 2 - rightPierW + 0.04, (archH + 0.12) / 2, rearZ + 0.01, 0.16, archH + 0.12, 0.20);
   addTimber(archX, archH + 0.06, rearZ - 0.01, archW + 0.16, 0.16, 0.16);
 
-  // ICONIC ARCHED SIGNBOARD DIRECTLY ABOVE THE TRAP ENTRANCE:
-  // "W. M. HARRIS." (curved up) / "HARNESS MAKER" (straight) / "HORSES & TRAPS FOR HIRE." (curved down)
-  const signPanel = new THREE.Mesh(new THREE.BoxGeometry(archW - 0.04, 1.94, 0.08), mats.signHarnessMaker);
-  signPanel.position.set(archX, archH + 1.15, frontZ + 0.04);
-  g.add(signPanel);
+  // ICONIC ARCH-BRACED VERTICAL-PLANK SIGNBOARD DIRECTLY ABOVE THE TRAP ENTRANCE (exact match to archival photo!):
+  // "W.M.HARRIS." (bold curved arch) / "HARNESS MAKER" (straight) / "HORSES & TRAPS FOR HIRE." (deep smile curve)
+  {
+    const signW = archW - 0.08; // 2.62m inside jamb posts
+    const signH = 1.82;         // ~1.44:1 ratio matching the tall plank signboard in the photo
+    const signY = archH + 0.13 + signH / 2; // rests cleanly atop the lower arch lintel beam (3.18..5.00)
+    const signMats = [
+      mats.woodDark, mats.woodDark, mats.woodDark, mats.woodDark,
+      mats.signHarnessMaker, mats.woodDark
+    ];
+    const signPanel = new THREE.Mesh(new THREE.BoxGeometry(signW, signH, 0.08), signMats);
+    signPanel.position.set(archX, signY, frontZ + 0.03);
+    g.add(signPanel);
+
+    // Top horizontal dark timber transom beam capping the signboard cleanly beneath the eaves plate
+    addTimber(archX, signY + signH / 2 + 0.07, frontZ + 0.04, archW + 0.14, 0.14, 0.16);
+
+    // Pair of 3D diagonal timber corner braces framing the upper-left & upper-right corners of the arched lettering!
+    const braceDx = signW * 0.24; // matches braceInsetX / W (~0.24)
+    const braceDy = signH * 0.34; // matches braceDropY / H (~0.34)
+    const braceLen = Math.hypot(braceDx, braceDy) + 0.08;
+    const braceAng = Math.atan2(braceDy, braceDx);
+    for (const side of [-1, 1]) {
+      const bx = archX + side * (signW / 2 - braceDx / 2);
+      const by = signY + signH / 2 - braceDy / 2;
+      addTimber(bx, by, frontZ + 0.085, braceLen, 0.13, 0.09, -side * braceAng);
+    }
+  }
 
   // Horizontal oak jetty bressummer beam across the Tudor section (y = 2.75m) and ONE continuous upper wall plate across the ENTIRE building (y = 5.36m)!
   addTimber(tudorCx, groundH + 0.02, frontZ + 0.02, tudorW + 0.12, 0.22, 0.22);
@@ -5044,7 +5414,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
   seatBuildingOnTerrain(bank, SQUARE_BUILDINGS.bank, { brickType: 'brickBrewery' });
   root.add(bank);
 
-  // 3B. SMALL-GABLED LINK BUILDING & SHOP BEHIND MARKET HALL (24 Market Square / Michael Graham — exact OSM footprint!)
+  // 3B. SMALL-GABLED LINK BUILDING & SHOP BEHIND MARKET HOUSE (24 Market Square / Michael Graham — exact OSM footprint!)
   const bankLink = buildBankLinkBuilding(mats);
   seatBuildingOnTerrain(bankLink, SQUARE_BUILDINGS.bankLink, { brickType: 'brickWarm' });
   root.add(bankLink);
@@ -5259,7 +5629,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     lights.push(gl.light);
   }
 
-  // Timber Edwardian market bench seated squarely ON the NW Market Square pavement facing Market Hall
+  // Timber Edwardian market bench seated squarely ON the NW Market Square pavement facing Market House
   const bench = new THREE.Group();
   const seat = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.08, 0.48), mats.woodOak);
   seat.position.y = 0.46;

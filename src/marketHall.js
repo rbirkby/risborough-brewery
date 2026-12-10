@@ -7,7 +7,7 @@ import {
 } from './archHelpers.js';
 import { MARKET_HALL_LAYOUT } from './mapLayout.js';
 
-// Builds an authentic reconstruction of the Princes Risborough Market House / Market Hall (Map Ref 509)
+// Builds an authentic reconstruction of the Princes Risborough Market House (Map Ref 509)
 export function buildMarketHall(mats, colliders) {
   const root = new THREE.Group();
   root.name = 'MarketHall';
@@ -19,7 +19,7 @@ export function buildMarketHall(mats, colliders) {
   const upperH = 2.35;
   const pierSize = 0.68;
 
-  // 1. Cobblestone raised platform under the Market Hall & 3-sided veranda (no lower awning on the -Z Post Office / west side!)
+  // 1. Cobblestone raised platform under the Market House & 3-sided veranda (no lower awning on the -Z Post Office / west side!)
   const verW = coreW + 4.00;
   const verD = coreD + 3.70;
   const verBackZ = -coreD / 2 - 0.12; // ends cleanly flush at the -Z (Post Office / west) brick arcade wall!
@@ -105,7 +105,7 @@ export function buildMarketHall(mats, colliders) {
     addPointedArchSpandrel(baySpanZ + 0.08, 1.35, 0.56, sideX, 1.64, cornerZ / 2, Math.PI / 2);
   }
 
-  // Timber ceiling joists visible when looking up inside the Market Hall arcade!
+  // Timber ceiling joists visible when looking up inside the Market House arcade!
   const arcadeCeiling = new THREE.Mesh(
     new THREE.BoxGeometry(coreW - 0.2, 0.14, coreD - 0.2),
     mats.woodDark
@@ -139,18 +139,18 @@ export function buildMarketHall(mats, colliders) {
   ladder.rotation.set(-0.24, 0, 0);
   root.add(ladder);
 
-  // Vintage paper Market Notice posters pinned onto front brick piers (visible in Photo 1!)
-  const poster1 = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.64), mats.noticePoster);
-  poster1.position.set(-cornerX, 1.55, cornerZ + pierSize / 2 + 0.015);
+  // Historic September 1905 West Wycombe Farm Stock Auction Broadsheet posters pinned onto Market House brick piers!
+  const poster1 = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.72), mats.marketHallPoster);
+  poster1.position.set(-cornerX, 1.56, cornerZ + pierSize / 2 + 0.015);
   root.add(poster1);
 
-  const poster2 = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.64), mats.noticePoster);
-  poster2.position.set(cornerX, 1.55, cornerZ + pierSize / 2 + 0.015);
+  const poster2 = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.72), mats.marketHallPoster);
+  poster2.position.set(cornerX, 1.56, cornerZ + pierSize / 2 + 0.015);
   root.add(poster2);
 
-  const poster3 = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.64), mats.noticePoster);
+  const poster3 = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.72), mats.marketHallPoster);
   poster3.rotation.y = -Math.PI / 2;
-  poster3.position.set(-cornerX - pierSize / 2 - 0.015, 1.55, cornerZ);
+  poster3.position.set(-cornerX - pierSize / 2 - 0.015, 1.56, cornerZ);
   root.add(poster3);
 
   // 3. 3-Sided Lean-To Veranda Awning Roof & Slender Perimeter Columns (Front +Z, Left -X, Right +X — NO awning on -Z Post Office / west side!)
@@ -225,7 +225,9 @@ export function buildMarketHall(mats, colliders) {
   };
   root.add(buildVerandaSkirt());
 
-  // Slender perimeter veranda posts along the 3 awning sides (+Z front, -X left, +X right — none across -Z back!)
+  // Slender square timber veranda posts along the 3 awning sides (+Z front, -X left, +X right — none across -Z back!)
+  // Authentic two-tone finish matching archival close-up photo: pitch-tarred lower ~40% finishing in an arched top line
+  // on each face, and crisp cream-white painted upper ~60% widening slightly into the square head under the eaves!
   const postX = verW / 2 - 0.14;
   const postZ = verD / 2 - 0.14;
   const postBackZ = zEnd + 0.12;
@@ -235,21 +237,74 @@ export function buildMarketHall(mats, colliders) {
     [-postX, postMidZ], [-postX, postBackZ],
     [postX, postMidZ], [postX, postBackZ]
   ];
-  for (const [px, pz] of postCoords) {
-    const col = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.068, skirtYBot - 0.14, 10), mats.woodDark);
-    col.position.set(px, (skirtYBot + 0.14) / 2, pz);
-    col.castShadow = true;
-    root.add(col);
+  {
+    const pCv = document.createElement('canvas');
+    pCv.width = 64;
+    pCv.height = 512;
+    const pctx = pCv.getContext('2d');
+    // Upper ~60%: weathered cream-white painted timber
+    pctx.fillStyle = '#ece6d8';
+    pctx.fillRect(0, 0, 64, 512);
+    // Subtle vertical paint & wood-grain streaks
+    for (let x = 0; x < 64; x += 3) {
+      pctx.fillStyle = (x % 6 === 0) ? 'rgba(90,82,70,0.06)' : 'rgba(255,253,248,0.08)';
+      pctx.fillRect(x, 0, 2, 512);
+    }
+    // Lower ~39%: dark pitch-tarred timber finishing in the classic arched top crest on each face (exact photo match!)
+    const splitY = Math.round(512 * 0.61); // 39% up from bottom
+    pctx.fillStyle = '#24201c';
+    pctx.beginPath();
+    pctx.moveTo(0, 512);
+    pctx.lineTo(0, splitY + 14);
+    pctx.quadraticCurveTo(32, splitY - 18, 64, splitY + 14);
+    pctx.lineTo(64, 512);
+    pctx.closePath();
+    pctx.fill();
+    // Subtle tarred vertical brush sheen in lower section
+    for (let x = 2; x < 64; x += 4) {
+      pctx.fillStyle = 'rgba(255,250,240,0.035)';
+      pctx.fillRect(x, splitY + 6, 1.5, 512 - splitY);
+    }
+    const postTex = new THREE.CanvasTexture(pCv);
+    postTex.colorSpace = THREE.SRGBColorSpace;
+    const postShaftMat = new THREE.MeshStandardMaterial({
+      map: postTex,
+      roughness: 0.72,
+      metalness: 0.04
+    });
+    const postWhiteMat = new THREE.MeshStandardMaterial({ color: '#ece6d8', roughness: 0.76, metalness: 0.02 });
+    const postTarMat = new THREE.MeshStandardMaterial({ color: '#24201c', roughness: 0.68, metalness: 0.06 });
+    const postSideMats = [postShaftMat, postShaftMat, postWhiteMat, postTarMat, postShaftMat, postShaftMat];
 
-    // Small stone plinth shoe at base of each post
-    const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.18), mats.stone);
-    shoe.position.set(px, 0.22, pz);
-    root.add(shoe);
+    const postH = skirtYBot - 0.14;
+    const shaftGeo = new THREE.BoxGeometry(0.122, postH, 0.122);
+    const baseStopGeo = new THREE.BoxGeometry(0.136, 0.18, 0.136);
+    const socketGeo = new THREE.BoxGeometry(0.19, 0.04, 0.19);
+    const headGeo = new THREE.BoxGeometry(0.146, 0.20, 0.146);
 
-    // Capital collar
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.09, 0.16), mats.woodDark);
-    cap.position.set(px, skirtYBot - 0.08, pz);
-    root.add(cap);
+    for (const [px, pz] of postCoords) {
+      const col = new THREE.Mesh(shaftGeo, postSideMats);
+      col.position.set(px, 0.14 + postH / 2, pz);
+      col.castShadow = true;
+      col.receiveShadow = true;
+      root.add(col);
+
+      // Squared pitch-tarred lower base stop & low flush stone socket pad at plinth level
+      const baseStop = new THREE.Mesh(baseStopGeo, postTarMat);
+      baseStop.position.set(px, 0.23, pz);
+      baseStop.castShadow = true;
+      root.add(baseStop);
+
+      const socket = new THREE.Mesh(socketGeo, mats.stone);
+      socket.position.set(px, 0.155, pz);
+      root.add(socket);
+
+      // Slightly widened white-painted square capital head meeting the veranda eaves beam cleanly
+      const head = new THREE.Mesh(headGeo, postWhiteMat);
+      head.position.set(px, skirtYBot - 0.10, pz);
+      head.castShadow = true;
+      root.add(head);
+    }
   }
 
   // 4. Upper Brick Chamber (1st Floor)
@@ -481,7 +536,7 @@ export function buildMarketHall(mats, colliders) {
   const armHalf = 0.43;
   const cardinalCross = new THREE.Group();
   cardinalCross.position.y = cardinalY;
-  cardinalCross.rotation.y = -MARKET_HALL_LAYOUT.rotY; // counter-rotate Market Hall angle so N points true North!
+  cardinalCross.rotation.y = -MARKET_HALL_LAYOUT.rotY; // counter-rotate Market House angle so N points true North!
 
   const armNS = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, armHalf * 2, 6), mats.ironDark);
   armNS.rotation.x = Math.PI / 2;
@@ -560,7 +615,7 @@ export function buildMarketHall(mats, colliders) {
   bracketLamp.group.rotation.y = 0;
   root.add(bracketLamp.group);
 
-  // Diagonal wrought-iron stay-rods & central brace supporting the cantilevered Market Hall lamp bracket
+  // Diagonal wrought-iron stay-rods & central brace supporting the cantilevered Market House lamp bracket
   for (const sx of [-1.25, 1.25]) {
     const p0 = new THREE.Vector3(sx, upperY + 0.65, coreD / 2 + 0.04);
     const p1 = new THREE.Vector3(0, upperY + 1.05, coreD / 2 + 0.78);

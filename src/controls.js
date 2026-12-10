@@ -50,7 +50,7 @@ export const VIEWPOINTS = [
   {
     id: 'postcard',
     name: 'Postcard: Market Square Wide',
-    subtitle: 'Historic wide postcard — Tudor Houses, Market Hall, Commercial Hotel, Duke St & Lion Arch',
+    subtitle: 'Historic wide postcard — Tudor Houses, Market House, Commercial Hotel, Duke St & Lion Arch',
     mode: 'walk',
     pos: new THREE.Vector3(8.2, 1.90, 21.8),
     lookAt: new THREE.Vector3(0.5, 4.4, -12.0),
@@ -59,7 +59,7 @@ export const VIEWPOINTS = [
   {
     id: 'postcard-west',
     name: 'Postcard: Market Place West',
-    subtitle: 'Lloyd Linslade postcard — Old Vicarage hedge on left, Market Hall center, Lion Arch & 60ft Chimney right',
+    subtitle: 'Lloyd Linslade postcard — Old Vicarage hedge on left, Market House center, Lion Arch & 60ft Chimney right',
     mode: 'walk',
     pos: new THREE.Vector3(-23.2, 1.80, 19.6),
     lookAt: new THREE.Vector3(-2.5, 4.4, -4.5),
@@ -68,7 +68,7 @@ export const VIEWPOINTS = [
   {
     id: 'postcard-south',
     name: 'Postcard: Market Place South',
-    subtitle: 'Historic Bucks postcard — Market Hall left-center, Lion Arch, Brewhouse Chimney & East Cottage right',
+    subtitle: 'Historic Bucks postcard — Market House left-center, Lion Arch, Brewhouse Chimney & East Cottage right',
     mode: 'walk',
     pos: new THREE.Vector3(-9.8, 1.78, 13.8),
     lookAt: new THREE.Vector3(5.0, 4.5, -3.5),
@@ -77,7 +77,7 @@ export const VIEWPOINTS = [
   {
     id: 'postcard-harris',
     name: 'Postcard: W. M. Harris & Post Office',
-    subtitle: 'Archival facade postcard — Twin-Gabled Tudor House, W. M. Harris trap entrance, Post Office & Market Hall corner',
+    subtitle: 'Archival facade postcard — Twin-Gabled Tudor House, W. M. Harris trap entrance, Post Office & Market House corner',
     mode: 'walk',
     pos: new THREE.Vector3(-8.6, 1.85, 7.6),
     lookAt: new THREE.Vector3(-16.0, 3.6, -5.8),
@@ -86,7 +86,7 @@ export const VIEWPOINTS = [
   {
     id: 'postcard-highst',
     name: 'Postcard: High Street Approach',
-    subtitle: 'Historic High Street mouth — curved curbs foreground, Tudor Houses left, Market Hall center & Commercial Hotel right',
+    subtitle: 'Historic High Street mouth — curved curbs foreground, Tudor Houses left, Market House center & Commercial Hotel right',
     mode: 'walk',
     pos: new THREE.Vector3(14.8, 1.85, 22.8),
     lookAt: new THREE.Vector3(-1.5, 4.4, -10.5),
@@ -129,7 +129,7 @@ export const VIEWPOINTS = [
   {
     id: 'grandtour',
     name: 'Grand Tour',
-    subtitle: 'Aerial overview → Market Hall & W. M. Harris → Lion Brewery → Stable Yard → Return & repeat',
+    subtitle: 'Aerial overview → Market House & W. M. Harris → Lion Brewery → Stable Yard → Return & repeat',
     mode: 'tour'
   }
 ];
@@ -164,7 +164,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   // =========================================================================
   // CINEMATIC GRAND TOUR TIMELINE (Continuous C2 Splines + Steadicam Damping:
-  // Aerial → Market Hall / W. M. Harris → Brewery Yard → Stable Yard [gates open!]
+  // Aerial → Market House / W. M. Harris → Brewery Yard → Stable Yard [gates open!]
   // → Return → Aerial 5s pause on subsequent loops → Repeat)
   // =========================================================================
   const AERIAL_POS = new THREE.Vector3(14.0, 88.0, 52.0);
@@ -225,16 +225,16 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     return total > 0 ? atIdx / total : 0;
   };
 
-  // ONE unified C2-continuous outbound path: Aerial -> Descent -> Market Hall (W. M. Harris side) -> Lion Arch -> Brewery Yard -> Back Lane -> Stable Yard!
+  // ONE unified C2-continuous outbound path: Aerial -> Descent -> Market House (W. M. Harris side) -> Lion Arch -> Brewery Yard -> Back Lane -> Stable Yard!
   const outboundPosPts = [
     AERIAL_POS,                               // 0: Aerial overview
     new THREE.Vector3(-2.0, 44.0, 28.0),      // 1: Mid descent
     new THREE.Vector3(-10.5, 13.0, 14.0),     // 2: Low descent into Market Square
-    MS_START_POS,                             // 3: Ground arrival SW of Market Hall
-    new THREE.Vector3(-11.8, 1.75, -1.0),     // 4: Between Market Hall & Stratfords
+    MS_START_POS,                             // 3: Ground arrival SW of Market House
+    new THREE.Vector3(-11.8, 1.75, -1.0),     // 4: Between Market House & Stratfords
     new THREE.Vector3(-10.2, 1.75, -5.6),     // 5: Passing W. M. Harris entrance & horse trap
     new THREE.Vector3(-6.2, 1.75, -10.2),     // 6: Passing Princes Risborough Post Office
-    new THREE.Vector3(1.5, 1.75, -11.6),      // 7: Rounding NE side of Market Hall
+    new THREE.Vector3(1.5, 1.75, -11.6),      // 7: Rounding NE side of Market House
     LION_APPROACH_POS,                        // 8: Facing Lion Brewery Archway (centered on rotated arch axis)
     vArch(0.0, 1.75, 0.0),                    // 9: Passing dead-center through Lion Arch
     vArch(5.5, 1.75, 0.0),                    // 10: Emerging into cobbled archway apron
@@ -304,7 +304,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     vArch(5.5, 1.75, 0.0),                    // 11: Approaching Lion Arch from yard
     vArch(0.0, 1.75, 0.0),                    // 12: Exiting Lion Arch dead-center
     LION_APPROACH_POS,                        // 13: Emerging back into Market Square
-    new THREE.Vector3(8.4, 1.80, 3.8),        // 14: Sweeping cleanly past Market Hall's SE side
+    new THREE.Vector3(8.4, 1.80, 3.8),        // 14: Sweeping cleanly past Market House's SE side
     new THREE.Vector3(2.2, 1.85, 11.4),       // 15: Entering south side of Market Square
     new THREE.Vector3(-5.8, 1.88, 14.2),      // 16: Framing Church Street with The Old Vicarage climbers on the right!
     new THREE.Vector3(-11.6, 1.95, 15.0),     // 17: Lingering look straight down Church Street before rising
@@ -354,7 +354,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       name: 'outbound',
       duration: 44.0,
       warp: outboundWarp,
-      caption: 'Grand Tour — Descending into Market Square toward the Market Hall & W. M. Harris',
+      caption: 'Grand Tour — Descending into Market Square toward the Market House & W. M. Harris',
       posCurve: makeCurve(outboundPosPts),
       lookCurve: makeCurve(outboundLookPts)
     },
@@ -818,7 +818,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
         } else if (u >= uLionStart && !tourState.openedStableGatesThisLoop) {
           setCaption('Grand Tour — Entering Lion Brewery Yard & heading toward the Stable Yard');
         } else if (u >= uGroundStart && u < uLionStart) {
-          setCaption('Grand Tour — Walking past W. M. Harris, the Post Office & around the Market Hall');
+          setCaption('Grand Tour — Walking past W. M. Harris, the Post Office & around the Market House');
         }
       } else if (stage.name === 'returnJourney') {
         if (u >= uReturnCloseGates && !tourState.closedStableGatesThisLoop) {

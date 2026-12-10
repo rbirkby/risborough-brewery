@@ -899,7 +899,7 @@ export function createGasLamp(mats, { isWallBracket = false } = {}) {
     neck.position.y = 3.54;
     g.add(neck);
   } else {
-    // Curved wrought-iron wall bracket (Market Hall corner & brewery yards)
+    // Curved wrought-iron wall bracket (Market House corner & brewery yards)
     const plate = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.45, 0.08), mats.ironDark);
     g.add(plate);
     const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.05, 6), mats.ironDark);

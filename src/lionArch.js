@@ -19,7 +19,7 @@ function createRecumbentLionStatue(mats) {
   base2.position.y = 0.16;
   lion.add(base2);
 
-  // Note: Local -Z is FRONT (facing left / WNW towards Market Hall just like in 015.png!), +Z is REAR
+  // Note: Local -Z is FRONT (facing left / WNW towards Market House just like in 015.png!), +Z is REAR
   const bodyY = 0.21;
 
   // 1. Muscular Hindquarters & Pelvis resting firmly on the plinth
@@ -162,23 +162,21 @@ export function buildLionArchway(mats, colliders) {
   const totalW = 7.4; // total span between Brewery House & Cottage Row
 
   // 1. Main Crow-Stepped Brick Archway Wall (Extruded in ZY plane, extruded along X!)
-  // Let's build the exact crow-stepped profile from 015.png:
-  // Half width = 3.7m, climbing in 6 crisp symmetrical brick steps to a flat top plinth (width 2.2m at y=6.20m)
+  // Matches the archival close-up photo: symmetrical brick crow-steps rising to a broad 2.88m flat top plateau at y=6.44m
+  // supporting the stepped stone lion plinth, with 4 brick courses above the square limestone oculus frame!
   const stepProfile = [
     [3.70, 0.0],
     [3.70, 3.35],
-    [3.32, 3.35],
-    [3.32, 3.82],
-    [2.90, 3.82],
-    [2.90, 4.30],
-    [2.48, 4.30],
-    [2.48, 4.78],
-    [2.06, 4.78],
-    [2.06, 5.26],
-    [1.64, 5.26],
-    [1.64, 5.74],
-    [1.22, 5.74],
-    [1.22, 6.20]
+    [3.24, 3.35],
+    [3.24, 3.96],
+    [2.78, 3.96],
+    [2.78, 4.58],
+    [2.32, 4.58],
+    [2.32, 5.20],
+    [1.88, 5.20],
+    [1.88, 5.82],
+    [1.44, 5.82],
+    [1.44, 6.44]
   ];
 
   const archShape = new THREE.Shape();
@@ -200,27 +198,20 @@ export function buildLionArchway(mats, colliders) {
   archShape.absarc(0, springY, archR, Math.PI, 0, true);
   archShape.lineTo(archR, 0);
 
-  // Authentic open arched aperture directly beneath the Lion plinth (sky visible right through the upper archway!)
-  // Cut the brick masonry opening 4cm wider than the limestone inner reveal so the brick and stone reveals are
-  // never coplanar (eliminating z-fighting inside the aperture).
-  const holeR = 0.34;
-  const holeBotY = 5.14;
-  const holeSpringY = 5.56;
-  const brickClear = 0.04;
-  const brickHoleR = holeR + brickClear;
-  const brickHoleBotY = holeBotY - brickClear;
+  // Authentic FULL ROUND OCULUS aperture directly beneath the Lion plinth (sky visible right through the round hole!)
+  // Cut the brick masonry circle 5cm wider than the limestone inner circular reveal so brick and stone reveals are
+  // never coplanar (zero z-fighting inside the round aperture).
+  const oculusR = 0.35;
+  const oculusCY = 5.65;
+  const brickClear = 0.05;
   const topHole = new THREE.Path();
-  topHole.moveTo(-brickHoleR, brickHoleBotY);
-  topHole.lineTo(brickHoleR, brickHoleBotY);
-  topHole.lineTo(brickHoleR, holeSpringY);
-  topHole.absarc(0, holeSpringY, brickHoleR, 0, Math.PI, false);
-  topHole.lineTo(-brickHoleR, brickHoleBotY);
+  topHole.absarc(0, oculusCY, oculusR + brickClear, 0, Math.PI * 2, false);
   archShape.holes.push(topHole);
 
   const archGeo = new THREE.ExtrudeGeometry(archShape, {
     depth,
     bevelEnabled: false,
-    curveSegments: 28
+    curveSegments: 32
   });
   // Center extrusion along Z, then rotate +90° around Y so shape's X becomes world Z and extrusion depth becomes world X!
   archGeo.translate(0, 0, -depth / 2);
@@ -240,26 +231,39 @@ export function buildLionArchway(mats, colliders) {
     root.add(footing);
   }
 
-  // 2. Limestone Coping Slabs on every Crow-Step & Top Plinth (crisp architectural edge!)
-  const copingSteps = [
-    { z: 3.51, y: 3.38, w: 0.44 },
-    { z: 3.11, y: 3.85, w: 0.48 },
-    { z: 2.69, y: 4.33, w: 0.48 },
-    { z: 2.27, y: 4.81, w: 0.48 },
-    { z: 1.85, y: 5.29, w: 0.48 },
-    { z: 1.43, y: 5.77, w: 0.48 }
-  ];
-  for (const st of copingSteps) {
-    for (const side of [-1, 1]) {
-      const slab = new THREE.Mesh(new THREE.BoxGeometry(depth + 0.18, 0.11, st.w), mats.stone);
-      slab.position.set(0, st.y, side * st.z);
-      root.add(slab);
+  // 2. Continuous Moulded Limestone Coping outlining EVERY Crow-Step tread AND vertical riser + Top Plinth (exact photo match!)
+  {
+    const copeD = depth + 0.18;
+    const copeT = 0.11;
+    for (let i = 1; i < stepProfile.length - 1; i += 2) {
+      const [zOuter, yTread] = stepProfile[i];
+      const [zInner] = stepProfile[i + 1];
+      const [, yNext] = stepProfile[i + 2];
+      const treadW = (zOuter - zInner) + copeT;
+      const treadZ = (zOuter + zInner) / 2;
+      const riserH = (yNext - yTread) + copeT;
+      const riserY = (yTread + yNext) / 2;
+      for (const side of [-1, 1]) {
+        // Horizontal crow-step tread coping
+        const tread = new THREE.Mesh(new THREE.BoxGeometry(copeD, copeT, treadW), mats.stone);
+        tread.position.set(0, yTread + copeT / 2 - 0.01, side * treadZ);
+        root.add(tread);
+        // Continuous vertical riser coping joining tread up to the next step!
+        const riser = new THREE.Mesh(new THREE.BoxGeometry(copeD - 0.02, riserH, copeT), mats.stone);
+        riser.position.set(0, riserY + 0.02, side * (zInner + copeT / 2 - 0.01));
+        root.add(riser);
+      }
     }
+    // Broad flat top coping cap across the 2.88m top brick plateau
+    const topCoping = new THREE.Mesh(new THREE.BoxGeometry(depth + 0.22, 0.13, 3.04), mats.stone);
+    topCoping.position.set(0, 6.49, 0);
+    root.add(topCoping);
+
+    // Stepped stone pedestal block centered on the top coping directly supporting the recumbent Lion (visible in photo!)
+    const lionPedestal = new THREE.Mesh(new THREE.BoxGeometry(depth + 0.06, 0.22, 2.24), mats.stone);
+    lionPedestal.position.set(0, 6.66, 0);
+    root.add(lionPedestal);
   }
-  // Top plinth coping cap
-  const topCoping = new THREE.Mesh(new THREE.BoxGeometry(depth + 0.22, 0.14, 2.58), mats.stone);
-  topCoping.position.set(0, 6.24, 0);
-  root.add(topCoping);
 
   // 3. Projecting Voussoir Arch Ring, Keystone & Stone Impost Blocks (on both Front & Rear faces!)
   const voussoirCount = 19;
@@ -300,22 +304,47 @@ export function buildLionArchway(mats, colliders) {
     root.add(dummy);
   }
 
-  // 4. Recessed Arched White Stone-Framed Plaque & Carved Brewery Frieze (exact match to 015.png!)
-  // Horizontal carved nameplate frieze directly above the arch keystone
-  const friezeFrame = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.44, 2.52), mats.stone);
-  friezeFrame.position.set(-depth / 2 - 0.04, 4.74, 0);
-  root.add(friezeFrame);
-
-  const friezeSign = new THREE.Mesh(new THREE.PlaneGeometry(2.38, 0.34), mats.signArchFrieze);
-  friezeSign.rotation.y = -Math.PI / 2;
-  friezeSign.position.set(-depth / 2 - 0.105, 4.74, 0);
-  root.add(friezeSign);
-
-  // Authentic Open Arched Aperture with Square Carved Limestone Surround & Corner Spandrels directly beneath the Lion!
+  // 4. Dark Moulded Horizontal Brewery Signboard + Square Carved Limestone Round-Oculus Date-Stone Frame (exact photo match!)
+  // Wide recessed dark signboard with projecting moulded cornice & sill directly beneath the square oculus frame!
   {
-    const frameW = 1.04;
-    const frameBotY = 5.06;
-    const frameTopY = 5.98;
+    const signW = 2.84;
+    const signH = 0.50;
+    const signY = 4.89; // spans y = 4.64 .. 5.14 (cleanly above arch keystone at 4.615, flush under oculus frame at 5.16!)
+    const wallFrontX = -depth / 2;
+
+    // Dark recessed signboard backing box
+    const signBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, signH, signW), mats.woodDark);
+    signBack.position.set(wallFrontX - 0.03, signY, 0);
+    root.add(signBack);
+
+    // Weathered dark painted signboard face
+    const friezeSign = new THREE.Mesh(new THREE.PlaneGeometry(signW - 0.14, signH - 0.10), mats.signArchFrieze);
+    friezeSign.rotation.y = -Math.PI / 2;
+    friezeSign.position.set(wallFrontX - 0.075, signY, 0);
+    root.add(friezeSign);
+
+    // Projecting 3D moulded frame (heavy top cornice, bottom sill & vertical side stiles casting crisp shadow onto brick!)
+    const frameMat = mats.ironDark;
+    const topCornice = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.075, signW + 0.14), frameMat);
+    topCornice.position.set(wallFrontX - 0.07, signY + signH / 2 + 0.01, 0);
+    root.add(topCornice);
+
+    const botSill = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.075, signW + 0.10), frameMat);
+    botSill.position.set(wallFrontX - 0.065, signY - signH / 2 - 0.01, 0);
+    root.add(botSill);
+
+    for (const side of [-1, 1]) {
+      const stile = new THREE.Mesh(new THREE.BoxGeometry(0.12, signH + 0.02, 0.08), frameMat);
+      stile.position.set(wallFrontX - 0.055, signY, side * (signW / 2 - 0.02));
+      root.add(stile);
+    }
+  }
+
+  // Authentic Open ROUND OCULUS with Square Carved Limestone Date-Stone Surround resting directly atop the signboard cornice!
+  {
+    const frameW = 0.98;
+    const frameBotY = oculusCY - frameW / 2; // 5.16 (resting directly on signboard top cornice!)
+    const frameTopY = oculusCY + frameW / 2; // 6.14 (leaving 30cm = 4 brick courses cleanly below top coping at 6.44!)
     const fShape = new THREE.Shape();
     fShape.moveTo(-frameW / 2, frameBotY);
     fShape.lineTo(frameW / 2, frameBotY);
@@ -323,20 +352,16 @@ export function buildLionArchway(mats, colliders) {
     fShape.lineTo(-frameW / 2, frameTopY);
     fShape.closePath();
 
-    // Inner arched cutout matching the brick opening cleanly (sky shines straight through!)
+    // True full circular opening (sky shines straight through the round hole!)
     const fHole = new THREE.Path();
-    fHole.moveTo(-holeR, holeBotY);
-    fHole.lineTo(holeR, holeBotY);
-    fHole.lineTo(holeR, holeSpringY);
-    fHole.absarc(0, holeSpringY, holeR, 0, Math.PI, false);
-    fHole.lineTo(-holeR, holeBotY);
+    fHole.absarc(0, oculusCY, oculusR, 0, Math.PI * 2, true);
     fShape.holes.push(fHole);
 
-    const surroundDepth = depth + 0.14; // lines the entire interior reveal & projects crisply on both Market Sq & Yard faces!
+    const surroundDepth = depth + 0.12; // lines the entire circular interior reveal & projects crisply on both faces!
     const surroundGeo = new THREE.ExtrudeGeometry(fShape, {
       depth: surroundDepth,
       bevelEnabled: false,
-      curveSegments: 28
+      curveSegments: 32
     });
     surroundGeo.translate(0, 0, -surroundDepth / 2);
     surroundGeo.rotateY(Math.PI / 2);
@@ -344,11 +369,25 @@ export function buildLionArchway(mats, colliders) {
     stoneSurround.castShadow = true;
     stoneSurround.receiveShadow = true;
     root.add(stoneSurround);
+
+    // Carved limestone spandrel face plaque on Market Square (-X) side with bevel border & corner date numerals (1 8 / 4 0)
+    const oculusFront = new THREE.Mesh(new THREE.PlaneGeometry(frameW, frameW), mats.archOculusFace);
+    oculusFront.rotation.y = -Math.PI / 2;
+    oculusFront.position.set(-surroundDepth / 2 - 0.004, oculusCY, 0);
+    root.add(oculusFront);
+
+    // Moulded circular stone chamfer ring hugging the round oculus opening on both Market Sq & Yard faces
+    for (const xSide of [-1, 1]) {
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(oculusR + 0.025, 0.028, 10, 32), mats.stone);
+      ring.rotation.y = Math.PI / 2;
+      ring.position.set(xSide * (surroundDepth / 2 + 0.005), oculusCY, 0);
+      root.add(ring);
+    }
   }
 
-  // 5. THE HERO RECUMBENT LIMESTONE LION STATUE atop the central plinth (facing right / SSE along High Street!)
+  // 5. THE HERO RECUMBENT TERRA COTTA LION STATUE atop the stepped central plinth (facing right / SSE along High Street!)
   const lion = createRecumbentLionStatue(mats);
-  lion.position.set(0, 6.31, 0);
+  lion.position.set(0, 6.77, 0);
   lion.rotation.y = Math.PI;
   root.add(lion);
 
@@ -440,12 +479,6 @@ export function buildLionArchway(mats, colliders) {
     [-0.54, 3.60, 2.82, 0.85]
   ];
   root.add(createIvyCluster(ivyPts, mats, 0.31, 41));
-
-  // Vintage white brewery notice board mounted on right pier (visible in 014.png!)
-  const pierNotice = new THREE.Mesh(new THREE.PlaneGeometry(0.55, 0.72), mats.noticePoster);
-  pierNotice.rotation.y = -Math.PI / 2;
-  pierNotice.position.set(-depth / 2 - 0.015, 1.68, 2.45);
-  root.add(pierNotice);
 
   setShadow(root, true, true);
 
