@@ -2184,6 +2184,183 @@ function createBreweryGableSignTex() {
   return tex;
 }
 
+// 13E. Authentic Ordnance Survey Cast-Metal Flush Bracket Benchmark ("O S / Broad Arrow / B M / S0117")
+// Exact layout matching real UK OS Flush Bracket (two upper square lug sockets, central recessed datum pocket
+// with horizontal datum cuts, chunky raised Broad Arrow flanked by O / S / B / M, and cast serial "S0117").
+function createOSFlushBracketSet() {
+  const W = 256, H = 460;
+  const colC = createCanvas(W, H), ctx = colC.getContext('2d');
+  const bmpC = createCanvas(W, H), bctx = bmpC.getContext('2d');
+  const rand = seededRand(117);
+
+  // Weathered pewter-grey / slate-gunmetal cast-metal ground (exact match to archival OS flush bracket photo!)
+  ctx.fillStyle = '#757b79';
+  ctx.fillRect(0, 0, W, H);
+  bctx.fillStyle = '#686868';
+  bctx.fillRect(0, 0, W, H);
+
+  // Authentic pitted sand-cast metal texture & subtle aged mottling
+  for (let i = 0; i < 2600; i++) {
+    const r = rand();
+    ctx.fillStyle = r < 0.42
+      ? 'rgba(34,38,36,0.22)'
+      : r < 0.86
+        ? 'rgba(182,190,186,0.16)'
+        : 'rgba(116,102,78,0.16)'; // faint rust/lichen fleck
+    const px = rand() * W, py = rand() * H;
+    ctx.fillRect(px, py, 2 + rand() * 3.5, 2 + rand() * 3.5);
+    bctx.fillStyle = r > 0.5 ? 'rgba(135,135,135,0.26)' : 'rgba(65,65,65,0.26)';
+    bctx.fillRect(px, py, 2, 2);
+  }
+
+  // Thick raised rounded outer rim along left, top & right sides (matching cast flush bracket bezel!)
+  const rimHi = '#969c99';
+  const rimDark = '#2d312f';
+  const drawRim = (c, col, lw, ox = 0, oy = 0) => {
+    c.save();
+    c.translate(ox, oy);
+    c.strokeStyle = col;
+    c.lineWidth = lw;
+    c.lineCap = 'square';
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(14, H - 10);
+    c.lineTo(14, 14);
+    c.lineTo(W - 14, 14);
+    c.lineTo(W - 14, H - 10);
+    c.stroke();
+    c.restore();
+  };
+  drawRim(ctx, rimDark, 24, 3, 3);
+  drawRim(ctx, rimHi, 22, 0, 0);
+  drawRim(ctx, '#b2b8b4', 8, -3, -3);
+  drawRim(bctx, '#e8e8e8', 22, 0, 0);
+
+  // Two deep recessed square mounting / bracket lug sockets near the top (signature "two eyes" of an OS flush bracket!)
+  for (const sx of [78, W - 78]) {
+    // Deep recessed inner cavity
+    ctx.fillStyle = '#1b1d1b';
+    ctx.fillRect(sx - 23, 66, 46, 44);
+    // Subtle lower inner bevel catching light
+    ctx.fillStyle = '#4a4e4b';
+    ctx.fillRect(sx - 20, 96, 40, 12);
+    // Crisp dark top overhang shadow
+    ctx.fillStyle = '#0e100e';
+    ctx.fillRect(sx - 23, 66, 46, 14);
+
+    bctx.fillStyle = '#080808';
+    bctx.fillRect(sx - 23, 66, 46, 44);
+  }
+
+  // Subtle vertical cast twin guide grooves between the two square sockets
+  for (const gx of [W / 2 - 9, W / 2 + 9]) {
+    ctx.fillStyle = 'rgba(38,42,40,0.45)';
+    ctx.fillRect(gx, 62, 3, 68);
+    bctx.fillStyle = '#3c3c3c';
+    bctx.fillRect(gx, 62, 3, 68);
+  }
+
+  // Horizontal levelling datum cut (left & right notches) + deep central recessed datum pocket directly above the broad arrow!
+  ctx.fillStyle = '#202321';
+  ctx.fillRect(62, 140, 32, 7);
+  ctx.fillRect(W - 94, 140, 32, 7);
+  bctx.fillStyle = '#181818';
+  bctx.fillRect(62, 140, 32, 7);
+  bctx.fillRect(W - 94, 140, 32, 7);
+
+  // Recessed central triangular/rectangular pocket behind the top of the Broad Arrow
+  const pocketGrad = ctx.createLinearGradient(0, 144, 0, 240);
+  pocketGrad.addColorStop(0, '#0f120f');
+  pocketGrad.addColorStop(0.35, '#2b302b');
+  pocketGrad.addColorStop(1, '#686e6b');
+  ctx.fillStyle = pocketGrad;
+  ctx.fillRect(W / 2 - 42, 144, 84, 96);
+  // Crisp dark shadowed left edge of central pocket
+  ctx.fillStyle = '#141714';
+  ctx.fillRect(W / 2 - 42, 144, 10, 74);
+  bctx.fillStyle = '#161616';
+  bctx.fillRect(W / 2 - 42, 144, 84, 62);
+
+  // Chunky raised cast-metal Broad Arrow (crow's foot) emerging cleanly from the center!
+  const drawArrow = (c, col, lw, ox = 0, oy = 0) => {
+    c.save();
+    c.translate(ox, oy);
+    c.strokeStyle = col;
+    c.lineWidth = lw;
+    c.lineCap = 'round';
+    c.lineJoin = 'round';
+    c.beginPath();
+    c.moveTo(W / 2, 186);
+    c.lineTo(W / 2, 272);
+    c.moveTo(W / 2 - 34, 256);
+    c.lineTo(W / 2, 184);
+    c.lineTo(W / 2 + 34, 256);
+    c.stroke();
+    c.restore();
+  };
+  drawArrow(ctx, '#1e211f', 19, 4, 5);
+  drawArrow(ctx, '#4f5452', 17, 1, 2);
+  drawArrow(ctx, '#8b918e', 13, 0, 0);
+  drawArrow(ctx, '#aeb4b0', 5, -2, -2);
+  drawArrow(bctx, '#f2f2f2', 17, 0, 0);
+
+  // Helper: chunky raised cast-iron/bronze embossed block letters (auto-fitted cleanly inside outer bezel!)
+  const drawCastText = (text, x, y, font, maxW = W - 56) => {
+    ctx.save();
+    ctx.font = font;
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    const rawW = ctx.measureText(text).width || 1;
+    const sx = rawW > maxW ? maxW / rawW : 1.0;
+    ctx.translate(x, y);
+    ctx.scale(sx, 1.0);
+    // Heavy bottom-right relief cast shadow
+    ctx.fillStyle = '#1e211f';
+    ctx.fillText(text, 4, 4);
+    ctx.fillStyle = '#4a4f4d';
+    ctx.fillText(text, 2, 2);
+    // Raised metal face + top-left catchlight
+    ctx.fillStyle = '#9aa09d';
+    ctx.fillText(text, 0, 0);
+    ctx.fillStyle = '#b6bcb8';
+    ctx.fillText(text, -1.2, -1.2);
+    ctx.restore();
+
+    bctx.save();
+    bctx.font = font;
+    bctx.textAlign = 'center';
+    bctx.textBaseline = 'middle';
+    bctx.translate(x, y);
+    bctx.scale(sx, 1.0);
+    bctx.fillStyle = '#f2f2f2';
+    bctx.fillText(text, 0, 0);
+    bctx.restore();
+  };
+
+  // Flanking "O   S" (upper) and "B   M" (lower) around the Broad Arrow (exact OS flush bracket layout!)
+  const letterFont = '900 58px "Arial Black", "Rockwell", Georgia, sans-serif';
+  drawCastText('O', 56, 200, letterFont);
+  drawCastText('S', W - 56, 200, letterFont);
+  drawCastText('B', 60, 294, letterFont);
+  drawCastText('M', W - 58, 294, letterFont);
+
+  // Chunky full-width cast serial number "S0117" directly below B & M!
+  drawCastText('S0117', W / 2, 358, '900 56px "Arial Black", "Rockwell", Georgia, sans-serif', W - 62);
+
+  // Subtle green moss tufts hugging the extreme outer mortar edges (just like the weathered historic photo!)
+  for (let i = 0; i < 65; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(72,96,42,0.34)' : 'rgba(98,118,52,0.28)';
+    const onLeft = rand() > 0.5;
+    const mx = onLeft ? rand() * 14 : W - 14 + rand() * 14;
+    ctx.fillRect(mx, rand() * H, 4 + rand() * 6, 4 + rand() * 8);
+  }
+
+  return {
+    map: configureTex(colC, 1, 1, true),
+    bumpMap: configureTex(bmpC, 1, 1, false)
+  };
+}
+
 // 13C. Carved Limestone Square Oculus Date-Stone Face Texture (for Lion Brewery Archway round oculus!)
 // Matches the archival close-up photo: pale weathered limestone square plaque with recessed bevel frame,
 // circular inner moulded chamfer around the open round hole, and carved spandrel corner numerals (1 8 / 4 0).
@@ -3242,6 +3419,16 @@ export function createMaterialLibrary() {
       roughness: 0.86,
       metalness: 0.02
     }),
+    osFlushBracket: (() => {
+      const fb = createOSFlushBracketSet();
+      return new THREE.MeshStandardMaterial({
+        map: fb.map,
+        bumpMap: fb.bumpMap,
+        bumpScale: 0.018,
+        roughness: 0.62,
+        metalness: 0.46
+      });
+    })(),
     signBreweryGable: new THREE.MeshStandardMaterial({
       map: createBreweryGableSignTex(),
       transparent: true,

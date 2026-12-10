@@ -480,6 +480,36 @@ export function buildLionArchway(mats, colliders) {
   ];
   root.add(createIvyCluster(ivyPts, mats, 0.31, 41));
 
+  // 8. Ordnance Survey Flush Bracket Benchmark OSBM S0117 (356.740 ft AOD, Denham to Thame line)
+  //    Weathered cast-metal flush bracket bedded into the West (-X, Market Square) brickwork face (~0.56m AGL)
+  {
+    const fbGroup = new THREE.Group();
+    const fbW = 0.135; // plate width across brickwork
+    const fbH = 0.242; // 1:1.80 vertical OS flush bracket proportion matching photo
+    const fbD = 0.018;
+    fbGroup.position.set(-depth / 2, 0.56, 2.38);
+
+    // Thin lime-mortar bedding surround flush with the red brickwork
+    const mortarBed = new THREE.Mesh(new THREE.BoxGeometry(0.010, fbH + 0.032, fbW + 0.032), mats.stone);
+    mortarBed.position.x = -0.003;
+    fbGroup.add(mortarBed);
+
+    // Solid weathered pewter-grey cast-metal flush bracket body
+    const bodyMetalMat = new THREE.MeshStandardMaterial({ color: '#6b706e', roughness: 0.64, metalness: 0.44 });
+    const fbBody = new THREE.Mesh(new THREE.BoxGeometry(fbD, fbH, fbW), bodyMetalMat);
+    fbBody.position.x = -fbD / 2 - 0.002;
+    fbGroup.add(fbBody);
+
+    // Relief-mapped front face (upper twin square sockets, recessed datum pocket, O S / Broad Arrow / B M & "S0117")
+    const fbFace = new THREE.Mesh(new THREE.PlaneGeometry(fbW, fbH), mats.osFlushBracket);
+    fbFace.rotation.y = -Math.PI / 2;
+    fbFace.position.x = -fbD - 0.003;
+    fbGroup.add(fbFace);
+
+    fbGroup.userData.label = 'OS Flush Bracket S0117 (356.740 ft AOD)';
+    root.add(fbGroup);
+  }
+
   setShadow(root, true, true);
 
   // Gate open/close animation controller

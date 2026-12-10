@@ -45,6 +45,17 @@ const vStables = (nx, y, nz) => {
   return new THREE.Vector3(p.x, y, p.z);
 };
 
+// Malthouse hall local helper (X = width across gable, Z = length along ridge toward +Z entrance gable)
+const vMalt = (lx, y, lz) => {
+  const c = Math.cos(MALTHOUSE_LAYOUT.rotY);
+  const s = Math.sin(MALTHOUSE_LAYOUT.rotY);
+  return new THREE.Vector3(
+    MALTHOUSE_LAYOUT.x + lx * c + lz * s,
+    y,
+    MALTHOUSE_LAYOUT.z - lx * s + lz * c
+  );
+};
+
 // Curated Historic & Postcard Viewpoints aligned to the 1910s OS Map, 1914 Survey & Edwardian Postcards!
 export const VIEWPOINTS = [
   {
@@ -115,6 +126,15 @@ export const VIEWPOINTS = [
     mode: 'walk',
     pos: vStables(2.5, 2.05, 12.8),
     lookAt: vStables(20.0, 3.6, 5.5)
+  },
+  {
+    id: 'malthouse',
+    name: 'Malthouse & Kiln',
+    subtitle: 'Church End (Ref 443) — Limewashed Maltings entrance gable, roof glazing & circular brick Malt Kiln with octagonal louvred cupola',
+    mode: 'walk',
+    pos: vMalt(-16.0, 2.2, 29.0),
+    lookAt: vMalt(-1.0, 8.8, 0.5),
+    fov: 52
   },
   {
     id: 'aerial',
