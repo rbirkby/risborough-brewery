@@ -385,11 +385,13 @@ export function buildMarketHall(mats, colliders) {
   louvreFront.position.set(0, upperY + 0.08, coreD / 2 + 0.02);
   root.add(louvreFront);
 
-  // Back (-Z): Louvred shutter window
-  const louvreBack = createWindow({ w: 1.05, h: 1.38, style: 'louvre', mats });
-  louvreBack.position.set(0, upperY + 0.08, -coreD / 2 - 0.02);
-  louvreBack.rotation.y = Math.PI;
-  root.add(louvreBack);
+  // Back (-Z, opposite side to the clock): Small high window (~half size) tucked right at the top just below the eaves!
+  const backWinH = 0.68;
+  const backTopY = groundH + 0.14 + upperH - 0.12; // just below the eaves cornice underside (5.26m)
+  const winBack = createWindow({ w: 0.74, h: backWinH, style: 'sash', lights: 2, mats, hasArchLintel: false });
+  winBack.position.set(0, backTopY - backWinH / 2, -coreD / 2 - 0.02);
+  winBack.rotation.y = Math.PI;
+  root.add(winBack);
 
   // Left (-X, facing West in Photo 3 & 015.png): Crisp white-framed tall sash window!
   const sashWest = createWindow({ w: 1.02, h: 1.42, style: 'sash', mats });

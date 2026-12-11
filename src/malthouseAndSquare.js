@@ -4851,6 +4851,73 @@ function buildBreweryFrontCottages(mats) {
     g.add(coping);
   }
 
+  // ATTACHED SHALLOWER 2-STOREY REAR BUILDING INSIDE THE BREWERY YARD (flush against rear -Z wall, same orientation & roof pitch!)
+  // Same eaves/upper-storey height as Brewery Cottage (3.85m), half the depth (2.65m vs 5.28m) so the ~54 deg slate roof ridge stays much lower (5.89m vs 7.85m),
+  // with a single-pane top-right upstairs window (viewed from yard) and a low eaves-mounted brick chimney!
+  {
+    const rearW = 8.28;      // spans almost the entire Brewery Cottage rear width (flush with -X gable, clear of 439A!)
+    const rearD = 2.65;      // much shallower than Brewery Cottage's 5.28m depth!
+    const rearH = h;         // 3.85m — matches Brewery Cottage's upper-storey eaves height!
+    const rearPitchH = 2.04; // ~54 deg steep pitch matching Brewery Cottage's 54.4 deg roof -> lower 5.89m ridge!
+    const rearCx = -0.40;    // spans x in [-4.54, +3.74] — flush with Brewery Cottage north gable, clear of 439A NW wall!
+    const overlap = 0.16;    // bonded cleanly into Brewery Cottage rear wall (-d/2) with zero gap
+    const rearCz = -d / 2 - rearD / 2 + overlap;
+    const rearBackZ = -d / 2 - rearD + overlap; // -5.13m facing straight into the Brewery Yard (-Z)
+    const footing = 1.15;    // deep masonry footing into sloped brewery yard terrain
+
+    const rearBody = createBrickBox(rearW, rearH + footing, rearD, mats, 'brickBrewery');
+    rearBody.position.set(rearCx, (rearH - footing) / 2, rearCz);
+    rearBody.userData.isSquareCollider = true;
+    g.add(rearBody);
+
+    // Matching steep Welsh slate gable roof oriented identically (ridge running parallel along local X)
+    const rearRoof = createGableRoof({
+      width: rearD, length: rearW, pitchHeight: rearPitchH,
+      overhangX: 0.16, overhangZ: 0.12,
+      mats, roofSet: 'slateTile', gableBrickType: 'brickBrewery'
+    });
+    rearRoof.rotation.y = Math.PI / 2;
+    rearRoof.position.set(rearCx, rearH, rearCz);
+    g.add(rearRoof);
+
+    // Lower rear eaves brick chimney stack rising modestly through the rear eaves edge
+    const chimX = rearCx + 0.15;
+    const rearChim = createChimneyStack({ w: 0.84, d: 0.64, h: 1.75, pots: 2, mats });
+    rearChim.position.set(chimX, rearH - 0.25, rearBackZ + 0.30);
+    g.add(rearChim);
+
+    // Rear eaves gutters (neatly interrupted on either side of the eaves chimney) & curved-shoe rainwater downpipe
+    const leftGutW = (rearCx + rearW / 2) - (chimX + 0.44) + 0.10;
+    const rightGutW = (chimX - 0.44) - (rearCx - rearW / 2) + 0.10;
+    const gutL = new THREE.Mesh(new THREE.BoxGeometry(leftGutW, 0.09, 0.11), mats.ironDark);
+    gutL.position.set(chimX + 0.44 + leftGutW / 2, rearH - 0.04, rearBackZ - 0.12);
+    g.add(gutL);
+    const gutR = new THREE.Mesh(new THREE.BoxGeometry(rightGutW, 0.09, 0.11), mats.ironDark);
+    gutR.position.set(chimX - 0.44 - rightGutW / 2, rearH - 0.04, rearBackZ - 0.12);
+    g.add(gutR);
+
+    const rearPipe = createDownpipe(rearH, mats);
+    rearPipe.position.set(rearCx - rearW / 2 + 0.18, 0, rearBackZ - 0.07);
+    rearPipe.rotation.y = Math.PI; // points 90-degree rainwater bend outward (-Z) into the yard!
+    g.add(rearPipe);
+
+    // Rear yard facade (z = rearBackZ, facing -Z): when viewed from inside the brewery yard looking +Z,
+    // viewer RIGHT = -X (Lion Arch side) and viewer LEFT = +X (439A side)!
+    // Single-pane-wide upstairs window at the TOP RIGHT (no lower-storey windows)
+    const rearTopRightWin = createWindow({ w: 0.62, h: 0.98, style: 'sash', lights: 1, mats, hasArchLintel: true });
+    rearTopRightWin.position.set(rearCx - 2.65, 3.04, rearBackZ - 0.03);
+    rearTopRightWin.rotation.y = Math.PI;
+    g.add(rearTopRightWin);
+
+    const rearDoor = createDoor({ w: 0.86, h: 1.96, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
+    rearDoor.position.set(rearCx + 2.85, 0.04, rearBackZ - 0.03);
+    rearDoor.rotation.y = Math.PI;
+    g.add(rearDoor);
+    const rearStep = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.09, 0.28), mats.stone);
+    rearStep.position.set(rearCx + 2.85, 0.045, rearBackZ - 0.14);
+    g.add(rearStep);
+  }
+
   setShadow(g, true, true);
   return g;
 }
