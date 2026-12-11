@@ -2460,20 +2460,29 @@ function createArchFriezeSignTex() {
   ctx.lineWidth = 4;
   ctx.strokeRect(12, 12, W - 24, H - 24);
 
-  // Weathered raised/gilt Victorian brewery lettering across the dark panel
+  // Weathered raised/gilt Victorian brewery lettering across the dark panel:
+  // Line 1: Bold clean grotesque sans-serif "THOMAS PARSONS,"
   ctx.textAlign = 'center';
   ctx.textBaseline = 'middle';
-  ctx.font = 'bold 64px Georgia, "Times New Roman", serif';
+  ctx.font = 'bold 64px "Helvetica Neue", Arial, Helvetica, sans-serif';
   ctx.fillStyle = 'rgba(12,11,10,0.72)';
-  ctx.fillText('THE LION BREWERY', W / 2 + 3, 78 + 3);
-  ctx.fillStyle = '#cfc5ae';
-  ctx.fillText('THE LION BREWERY', W / 2, 78);
+  ctx.fillText('THOMAS PARSONS,', W / 2 + 3, 72 + 3);
+  ctx.fillStyle = '#d4cab4';
+  ctx.fillText('THOMAS PARSONS,', W / 2, 72);
 
-  ctx.font = '600 32px Georgia, "Times New Roman", serif';
-  ctx.fillStyle = 'rgba(12,11,10,0.65)';
-  ctx.fillText('WELCH ALE BREWERY, LIMITED', W / 2 + 2, 146 + 2);
-  ctx.fillStyle = '#b4aa93';
-  ctx.fillText('WELCH ALE BREWERY, LIMITED', W / 2, 146);
+  // Line 2: Wide extended Egyptian slab-serif "LION  STEAM  BREWERY" spanning across the signboard
+  const drawExtendedSlab = (text, cx, cy, fillStyle, dx = 0, dy = 0) => {
+    ctx.save();
+    ctx.translate(cx + dx, cy + dy);
+    ctx.scale(1.52, 1.0);
+    ctx.font = 'bold 38px "Rockwell", "Courier New", Georgia, serif';
+    ctx.fillStyle = fillStyle;
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  };
+  const line2 = 'LION   STEAM   BREWERY';
+  drawExtendedSlab(line2, W / 2, 146, 'rgba(12,11,10,0.68)', 2.5, 2.5);
+  drawExtendedSlab(line2, W / 2, 146, '#c2b7a0', 0, 0);
 
   // Subtle weathered distressing across the lettering so it reads authentically historic
   for (let i = 0; i < 700; i++) {
