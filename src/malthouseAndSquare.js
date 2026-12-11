@@ -5782,6 +5782,509 @@ function buildHighStWestTerrace555(w, d, mats) {
   return g;
 }
 
+// South Market Square (immediately left/east of Town Farm): Historic 1905 Ivy-Clad Georgian House & Edwardian Grocer Shop ("Whiteleaf")
+// Exact match to archival Market Square photograph:
+//   - Weathered brick/masonry body (exact OSM trapezoid polyLocal, h = 5.45m eaves) under steep clay-tile roof
+//   - Tall chunky brick party-wall chimney on the far left (-X) + slender corbelled brick chimney on the right (+X)
+//   - Left section: Double-windowed Edwardian grocer shopfront ("FRY'S PURE COCOA" / "TEAS & COFFEES") with twin projecting
+//     multi-pane bay display windows on panelled stallrisers, deeply recessed central doorway, heavy dark timber cornice/fascia,
+//     & wide 3-light white casement window on the 1st floor above bare masonry
+//   - Right two-thirds: Symmetrical 2-bay Georgian townhouse blanketed in lush dark-green climbing ivy (parted cleanly around
+//     2 ground-floor 6-over-6 white sashes, 2 upper 3-light white casements, and the bright white classical triangular-pedimented
+//     doorcase with fluted pilasters & twin stone front steps!)
+function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
+  const g = new THREE.Group();
+  const h = 5.45;
+  const pitchH = 2.85;
+  const frontZ = d / 2; // +3.725m (exact front edge of polyLocal!)
+
+  const whiteTrimMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.68 });
+  const paleDoorMat = new THREE.MeshStandardMaterial({ color: '#cfc8ba', roughness: 0.78 });
+  const shopDarkMat = new THREE.MeshStandardMaterial({ color: '#2b2824', roughness: 0.76 });
+  const shopPlinthMat = new THREE.MeshStandardMaterial({ color: '#5c554c', roughness: 0.88 });
+  const shadowRecessMat = new THREE.MeshStandardMaterial({ color: '#141210', roughness: 0.95 });
+
+  // 1. Main weathered brick/masonry trapezoidal body & steep clay-tile roof matching exact OSM footprint
+  if (polyLocal && polyLocal.length === 4) {
+    const body = createPolygonPrism(polyLocal, h, mats, 'brickWarm', 0.0);
+    body.traverse((ch) => {
+      if (ch.isMesh) ch.userData.isSquareCollider = true;
+    });
+    g.add(body);
+    const [pBL, pBR, pFR, pFL] = polyLocal;
+    const roof = createQuadGableRoof({
+      pA0: pBL, pA1: pFL,
+      pB0: pBR, pB1: pFR,
+      yBase: h, pitchH,
+      roofSet: 'clayTile', gableBrickType: 'brickWarm', mats
+    });
+    g.add(roof);
+  } else {
+    const body = createBrickBox(w, h, d, mats, 'brickWarm');
+    body.position.y = h / 2;
+    body.userData.isSquareCollider = true;
+    g.add(body);
+    const roof = createGableRoof({
+      width: d, length: w, pitchHeight: pitchH,
+      overhangX: 0.22, overhangZ: 0.12,
+      mats, roofSet: 'clayTile', gableBrickType: 'brickWarm'
+    });
+    roof.rotation.y = Math.PI / 2;
+    roof.position.y = h;
+    g.add(roof);
+  }
+
+  // Dark eaves guttering along the full street frontage
+  const gutter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.10, 0.12), mats.ironDark);
+  gutter.position.set(0, h - 0.03, frontZ + 0.18);
+  g.add(gutter);
+
+  // Two historic weathered brick chimney stacks matching the archival skyline!
+  // (a) Tall chunky brick party-wall stack on the far left (-X) + small flue pot peeking on the ridge beside it
+  {
+    const chL = new THREE.Group();
+    const chMat = mats.makeScaledBrick(mats.sets.brickWarm, 1.1, 2.2, 0.92);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.75, 0.92), chMat);
+    shaft.position.y = 1.375;
+    chL.add(shaft);
+    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.16, 1.04), chMat);
+    cap.position.y = 2.78;
+    chL.add(cap);
+    chL.position.set(-5.55, h + pitchH - 0.72, 0.15);
+    g.add(chL);
+    const tinyPot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 10), mats.terracotta);
+    tinyPot.position.set(-4.35, h + pitchH + 0.18, 0.05);
+    g.add(tinyPot);
+  }
+  // (b) Slender corbelled brick ridge chimney stack over the right-hand house section
+  {
+    const chR = new THREE.Group();
+    const chMat = mats.makeScaledBrick(mats.sets.brickWarm, 0.85, 1.8, 0.92);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.84, 2.15, 0.74), chMat);
+    shaft.position.y = 1.075;
+    chR.add(shaft);
+    const corb1 = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.13, 0.86), chMat);
+    corb1.position.y = 2.18;
+    chR.add(corb1);
+    const corb2 = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.14, 0.94), chMat);
+    corb2.position.y = 2.31;
+    chR.add(corb2);
+    chR.position.set(3.55, h + pitchH - 0.72, -0.15);
+    g.add(chR);
+  }
+
+  // 2. LEFT SECTION: DOUBLE-WINDOWED EDWARDIAN GROCER SHOPFRONT (x in [-6.35, -1.80], center -4.08)
+  {
+    const sx = -4.08;
+    const shopW = 4.58;
+    const bayOut = 0.34;
+
+    // Dark shadowed central recessed shop entrance & panelled shop door (between the twin projecting display windows!)
+    const entryBack = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.38, 0.08), shadowRecessMat);
+    entryBack.position.set(sx, 1.22, frontZ + 0.02);
+    g.add(entryBack);
+    const shopDoor = createDoor({ w: 0.84, h: 2.16, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
+    shopDoor.position.set(sx, 0.08, frontZ + 0.05);
+    g.add(shopDoor);
+    const shopStep = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.09, 0.38), mats.stone);
+    shopStep.position.set(sx, 0.045, frontZ + 0.18);
+    g.add(shopStep);
+
+    // Twin projecting multi-pane grocer display windows (Left: FRY'S PURE COCOA, Right: TEAS & COFFEES)
+    for (const [bx, dispMat] of [
+      [-5.40, mats.shopDisplayWhiteleafL],
+      [-2.76, mats.shopDisplayWhiteleafR]
+    ]) {
+      const bw = 1.72, stallH = 0.78, winH = 1.60;
+      // Solid weathered stone/timber panelled stallriser plinth + sill ledge
+      const plinth = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.08, stallH, bayOut + 0.04), shopPlinthMat);
+      plinth.position.set(bx, stallH / 2, frontZ + bayOut / 2);
+      plinth.castShadow = true;
+      plinth.receiveShadow = true;
+      g.add(plinth);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.18, 0.09, bayOut + 0.12), shopDarkMat);
+      sill.position.set(bx, stallH + 0.04, frontZ + bayOut / 2 + 0.03);
+      g.add(sill);
+
+      // Projecting display enclosure with painted Edwardian grocer display texture behind 3D dark glazing bars!
+      const box = new THREE.Mesh(new THREE.BoxGeometry(bw, winH, bayOut), shopDarkMat);
+      box.position.set(bx, stallH + 0.08 + winH / 2, frontZ + bayOut / 2);
+      box.castShadow = true;
+      g.add(box);
+      const frontDisp = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.10, winH - 0.10), dispMat);
+      frontDisp.position.set(bx, stallH + 0.08 + winH / 2, frontZ + bayOut + 0.008);
+      g.add(frontDisp);
+      // 3x4 multi-pane Victorian shop window muntin grid across each display window!
+      for (const mx of [-0.28, 0.28]) {
+        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, winH - 0.08, 0.035), shopDarkMat);
+        vBar.position.set(bx + mx, stallH + 0.08 + winH / 2, frontZ + bayOut + 0.018);
+        g.add(vBar);
+      }
+      for (const my of [-0.42, 0.02, 0.44]) {
+        const hBar = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.08, 0.036, 0.035), shopDarkMat);
+        hBar.position.set(bx, stallH + 0.08 + winH / 2 + my, frontZ + bayOut + 0.018);
+        g.add(hBar);
+      }
+      // Side return glass pane facing into the central recessed shop entrance
+      const sideSign = bx < sx ? 1 : -1;
+      const sideDisp = new THREE.Mesh(new THREE.PlaneGeometry(bayOut - 0.06, winH - 0.10), dispMat);
+      sideDisp.position.set(bx + sideSign * (bw / 2 + 0.008), stallH + 0.08 + winH / 2, frontZ + bayOut / 2);
+      sideDisp.rotation.y = sideSign * Math.PI / 2;
+      g.add(sideDisp);
+    }
+
+    // Heavy projecting moulded dark timber shopfront cornice + deep flat weathered fascia board above!
+    const lowerCornice = new THREE.Mesh(new THREE.BoxGeometry(shopW + 0.22, 0.16, bayOut + 0.18), shopDarkMat);
+    lowerCornice.position.set(sx, 2.52, frontZ + (bayOut + 0.10) / 2);
+    lowerCornice.castShadow = true;
+    g.add(lowerCornice);
+    const fascia = new THREE.Mesh(new THREE.BoxGeometry(shopW + 0.04, 0.50, 0.16), shopDarkMat);
+    fascia.position.set(sx, 2.84, frontZ + 0.09);
+    fascia.castShadow = true;
+    g.add(fascia);
+    const fasciaCap = new THREE.Mesh(new THREE.BoxGeometry(shopW + 0.16, 0.08, 0.22), shopPlinthMat);
+    fasciaCap.position.set(sx, 3.12, frontZ + 0.11);
+    g.add(fasciaCap);
+
+    // Wide 3-light horizontal white casement window on the 1st floor above the bare shop masonry!
+    const shopUpWin = createWindow({ w: 2.24, h: 1.24, style: 'sash', lights: 3, mats, hasArchLintel: false });
+    shopUpWin.position.set(-4.35, 4.18, frontZ + 0.03);
+    g.add(shopUpWin);
+    const shopUpSill = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.09, 0.15), whiteTrimMat);
+    shopUpSill.position.set(-4.35, 3.54, frontZ + 0.06);
+    g.add(shopUpSill);
+  }
+
+  // 3. RIGHT TWO-THIRDS: IVY-CLAD GEORGIAN TOWNHOUSE (classical white pedimented doorcase + 2-over-2 white windows!)
+  // Classical bright-white triangular pedimented front doorcase (x = +2.55) standing crisply proud of the dark ivy!
+  {
+    const dx = 2.55;
+    // Recessed dark vestibule shadow + pale panelled Georgian door
+    const recess = new THREE.Mesh(new THREE.BoxGeometry(1.06, 2.20, 0.08), shadowRecessMat);
+    recess.position.set(dx, 1.26, frontZ + 0.03);
+    g.add(recess);
+    const hDoor = createDoor({ w: 0.90, h: 2.06, mats, doorMat: paleDoorMat, hasStep: false, hasFanlight: false });
+    hDoor.position.set(dx, 0.22, frontZ + 0.06);
+    g.add(hDoor);
+
+    // Fluted white classical side pilasters & plinth blocks
+    for (const side of [-1, 1]) {
+      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.38, 0.16), whiteTrimMat);
+      pilaster.position.set(dx + side * 0.62, 1.32, frontZ + 0.10);
+      pilaster.castShadow = true;
+      g.add(pilaster);
+      const capBlock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.22), whiteTrimMat);
+      capBlock.position.set(dx + side * 0.62, 2.52, frontZ + 0.12);
+      g.add(capBlock);
+    }
+    // Moulded classical entablature frieze & projecting horizontal cornice
+    const frieze = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.24, 0.18), whiteTrimMat);
+    frieze.position.set(dx, 2.66, frontZ + 0.11);
+    g.add(frieze);
+    const entCornice = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.10, 0.28), whiteTrimMat);
+    entCornice.position.set(dx, 2.80, frontZ + 0.15);
+    entCornice.castShadow = true;
+    g.add(entCornice);
+
+    // Crisp bright-white triangular classical pediment tympanum & raking cornice!
+    const pedW = 1.72, pedH = 0.68;
+    const pedShape = new THREE.Shape();
+    pedShape.moveTo(-pedW / 2, 0);
+    pedShape.lineTo(pedW / 2, 0);
+    pedShape.lineTo(0, pedH);
+    pedShape.closePath();
+    const pedGeo = new THREE.ExtrudeGeometry(pedShape, { depth: 0.18, bevelEnabled: false });
+    const pedMesh = new THREE.Mesh(pedGeo, whiteTrimMat);
+    pedMesh.position.set(dx, 2.83, frontZ + 0.04);
+    pedMesh.castShadow = true;
+    g.add(pedMesh);
+    const rakeLen = Math.hypot(pedW / 2 + 0.08, pedH + 0.05);
+    const rakeAng = Math.atan2(pedH, pedW / 2);
+    for (const side of [-1, 1]) {
+      const rake = new THREE.Mesh(new THREE.BoxGeometry(rakeLen, 0.11, 0.28), whiteTrimMat);
+      rake.position.set(dx + side * (pedW / 4), 2.83 + pedH / 2 + 0.04, frontZ + 0.15);
+      rake.rotation.z = -side * rakeAng;
+      rake.castShadow = true;
+      g.add(rake);
+    }
+
+    // Two weathered stone front steps
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.11, 0.56), mats.stone);
+    step1.position.set(dx, 0.055, frontZ + 0.26);
+    step1.receiveShadow = true;
+    g.add(step1);
+    const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.54, 0.11, 0.34), mats.stone);
+    step2.position.set(dx, 0.165, frontZ + 0.16);
+    step2.receiveShadow = true;
+    g.add(step2);
+  }
+
+  // Ground-floor flanking white 6-over-6 Georgian sash windows
+  for (const [wx, ww, wh] of [
+    [0.35, 1.38, 1.52],
+    [4.72, 1.26, 1.46]
+  ]) {
+    const gw = createWindow({ w: ww, h: wh, style: 'sash', lights: 2, mats, hasArchLintel: false });
+    gw.position.set(wx, 1.56, frontZ + 0.06);
+    g.add(gw);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.14, 0.09, 0.16), whiteTrimMat);
+    sill.position.set(wx, 1.56 - wh / 2 - 0.04, frontZ + 0.09);
+    g.add(sill);
+  }
+
+  // 1st-floor paired wide 3-light white casements directly above the ground sashes (solid ivy over the pediment!)
+  for (const [wx, ww, wh] of [
+    [0.35, 1.58, 1.28],
+    [4.72, 1.46, 1.24]
+  ]) {
+    const uw = createWindow({ w: ww, h: wh, style: 'sash', lights: 3, mats, hasArchLintel: false });
+    uw.position.set(wx, 4.02, frontZ + 0.06);
+    g.add(uw);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.14, 0.09, 0.15), whiteTrimMat);
+    sill.position.set(wx, 4.02 - wh / 2 - 0.04, frontZ + 0.09);
+    g.add(sill);
+  }
+
+  // 4. LUSH CLIMBING DARK-GREEN IVY BLANKETING THE ENTIRE RIGHT TWO-THIRDS OF THE HOUSE!
+  //    Sweeps diagonally down from the eaves beside the shop upper window (-2.75) & frames all 4 windows & white pediment cleanly!
+  g.add(createIvyCluster([
+    // Diagonal ivy edge creeping from eaves beside ShopUpWin down to the shopfront cornice!
+    [-2.75, 5.10, frontZ + 0.12, 0.95],
+    [-2.45, 4.30, frontZ + 0.12, 0.95],
+    [-2.00, 3.65, frontZ + 0.12, 0.92],
+    // Broad ivy band along the eaves across the whole Georgian house (x = -1.6 .. +6.3)
+    [-1.45, 5.12, frontZ + 0.14, 1.15],
+    [-0.25, 5.15, frontZ + 0.14, 1.10],
+    [ 1.05, 5.15, frontZ + 0.14, 1.15],
+    [ 2.55, 5.15, frontZ + 0.14, 1.20],
+    [ 3.95, 5.12, frontZ + 0.14, 1.10],
+    [ 5.45, 5.10, frontZ + 0.14, 1.15],
+    [ 6.28, 5.05, frontZ + 0.12, 0.95],
+    // Left ivy pier between Shopfront (-1.80) and HouseWinL / HouseUpL (-0.44)
+    [-1.25, 4.05, frontZ + 0.14, 1.10],
+    [-1.15, 2.95, frontZ + 0.15, 1.20],
+    [-1.18, 1.85, frontZ + 0.14, 1.12],
+    [-1.15, 0.78, frontZ + 0.13, 1.05],
+    // Central ivy column directly over the white triangular doorway pediment (x = 1.6 .. 3.5, y = 3.5 .. 4.9)
+    [ 1.68, 4.25, frontZ + 0.14, 1.05],
+    [ 2.55, 4.28, frontZ + 0.15, 1.18],
+    [ 3.42, 4.25, frontZ + 0.14, 1.05],
+    // Horizontal ivy spandrel bands between ground & 1st-floor windows
+    [ 0.35, 2.88, frontZ + 0.14, 1.05],
+    [ 4.72, 2.88, frontZ + 0.14, 1.02],
+    // Vertical ivy piers flanking the classical white doorcase pilasters
+    [ 1.45, 2.10, frontZ + 0.13, 0.86],
+    [ 1.45, 0.95, frontZ + 0.13, 0.88],
+    [ 3.68, 2.10, frontZ + 0.13, 0.84],
+    [ 3.68, 0.95, frontZ + 0.13, 0.86],
+    // Lower ground apron ivy beneath both house windows
+    [ 0.35, 0.48, frontZ + 0.12, 0.92],
+    [ 4.72, 0.48, frontZ + 0.12, 0.90],
+    // Rightmost ivy edge pier along seam with Town Farm (x = +5.6 .. +6.4)
+    [ 5.95, 4.05, frontZ + 0.14, 1.05],
+    [ 5.95, 2.95, frontZ + 0.14, 1.08],
+    [ 5.95, 1.80, frontZ + 0.14, 1.08],
+    [ 5.95, 0.72, frontZ + 0.13, 1.02]
+  ], mats, 0.36, 19057));
+
+  setShadow(g, true, true);
+  return g;
+}
+
+// Church Street South / SW Market Square Corner: "TOWN FARM" (2.5-Storey Weathered Brick Farmhouse)
+// Exact match to historic architecture:
+//   - Warm weathered red-and-flare-header brick facade (eaves h = 5.15m) under steep clay-tile roof
+//   - Tall slender party-wall brick chimney stack on the far left (-X) + far-left rainwater downpipe
+//   - Two pitched-gable brick-fronted clay-tile roof dormers (left & far-right, wide unbroken central roof!)
+//   - Three wide 3-light horizontal white cottage casements on 1st floor (tucked right under eaves, solid brick over door!)
+//   - Ground floor: 3 wide 3-light cottage casements with distinctive flared white splayed flat-arch lintels & dark sills,
+//     weathered cast-iron "CHURCH STREET" nameplate directly underneath the left ground-floor window,
+//     tall dark charcoal 6-panel door in white surround with flat stone porch hood, 2 stone steps, lantern & "TOWN FARM" plaque!
+function buildTownFarm(w, d, mats) {
+  const g = new THREE.Group();
+  const h = 5.15;
+  const pitchH = 2.85;
+  const frontZ = d / 2;
+
+  const brickMat = mats.makeScaledBrick(mats.sets.brickWarm, 5.2, 2.5, 0.92);
+  const dormerBrickMat = mats.makeScaledBrick(mats.sets.brickWarm, 1.0, 0.9, 0.92);
+  const whiteLintelMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.70 });
+  const darkSillMat = new THREE.MeshStandardMaterial({ color: '#242322', roughness: 0.78 });
+  const charcoalDoorMat = new THREE.MeshStandardMaterial({ color: '#24272a', roughness: 0.62 });
+
+  // 1. Main weathered Buckinghamshire brick farmhouse body + steep clay-tile roof
+  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), brickMat);
+  body.position.y = h / 2;
+  body.castShadow = true;
+  body.receiveShadow = true;
+  body.userData.isSquareCollider = true;
+  g.add(body);
+
+  const roof = createGableRoof({
+    width: d, length: w, pitchHeight: pitchH,
+    overhangX: 0.22, overhangZ: 0.14,
+    mats, roofSet: 'clayTile', gableBrickType: 'brickWarm'
+  });
+  roof.rotation.y = Math.PI / 2;
+  roof.position.y = h;
+  g.add(roof);
+
+  // Dark eaves gutter & far-left rainwater downpipe along seam with Whiteleaf Cross
+  const gutter = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.10, 0.12), mats.ironDark);
+  gutter.position.set(0, h - 0.02, frontZ + 0.18);
+  g.add(gutter);
+  const leftPipe = createDownpipe(h, mats);
+  leftPipe.position.set(-w / 2 + 0.14, 0, frontZ + 0.07);
+  g.add(leftPipe);
+
+  // Tall slender weathered brick party-wall chimney stack rising on the far left (-X)
+  {
+    const chG = new THREE.Group();
+    const chMat = mats.makeScaledBrick(mats.sets.brickWarm, 0.75, 2.0, 0.92);
+    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.35, 0.98), chMat);
+    shaft.position.y = 1.175;
+    chG.add(shaft);
+    const corb1 = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.14, 1.08), chMat);
+    corb1.position.y = 2.40;
+    chG.add(corb1);
+    const corb2 = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 1.14), chMat);
+    corb2.position.y = 2.52;
+    chG.add(corb2);
+    chG.position.set(-w / 2 + 0.56, h + pitchH - 0.72, -0.25);
+    g.add(chG);
+  }
+
+  // 2. TWO PITCHED-GABLE BRICK-FRONTED CLAY-TILE ROOF DORMERS (left & far-right, unbroken central roof!)
+  {
+    const dmSillY = h + 0.42;
+    const dmFrontZ = frontZ - 0.36;
+    const dmDepth = 1.85;
+    for (const ds of [
+      { x: -3.55, w: 1.24, h: 0.86 },
+      { x:  3.95, w: 1.18, h: 0.82 }
+    ]) {
+      const dmG = new THREE.Group();
+      dmG.position.set(ds.x, 0, 0);
+      const dmBox = new THREE.Mesh(new THREE.BoxGeometry(ds.w, ds.h + 0.36, dmDepth), dormerBrickMat);
+      dmBox.position.set(0, dmSillY + ds.h / 2 - 0.16, dmFrontZ - dmDepth / 2);
+      dmBox.castShadow = true;
+      dmG.add(dmBox);
+      const dmRoof = createGableRoof({
+        width: ds.w, length: dmDepth + 0.34, pitchHeight: 0.68,
+        overhangX: 0.14, overhangZ: 0.16,
+        mats, roofSet: 'clayTile', gableBrickType: 'brickWarm'
+      });
+      dmRoof.position.set(0, dmSillY + ds.h, dmFrontZ - dmDepth / 2);
+      dmG.add(dmRoof);
+      const dmWin = createWindow({ w: ds.w - 0.14, h: ds.h - 0.10, style: 'sash', lights: 2, mats, hasArchLintel: false });
+      dmWin.position.set(0, dmSillY + ds.h / 2, dmFrontZ + 0.03);
+      dmG.add(dmWin);
+      g.add(dmG);
+    }
+  }
+
+  // 3. THREE WIDE 3-LIGHT HORIZONTAL WHITE COTTAGE CASEMENTS ON 1ST FLOOR (tucked right under eaves!)
+  for (const [wx, wy, ww, wh] of [
+    [-3.65, 4.24, 2.28, 1.16],
+    [ 1.45, 4.18, 1.92, 1.06],
+    [ 4.85, 4.14, 1.66, 1.04]
+  ]) {
+    const uw = createWindow({ w: ww, h: wh, style: 'sash', lights: 3, mats, hasArchLintel: false });
+    uw.position.set(wx, wy, frontZ + 0.03);
+    g.add(uw);
+    // Projecting crisp white moulded cornice header & dark painted timber sill (exact photo!)
+    const hdr = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.18, 0.13, 0.14), whiteLintelMat);
+    hdr.position.set(wx, wy + wh / 2 + 0.06, frontZ + 0.06);
+    g.add(hdr);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.14, 0.09, 0.14), darkSillMat);
+    sill.position.set(wx, wy - wh / 2 - 0.04, frontZ + 0.06);
+    g.add(sill);
+  }
+
+  // Helper: wide 3-light ground-floor cottage casement with distinctive FLARED WHITE TRAPEZOIDAL SPLAYED LINTEL & dark sill!
+  const addGroundCasement = (wx, wy, ww, wh) => {
+    const gw = createWindow({ w: ww, h: wh, style: 'sash', lights: 3, mats, hasArchLintel: false });
+    gw.position.set(wx, wy, frontZ + 0.03);
+    g.add(gw);
+
+    // Flared trapezoidal white-painted flat-arch lintel (wider at top than bottom, exact Town Farm signature!)
+    const botHalf = ww / 2 + 0.03;
+    const topHalf = ww / 2 + 0.22;
+    const lh = 0.28;
+    const lShape = new THREE.Shape();
+    lShape.moveTo(-botHalf, 0);
+    lShape.lineTo(botHalf, 0);
+    lShape.lineTo(topHalf, lh);
+    lShape.lineTo(-topHalf, lh);
+    lShape.closePath();
+    const lGeo = new THREE.ExtrudeGeometry(lShape, { depth: 0.07, bevelEnabled: false });
+    const lMesh = new THREE.Mesh(lGeo, whiteLintelMat);
+    lMesh.position.set(wx, wy + wh / 2 + 0.01, frontZ - 0.01);
+    lMesh.castShadow = true;
+    g.add(lMesh);
+
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.16, 0.10, 0.16), darkSillMat);
+    sill.position.set(wx, wy - wh / 2 - 0.04, frontZ + 0.07);
+    g.add(sill);
+  };
+
+  // 4. GROUND FLOOR: 3 wide 3-light casements + "CHURCH STREET" cast-iron sign + front doorway!
+  addGroundCasement(-4.22, 1.56, 2.38, 1.28); // Left ground window
+  addGroundCasement( 1.55, 1.54, 1.98, 1.18); // Center-right ground window
+  addGroundCasement( 4.85, 1.48, 1.68, 1.08); // Far-right ground window
+
+  // Classic dark cast-iron "CHURCH STREET" street nameplate mounted directly underneath the left ground-floor window!
+  const chStSign = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.24, 0.04), mats.signChurchStreetIron);
+  chStSign.position.set(-4.22, 0.64, frontZ + 0.03);
+  chStSign.castShadow = true;
+  g.add(chStSign);
+
+  // Front doorway (left of center, x = -1.48): tall dark charcoal 6-panelled door, white surround, flat stone hood & 2 stone steps!
+  {
+    const dx = -1.48;
+    const surround = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.36, 0.09), whiteLintelMat);
+    surround.position.set(dx, 1.28, frontZ + 0.02);
+    g.add(surround);
+    const door = createDoor({ w: 1.04, h: 2.12, mats, doorMat: charcoalDoorMat, hasStep: false, hasFanlight: false });
+    door.position.set(dx, 0.22, frontZ + 0.05);
+    g.add(door);
+    // Flat projecting weathered stone/lead hood canopy on white moulded cornice
+    const hoodTrim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.11, 0.26), whiteLintelMat);
+    hoodTrim.position.set(dx, 2.48, frontZ + 0.12);
+    g.add(hoodTrim);
+    const hoodCap = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.11, 0.34), mats.stone);
+    hoodCap.position.set(dx, 2.57, frontZ + 0.15);
+    hoodCap.castShadow = true;
+    g.add(hoodCap);
+    // Two-tier weathered stone front steps
+    const step1 = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.12, 0.56), mats.stone);
+    step1.position.set(dx, 0.06, frontZ + 0.26);
+    step1.receiveShadow = true;
+    g.add(step1);
+    const step2 = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.12, 0.32), mats.stone);
+    step2.position.set(dx, 0.18, frontZ + 0.15);
+    step2.receiveShadow = true;
+    g.add(step2);
+
+    // Small dark "TOWN FARM" house plaque & black wall carriage lantern just left of the front door!
+    const tfPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.03), mats.signTownFarm);
+    tfPlaque.position.set(dx - 0.98, 1.48, frontZ + 0.03);
+    g.add(tfPlaque);
+    const lanternBack = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, 0.14), mats.ironDark);
+    lanternBack.position.set(dx - 0.96, 1.88, frontZ + 0.08);
+    g.add(lanternBack);
+    const lanternHead = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.055, 0.20, 6), mats.windowGlassSash);
+    lanternHead.position.set(dx - 0.96, 1.86, frontZ + 0.16);
+    g.add(lanternHead);
+    const lanternCap = new THREE.Mesh(new THREE.ConeGeometry(0.11, 0.09, 6), mats.ironDark);
+    lanternCap.position.set(dx - 0.96, 2.00, frontZ + 0.16);
+    g.add(lanternCap);
+  }
+
+  setShadow(g, true, true);
+  return g;
+}
+
 // Church Street South (opposite The Old Library): Twin Steep Front-Gabled Red-Brick Cottages ("CE-S")
 // Exact match to historic 1905 architecture (omitting modern alarm boxes/bins):
 //   - Two equal steep red-brick front gables with attic 2-light casements & central valley downpipe
@@ -6827,8 +7330,12 @@ export function buildMalthouseAndSquare(mats, colliders) {
       ? buildHighStWestCorner544(ss.w, ss.d, mats, polyLocal)
       : ss.label === '555'
         ? buildHighStWestTerrace555(ss.w, ss.d, mats)
-        : ss.label === 'CE-S'
-          ? buildChurchStTwinGables(ss.w, ss.d, mats)
+        : ss.label === 'Whiteleaf'
+          ? buildWhiteleafHouseAndShop(ss.w, ss.d, polyLocal, mats)
+          : ss.label === 'TownFarm'
+            ? buildTownFarm(ss.w, ss.d, mats)
+            : ss.label === 'CE-S'
+              ? buildChurchStTwinGables(ss.w, ss.d, mats)
           : ss.label === 'CE-S-West'
             ? buildChurchStCarriageRange(ss.w, ss.d, mats)
             : buildTownhouse({
@@ -6857,7 +7364,10 @@ export function buildMalthouseAndSquare(mats, colliders) {
       gateLeaf.rotation.y = 0.18;
       th.add(gateLeaf);
     }
-    seatBuildingOnTerrain(th, ss, { polyLocal, brickType: ss.isChurchStBrickCorner ? 'brickBrewery' : 'brickRed' });
+    seatBuildingOnTerrain(th, ss, {
+      polyLocal,
+      brickType: ss.isChurchStBrickCorner ? 'brickBrewery' : (ss.label === 'Whiteleaf' || ss.label === 'TownFarm' ? 'brickWarm' : 'brickRed')
+    });
     root.add(th);
   }
 

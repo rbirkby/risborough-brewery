@@ -3492,6 +3492,157 @@ export function createMaterialLibrary() {
       roughness: 0.78,
       metalness: 0.04
     }),
+    // Traditional weathered dark cast-iron "CHURCH STREET" nameplate (Town Farm ground-floor wall!)
+    signChurchStreetIron: new THREE.MeshStandardMaterial({
+      map: (() => {
+        const W = 512, H = 88;
+        const c = createCanvas(W, H);
+        const ctx = c.getContext('2d');
+        const rand = seededRand(19055);
+        // Dark weathered charcoal-iron plate
+        ctx.fillStyle = '#2c2f33';
+        ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 650; i++) {
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(200,205,212,0.08)' : 'rgba(12,14,16,0.16)';
+          ctx.fillRect(rand() * W, rand() * H, 2 + rand() * 5, 1 + rand() * 3);
+        }
+        // Chamfered/beveled raised silver-white cast-iron perimeter border
+        const ch = 12;
+        ctx.strokeStyle = '#c8cdd2';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(6 + ch, 6);
+        ctx.lineTo(W - 6 - ch, 6);
+        ctx.lineTo(W - 6, 6 + ch);
+        ctx.lineTo(W - 6, H - 6 - ch);
+        ctx.lineTo(W - 6 - ch, H - 6);
+        ctx.lineTo(6 + ch, H - 6);
+        ctx.lineTo(6, H - 6 - ch);
+        ctx.lineTo(6, 6 + ch);
+        ctx.closePath();
+        ctx.stroke();
+        // Raised metallic-white serif capitals "CHURCH STREET"
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 44px Georgia, "Times New Roman", serif';
+        ctx.fillStyle = 'rgba(10,12,14,0.72)';
+        ctx.fillText('CHURCH STREET', W / 2 + 2, H / 2 + 3);
+        ctx.fillStyle = '#cfd4da';
+        ctx.fillText('CHURCH STREET', W / 2, H / 2 + 1);
+        return configureTex(c, 1, 1, true);
+      })(),
+      roughness: 0.55,
+      metalness: 0.42
+    }),
+    signTownFarm: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['TOWN FARM'], {
+        w: 256, h: 128, bg: '#1e1f21', border: '#c4b898',
+        textColor: '#e8e2d2', fontMain: 'bold 34px Georgia, serif', weathered: true
+      }),
+      roughness: 0.45,
+      metalness: 0.25
+    }),
+    // Authentic 1905 Edwardian Grocer / Provisions shop window displays ("FRY'S PURE COCOA" & "TEAS & COFFEES")
+    shopDisplayWhiteleafL: new THREE.MeshStandardMaterial({
+      map: (() => {
+        const W = 512, H = 512;
+        const c = createCanvas(W, H);
+        const ctx = c.getContext('2d');
+        const rand = seededRand(19059);
+        // Dark warm shadowed shop interior
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#1c1814');
+        bg.addColorStop(0.55, '#2b241d');
+        bg.addColorStop(1, '#392e24');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+        // Warm timber shelves & stacked Edwardian tins, sweet jars, biscuit boxes & bottles
+        for (const sy of [175, 295, 415]) {
+          ctx.fillStyle = '#4a3a2a';
+          ctx.fillRect(14, sy, W - 28, 12);
+          let x = 28;
+          while (x < W - 46) {
+            const bw = 28 + Math.floor(rand() * 44);
+            const bh = 38 + Math.floor(rand() * 58);
+            const palette = ['#cfc4ab', '#8d4c38', '#485d52', '#c2a673', '#d9d2c2', '#6a4b3c'];
+            ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
+            ctx.fillRect(x, sy - bh, bw, bh);
+            ctx.fillStyle = 'rgba(20,16,12,0.35)';
+            ctx.fillRect(x + 4, sy - bh + 10, bw - 8, bh * 0.35);
+            ctx.strokeStyle = 'rgba(15,12,10,0.45)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, sy - bh, bw, bh);
+            x += bw + 10 + Math.floor(rand() * 14);
+          }
+        }
+        // Classic gilt/white Edwardian transom glass lettering ("FRY'S PURE COCOA")
+        ctx.fillStyle = 'rgba(14,12,10,0.62)';
+        ctx.fillRect(18, 22, W - 36, 54);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 34px Georgia, serif';
+        ctx.fillStyle = '#e5dcc6';
+        ctx.fillText("FRY'S PURE COCOA", W / 2, 50);
+        // Subtle window glass sheen
+        const sheen = ctx.createLinearGradient(0, 0, W, H);
+        sheen.addColorStop(0, 'rgba(200,220,235,0.14)');
+        sheen.addColorStop(0.5, 'rgba(200,220,235,0.03)');
+        sheen.addColorStop(1, 'rgba(200,220,235,0.12)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, W, H);
+        return configureTex(c, 1, 1, true);
+      })(),
+      roughness: 0.22,
+      metalness: 0.18
+    }),
+    shopDisplayWhiteleafR: new THREE.MeshStandardMaterial({
+      map: (() => {
+        const W = 512, H = 512;
+        const c = createCanvas(W, H);
+        const ctx = c.getContext('2d');
+        const rand = seededRand(19061);
+        const bg = ctx.createLinearGradient(0, 0, 0, H);
+        bg.addColorStop(0, '#1c1814');
+        bg.addColorStop(0.55, '#2b241d');
+        bg.addColorStop(1, '#392e24');
+        ctx.fillStyle = bg;
+        ctx.fillRect(0, 0, W, H);
+        for (const sy of [175, 295, 415]) {
+          ctx.fillStyle = '#4a3a2a';
+          ctx.fillRect(14, sy, W - 28, 12);
+          let x = 28;
+          while (x < W - 46) {
+            const bw = 26 + Math.floor(rand() * 48);
+            const bh = 36 + Math.floor(rand() * 62);
+            const palette = ['#d6ccb4', '#506458', '#98553d', '#c7ae7e', '#e0d8c8', '#745341'];
+            ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
+            ctx.fillRect(x, sy - bh, bw, bh);
+            ctx.fillStyle = 'rgba(20,16,12,0.32)';
+            ctx.fillRect(x + 4, sy - bh + 12, bw - 8, bh * 0.32);
+            ctx.strokeStyle = 'rgba(15,12,10,0.45)';
+            ctx.lineWidth = 2;
+            ctx.strokeRect(x, sy - bh, bw, bh);
+            x += bw + 10 + Math.floor(rand() * 14);
+          }
+        }
+        ctx.fillStyle = 'rgba(14,12,10,0.62)';
+        ctx.fillRect(18, 22, W - 36, 54);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 34px Georgia, serif';
+        ctx.fillStyle = '#e5dcc6';
+        ctx.fillText('TEAS & COFFEES', W / 2, 50);
+        const sheen = ctx.createLinearGradient(0, 0, W, H);
+        sheen.addColorStop(0, 'rgba(200,220,235,0.14)');
+        sheen.addColorStop(0.5, 'rgba(200,220,235,0.03)');
+        sheen.addColorStop(1, 'rgba(200,220,235,0.12)');
+        ctx.fillStyle = sheen;
+        ctx.fillRect(0, 0, W, H);
+        return configureTex(c, 1, 1, true);
+      })(),
+      roughness: 0.22,
+      metalness: 0.18
+    }),
     signCommercialHotel: new THREE.MeshStandardMaterial({
       map: createSignTexture(['COMMERCIAL', 'HOTEL'], {
         w: 512, h: 200, bg: '#26201b', border: '#9c8b6d',
