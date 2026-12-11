@@ -594,6 +594,7 @@ export function buildBreweryComplex(mats, colliders) {
       // Black rainwater downpipe & two wrought-iron wall tie patress plates on the North (-Z) corner of Market Place face
       const frontPipe = createDownpipe(h - 0.06, mats);
       frontPipe.position.set(-w / 2 - 0.08, 0, -d / 2 + 0.12);
+      frontPipe.rotation.y = -Math.PI / 2;
       bh.add(frontPipe);
       for (const py of [3.55, 6.20]) {
         const tie = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.04, 10), mats.ironDark);
@@ -958,6 +959,7 @@ export function buildBreweryComplex(mats, colliders) {
       // Far-left (South +Z) corner black rainwater downpipe
       const rearCornerPipe = createDownpipe(h - 0.06, mats);
       rearCornerPipe.position.set(rearX + 0.09, 0, d / 2 - 0.14);
+      rearCornerPipe.rotation.y = Math.PI / 2;
       bh.add(rearCornerPipe);
 
       // Twin black cast-iron vertical soil/vent stacks running up the center of the rear wall & piercing through the lower slate roof!
@@ -1212,6 +1214,7 @@ export function buildBreweryComplex(mats, colliders) {
     // Cast-iron downpipe near left end of kitchen wing
     const kPipe = createDownpipe(rwH, mats);
     kPipe.position.set(...placeOnWall(0.06, 0, 0.08));
+    kPipe.rotation.y = eRotY;
     rwGroup.add(kPipe);
 
     root.add(rwGroup);

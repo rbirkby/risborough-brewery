@@ -779,12 +779,40 @@ export function createChimneyStack({ w = 1.0, d = 0.75, h = 2.1, pots = 2, mats 
   return g;
 }
 
-// Cast-iron rainwater downpipe with hopper & wall brackets (seen clearly in 016.png!)
+// Cast-iron rainwater downpipe with hopper, wall brackets & curved discharge shoe above the cobbled pavement!
 export function createDownpipe(height, mats) {
   const g = new THREE.Group();
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, height, 8), mats.ironDark);
-  pipe.position.y = height / 2;
+  // Stop vertical shaft just above the sloped cobbled pavement & curve outward (+Z) into a compact 90-degree rainwater shoe
+  const shoeTopY = Math.min(0.32, height * 0.35);
+  const shaftH = Math.max(0.25, height - shoeTopY);
+  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, shaftH, 8), mats.ironDark);
+  pipe.position.y = shoeTopY + shaftH / 2;
   g.add(pipe);
+
+  // Socket collar joining the vertical downpipe to the compact 90-degree rainwater shoe
+  const shoeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.065, 8), mats.ironDark);
+  shoeCollar.position.y = shoeTopY;
+  g.add(shoeCollar);
+
+  // Compact true 90-degree quarter-circle cast-iron bend (vertical down -> horizontal outward +Z onto the cobbled pavement!)
+  const bendR = 0.095;
+  const bendPts = [];
+  const segs = 8;
+  for (let i = 0; i <= segs; i++) {
+    const a = (i / segs) * (Math.PI / 2); // 0 = vertical top, PI/2 = horizontal outward +Z
+    bendPts.push(new THREE.Vector3(0, shoeTopY - Math.sin(a) * bendR, bendR - Math.cos(a) * bendR));
+  }
+  // Short horizontal discharge spout after the compact 90-degree curve
+  bendPts.push(new THREE.Vector3(0, shoeTopY - bendR, bendR + 0.025));
+  const shoeCurve = new THREE.CatmullRomCurve3(bendPts);
+  const shoeMesh = new THREE.Mesh(new THREE.TubeGeometry(shoeCurve, 10, 0.055, 8, false), mats.ironDark);
+  g.add(shoeMesh);
+
+  // Subtle horizontal cast-iron spout lip at the discharge mouth
+  const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.058, 0.03, 8), mats.ironDark);
+  lip.position.set(0, shoeTopY - bendR, bendR + 0.032);
+  lip.rotation.x = Math.PI / 2;
+  g.add(lip);
 
   // Decorative rainwater hopper at top
   const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.08, 0.28, 4), mats.ironDark);
@@ -793,7 +821,7 @@ export function createDownpipe(height, mats) {
   g.add(hopper);
 
   // Collar brackets
-  for (let y = 1.0; y < height - 0.5; y += 1.6) {
+  for (let y = Math.max(1.0, shoeTopY + 0.65); y < height - 0.5; y += 1.6) {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.09, 8), mats.ironDark);
     collar.position.y = y;
     g.add(collar);
@@ -1380,10 +1408,11 @@ export function decoratePolygonEdge(group, p0, p1, {
     }
   }
 
-  // Cast-iron rainwater downpipe tucked near edge start
+  // Cast-iron rainwater downpipe tucked near edge start (shoe pointing cleanly outward along edge normal!)
   const pipeT = Math.min(0.18, 0.55 / len);
   const pipe = createDownpipe(height, mats);
   pipe.position.set(p0[0] + dx * pipeT + nx * 0.08, 0, p0[1] + dz * pipeT + nz * 0.08);
+  pipe.rotation.y = Math.atan2(nx, nz);
   group.add(pipe);
 }
 

@@ -954,7 +954,7 @@ function createFlagstoneSet(seed = 404) {
   };
 }
 
-// 5B. Historic Princes Risborough Pavement: Central Strip of Weathered Paving Bricks Flanked by Cobbles on Both Sides & Granite Curb!
+// 5B. Historic Princes Risborough Pavement: Continuous Weathered Cobbles Across Full Width & Dressed Granite Curb!
 function createBrickCobblePavementSet(seed = 412) {
   const W = 512, H = 512;
   const colC = createCanvas(W, H);
@@ -1035,65 +1035,8 @@ function createBrickCobblePavementSet(seed = 412) {
     rctx.fillRect(bx + 2, 2, curbW - 4, 41);
   }
 
-  // Band 2 (v = 0.71..0.91, y = 46..150): Street-side cobbles
-  drawCobbleBand(46, 150, 4);
-
-  // Band 3 (v = 0.24..0.71, y = 150..388): Central strip of weathered Edwardian red/russet paving bricks!
-  // Sandy mortar bed for brick walkway
-  ctx.fillStyle = '#7f7565';
-  ctx.fillRect(0, 150, W, 238);
-  bctx.fillStyle = '#484848';
-  bctx.fillRect(0, 150, W, 238);
-
-  const drawBrick = (x, y, bw, bh) => {
-    const isClinker = rand() < 0.14;
-    const shift = Math.round((rand() - 0.5) * 26);
-    const r = isClinker ? 104 + shift : 162 + shift;
-    const g = isClinker ? 68 + Math.round(shift * 0.7) : 84 + Math.round(shift * 0.65);
-    const b = isClinker ? 54 + Math.round(shift * 0.6) : 58 + Math.round(shift * 0.5);
-    const col = `rgb(${Math.max(40, Math.min(220, r))},${Math.max(30, Math.min(180, g))},${Math.max(25, Math.min(150, b))})`;
-
-    const paint = (ox) => {
-      const bx = x + ox;
-      ctx.fillStyle = col;
-      ctx.fillRect(bx + 1.5, y + 1.5, bw - 3, bh - 3);
-      ctx.fillStyle = 'rgba(248, 224, 198, 0.14)';
-      ctx.fillRect(bx + 2.5, y + 2, bw - 5, Math.max(2, bh * 0.3));
-      const bv = 190 + Math.round((rand() - 0.5) * 28);
-      bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-      bctx.fillRect(bx + 1.5, y + 1.5, bw - 3, bh - 3);
-      const rv = 196 + Math.round((rand() - 0.5) * 24);
-      rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
-      rctx.fillRect(bx + 1.5, y + 1.5, bw - 3, bh - 3);
-    };
-    paint(0);
-    if (x + bw > W) paint(-W);
-    if (x < 0) paint(W);
-  };
-
-  // Neat brick border edging courses flanking the central brick strip
-  const edgeCount = 12;
-  const edgeW = W / edgeCount;
-  for (let c = 0; c < edgeCount; c++) {
-    drawBrick(c * edgeW, 151, edgeW, 24);
-    drawBrick(c * edgeW, 363, edgeW, 24);
-  }
-
-  // 6 running-bond courses of paving bricks down the center of the walkway
-  const brickRows = 6;
-  const brickY0 = 176;
-  const brickH = (362 - brickY0) / brickRows;
-  const brickCols = 8;
-  const brickW = W / brickCols;
-  for (let r = 0; r < brickRows; r++) {
-    const off = (r % 2) * (brickW * 0.5);
-    for (let c = 0; c < brickCols; c++) {
-      drawBrick(c * brickW + off, brickY0 + r * brickH, brickW, brickH);
-    }
-  }
-
-  // Band 4 (v = 0.00..0.24, y = 388..512): Building-side cobbles
-  drawCobbleBand(388, 512, 4);
+  // Continuous weathered Denner Hill cobbles across the full width from granite curb (y = 46) to building wall (y = 512)!
+  drawCobbleBand(46, 512, 16);
 
   // Subtle foot-traffic patina & dust speckle across the entire pavement
   for (let i = 0; i < 3200; i++) {
@@ -3541,6 +3484,36 @@ export function createMaterialLibrary() {
       }),
       roughness: 0.45,
       metalness: 0.25
+    }),
+    // Painted white lettering & crisp white border directly on the dark timber left gatepost of Town Farm!
+    signTownFarmPost: new THREE.MeshStandardMaterial({
+      map: (() => {
+        const W = 256, H = 280;
+        const c = createCanvas(W, H);
+        const ctx = c.getContext('2d');
+        const rand = seededRand(19063);
+        // Dark weathered timber base matching mats.woodDark so it reads as painted directly onto the post!
+        ctx.fillStyle = '#33271e';
+        ctx.fillRect(0, 0, W, H);
+        for (let i = 0; i < 450; i++) {
+          ctx.fillStyle = rand() > 0.5 ? 'rgba(18,12,8,0.18)' : 'rgba(92,72,56,0.12)';
+          ctx.fillRect(rand() * W, rand() * H, 2 + rand() * 3, 12 + rand() * 28);
+        }
+        // Crisp white rectangular border painted directly on the post
+        ctx.strokeStyle = '#f4f2ec';
+        ctx.lineWidth = 8;
+        ctx.strokeRect(14, 14, W - 28, H - 28);
+        // Crisp white hand-painted Edwardian lettering "Town" / "Farm"
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.font = 'bold 68px Georgia, "Times New Roman", serif';
+        ctx.fillStyle = '#f6f4ee';
+        ctx.fillText('Town', W / 2, H * 0.36);
+        ctx.fillText('Farm', W / 2, H * 0.68);
+        return configureTex(c, 1, 1, true);
+      })(),
+      roughness: 0.78,
+      metalness: 0.04
     }),
     // Authentic 1905 Edwardian Grocer / Provisions shop window displays ("FRY'S PURE COCOA" & "TEAS & COFFEES")
     shopDisplayWhiteleafL: new THREE.MeshStandardMaterial({
