@@ -537,8 +537,20 @@ const toggleSepiaUI = () => {
 };
 btnSepia.addEventListener('click', toggleSepiaUI);
 
-document.getElementById('btn-walklock').addEventListener('click', () => {
-  controller.requestWalkLock();
+const btnWalkLock = document.getElementById('btn-walklock');
+const syncWalkLockUI = () => {
+  const locked = document.pointerLockElement === canvas;
+  btnWalkLock.classList.toggle('active', locked);
+  btnWalkLock.setAttribute('aria-pressed', locked ? 'true' : 'false');
+};
+document.addEventListener('pointerlockchange', syncWalkLockUI);
+syncWalkLockUI();
+btnWalkLock.addEventListener('click', () => {
+  if (document.pointerLockElement === canvas) {
+    document.exitPointerLock?.();
+  } else {
+    controller.requestWalkLock();
+  }
 });
 
 // Global Keyboard Shortcuts

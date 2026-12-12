@@ -276,7 +276,7 @@ export function createSurfaces(scene, mats, skyAccess, wet) {
     if (key.startsWith('brick') || key === 'creamRender') mat.defines.SITE_MASONRY = 1;
     if (key === 'footpath') mat.defines.SITE_FOOTPATH = 1;
     if (key === 'kerb') mat.defines.SITE_KERB = 1;
-    if ((key === 'marketGround' || key === 'cobble' || key === 'footpath') && !mat.defines.SITE_APRON) mat.defines.SITE_PAVING = 1;
+    if ((key === 'marketGround' || key === 'cobble' || key === 'footpath') && !mat.defines.SITE_APRON && !mat.defines.SITE_SHELTERED) mat.defines.SITE_PAVING = 1;
     slots.push({ mat, key, base: mat.map, color: mat.color.clone() });
   }
 

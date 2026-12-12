@@ -2428,9 +2428,9 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
   openTrapGate.position.set(archX + archW / 2 - 0.14, (archH - 0.20) / 2, frontZ - 0.95);
   g.add(openTrapGate);
 
-  // Authentic Edwardian two-wheeled horse trap parked slightly left inside the W. M. Harris archway (leaving clear passage & sightline into the rear yard!)
+  // Authentic Edwardian two-wheeled horse trap parked slightly left inside the W. M. Harris archway (seated cleanly on the draped cobbled passage floor!)
   const harrisTrap = createHorseTrap(mats);
-  harrisTrap.position.set(archX - 0.36, 0, 1.05);
+  harrisTrap.position.set(archX - 0.36, 0.105, 1.05);
   harrisTrap.rotation.y = -0.05;
   g.add(harrisTrap);
 
@@ -2816,18 +2816,14 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
     }
 
     // Continuous sunlit Denner Hill cobblestone paving running through the archway straight out into the rear yard
-    // Fits cleanly between tudor (z=-3.49), stratfordsRear (x<=0.01, z>=-7.43), and OSM struttRear ((7.14,-3.48)->(8.47,-24.42))!
+    // Split cleanly at z = rearZ so the covered W. M. Harris entrance stays dry (SITE_SHELTERED) while the open rear coachyard catches rain!
     const yardPolyXZ = [
-      [archStart, frontZ - 0.02],
-      [archStart + archW, frontZ - 0.02],
-      [archStart + archW, rearZ],
       [7.14, rearZ],
       [8.08, -18.55],
       [-2.20, -18.55],
       [-2.20, -7.45],
       [0.06, -7.45],
-      [0.06, rearZ],
-      [archStart, rearZ]
+      [0.06, rearZ]
     ];
     const yardShape = new THREE.Shape();
     yardPolyXZ.forEach(([px, pz], idx) => {
@@ -2845,6 +2841,37 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
     yardFloor.position.y = 0.022;
     yardFloor.receiveShadow = true;
     yard.add(yardFloor);
+
+    // Terrain-draped dry sheltered cobbles inside the covered W. M. Harris horse & trap entrance
+    // (draped strictly above real LiDAR terrain so wet marketGround never bleeds through when looking down!)
+    {
+      const cfgT = SQUARE_BUILDINGS.tudor;
+      const cosT = Math.cos(cfgT.rotY), sinT = Math.sin(cfgT.rotY);
+      const toWT = (lx, lz) => [cfgT.x + lx * cosT + lz * sinT, cfgT.z - lx * sinT + lz * cosT];
+      const tudorBaseY = getTerrainHeight(...toWT(0, cfgT.d / 2));
+
+      const pW = archW + 0.06;
+      const pL = d + 0.16;
+      const pGeo = new THREE.PlaneGeometry(pW, pL, 4, 12);
+      pGeo.rotateX(-Math.PI / 2);
+      const pPos = pGeo.attributes.position;
+      for (let i = 0; i < pPos.count; i++) {
+        const lx = pPos.getX(i) + archX;
+        const lz = pPos.getZ(i) - 0.02;
+        const [wx, wz] = toWT(lx, lz);
+        const localTerrY = getTerrainHeight(wx, wz) - tudorBaseY;
+        pPos.setY(i, Math.max(0.032, localTerrY + 0.045));
+      }
+      pGeo.computeVertexNormals();
+
+      const passCobbleMat = mats.makeTiledMat(mats.sets.cobble, 1.0, 2.75, 0.88, 0.065).clone();
+      passCobbleMat.color = new THREE.Color('#cfc4b0');
+      passCobbleMat.defines = { ...(passCobbleMat.defines || {}), SITE_SHELTERED: 1 };
+      const passFloor = new THREE.Mesh(pGeo, passCobbleMat);
+      passFloor.position.set(archX, 0, -0.02);
+      passFloor.receiveShadow = true;
+      yard.add(passFloor);
+    }
 
     // Helper: weathered warm-brick courtyard boundary wall with limestone coping (deep footing into sloped rear terrain)
     const addYardWall = (x0, z0, x1, z1, wallH = 2.15, thick = 0.30) => {
@@ -6613,14 +6640,39 @@ function buildChurchStCarriageRange(w, d, mats) {
   const tLintel = new THREE.Mesh(new THREE.BoxGeometry(tunnelW + 0.16, 0.16, 0.18), mats.woodDark);
   tLintel.position.set(tunnelCx, tunnelH - 0.06, frontZ - 0.04);
   g.add(tLintel);
-  const tFloor = new THREE.Mesh(new THREE.BoxGeometry(tunnelW, 0.06, d + 0.12), mats.stone);
-  tFloor.position.set(tunnelCx, 0.03, 0);
-  tFloor.receiveShadow = true;
-  g.add(tFloor);
+  // Terrain-draped dry sheltered cobblestone floor running cleanly through the covered carriageway tunnel
+  // (draped above sloped Church Street terrain so neither pale stone nor wet road bleeds through!)
+  {
+    const cfgC = SQUARE_BUILDINGS.southAndChurchEnd.find((b) => b.label === 'CE-S-West');
+    const cosC = Math.cos(cfgC.rotY), sinC = Math.sin(cfgC.rotY);
+    const toWC = (lx, lz) => [cfgC.x + lx * cosC + lz * sinC, cfgC.z - lx * sinC + lz * cosC];
+    const ceswBaseY = getTerrainHeight(...toWC(0, cfgC.d / 2));
+
+    const tGeo = new THREE.PlaneGeometry(tunnelW + 0.04, d + 0.24, 4, 12);
+    tGeo.rotateX(-Math.PI / 2);
+    const tPos = tGeo.attributes.position;
+    for (let i = 0; i < tPos.count; i++) {
+      const lx = tPos.getX(i) + tunnelCx;
+      const lz = tPos.getZ(i);
+      const [wx, wz] = toWC(lx, lz);
+      const localTerrY = getTerrainHeight(wx, wz) - ceswBaseY;
+      tPos.setY(i, Math.max(0.035, localTerrY + 0.048));
+    }
+    tGeo.computeVertexNormals();
+
+    const tCobbleMat = mats.makeTiledMat(mats.sets.cobble, 0.75, 2.15, 0.88, 0.065).clone();
+    tCobbleMat.color = new THREE.Color('#cfc4b0');
+    tCobbleMat.defines = { ...(tCobbleMat.defines || {}), SITE_SHELTERED: 1 };
+    const tFloor = new THREE.Mesh(tGeo, tCobbleMat);
+    tFloor.position.set(tunnelCx, 0, 0);
+    tFloor.receiveShadow = true;
+    g.add(tFloor);
+  }
   // Wrought-iron vertical picket courtyard gate visible through the rear of the carriageway tunnel!
   {
     const gz = -d / 2 + 0.45;
-    for (const ry of [0.35, 1.48]) {
+    const gateBaseY = 0.16;
+    for (const ry of [gateBaseY + 0.35, gateBaseY + 1.48]) {
       const rail = new THREE.Mesh(new THREE.BoxGeometry(tunnelW - 0.12, 0.05, 0.04), mats.ironDark);
       rail.position.set(tunnelCx, ry, gz);
       g.add(rail);
@@ -6628,7 +6680,7 @@ function buildChurchStCarriageRange(w, d, mats) {
     for (let i = 0; i < 11; i++) {
       const bx = tunnelL + 0.14 + i * ((tunnelW - 0.28) / 10);
       const bar = new THREE.Mesh(new THREE.BoxGeometry(0.028, 1.62, 0.028), mats.ironDark);
-      bar.position.set(bx, 0.86, gz);
+      bar.position.set(bx, gateBaseY + 0.86, gz);
       g.add(bar);
     }
   }

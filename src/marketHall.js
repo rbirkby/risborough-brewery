@@ -30,6 +30,8 @@ export function buildMarketHall(mats, colliders) {
   {
     const plinthCobbleMat = mats.makeTiledMat(mats.sets.cobble, 4.2, 3.2, 0.88, 0.085).clone();
     plinthCobbleMat.color = new THREE.Color('#c8bda8');
+    // Sheltered beneath the Market House roof & veranda — keep these cobbles dry (no rain puddles!)
+    plinthCobbleMat.defines = { ...(plinthCobbleMat.defines || {}), SITE_SHELTERED: 1 };
 
     const padX = 0.34;
     const padZ = 0.34;
