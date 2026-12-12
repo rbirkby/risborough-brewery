@@ -606,8 +606,8 @@ export const SQUARE_BUILDINGS = {
     { x: -37.683, z: 34.146, rotY: -2.8016, w: 8.650, d: 9.186, h: 6.4, isRender: false, hasAwning: false, isChurchStBrickCorner: true, label: 'CE-S' },
     // Church Street South — continuing west cottage range flush with CE-S (OSM 202206947 west front range!)
     { x: -50.245, z: 36.718, rotY: -2.8016, w: 16.752, d: 5.657, h: 5.2, isRender: false, hasAwning: false, label: 'CE-S-West' },
-    // Continuing Church End cottage SW of Church End Gable (OSM 576907970)
-    { x: -84.768, z: 41.844, rotY: -2.4485, w: 13.328, d: 5.484, h: 5.0, isRender: false, hasAwning: false, label: 'CE-S2' }
+    // Continuing Church End cottage SW of Church End Gable (OSM 576907970) — rotated 80° clockwise to face NE down Church Street
+    { x: -84.768, z: 41.844, rotY: 2.4384, w: 13.328, d: 5.484, h: 5.0, isRender: false, hasAwning: false, label: 'CE-S2' }
   ]
 };
 

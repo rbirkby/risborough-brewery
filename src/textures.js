@@ -3396,6 +3396,123 @@ export function createMaterialLibrary() {
       metalness: 0.25
     }),
     // Painted white lettering & crisp white border directly on the dark timber left gatepost of Town Farm!
+    // Hand-painted "TIMOTHY EAST LTD — COAL, COKE, SALT, FERTILIZERS, SEED & GARDEN SUNDRIES / The Garden Shop"
+    // directly on white-painted brickwork of the Church End gable-end cottage (exact archival photo!)
+    signTimothyEastGable: (() => {
+      const W = 1024, H = 840;
+      const c = createCanvas(W, H);
+      const ctx = c.getContext('2d');
+      const bc = createCanvas(W, H);
+      const bctx = bc.getContext('2d');
+      const rand = seededRand(19067);
+
+      // Authentic white-painted Flemish/stretcher brickwork base (~54 courses across 4.15m height, ~22.5 stretchers across 5.10m width)
+      ctx.fillStyle = '#f2f0ea';
+      ctx.fillRect(0, 0, W, H);
+      bctx.fillStyle = '#c8c8c8';
+      bctx.fillRect(0, 0, W, H);
+
+      const courseH = 15.5;
+      const brickW = 45.5;
+      for (let row = 0; row < Math.ceil(H / courseH); row++) {
+        const y = row * courseH;
+        // Subtle recessed painted mortar bed joint
+        ctx.fillStyle = `rgba(148,144,136,${(0.22 + rand() * 0.12).toFixed(3)})`;
+        ctx.fillRect(0, y, W, 2.2);
+        bctx.fillStyle = '#585858';
+        bctx.fillRect(0, y, W, 2.5);
+
+        const off = (row % 2) * (brickW * 0.5);
+        for (let x = -off; x < W; x += brickW) {
+          // Subtle per-brick limewash/white-paint tone & relief variation
+          const tone = rand();
+          if (tone < 0.45) {
+            ctx.fillStyle = `rgba(224,221,213,${(0.14 + rand() * 0.16).toFixed(3)})`;
+            ctx.fillRect(x + 2, y + 2, brickW - 3.5, courseH - 3.5);
+          } else if (tone > 0.78) {
+            ctx.fillStyle = `rgba(255,254,250,${(0.22 + rand() * 0.18).toFixed(3)})`;
+            ctx.fillRect(x + 2, y + 2, brickW - 3.5, courseH - 3.5);
+          }
+          const bShade = Math.round(182 + rand() * 48);
+          bctx.fillStyle = `rgb(${bShade},${bShade},${bShade})`;
+          bctx.fillRect(x + 2.2, y + 2.4, brickW - 3.8, courseH - 3.8);
+
+          // Vertical perpend mortar joint
+          ctx.fillStyle = `rgba(154,150,142,${(0.18 + rand() * 0.12).toFixed(3)})`;
+          ctx.fillRect(x, y, 2.0, courseH);
+          bctx.fillStyle = '#626262';
+          bctx.fillRect(x, y, 2.2, courseH);
+        }
+      }
+
+      // Dark tarred lower plinth band along the bottom ~11% of the gable wall
+      ctx.fillStyle = '#252321';
+      ctx.fillRect(0, H - 92, W, 92);
+
+      // Upper iconic painted signage band (y = 32 .. 425)
+      ctx.fillStyle = '#222426';
+      ctx.textAlign = 'left';
+      ctx.textBaseline = 'middle';
+
+      // Line 1: Bold serif "TIMOTHY EAST" + small "LTD"
+      ctx.font = 'bold 92px Georgia, "Times New Roman", serif';
+      ctx.fillText('TIMOTHY EAST', 48, 108);
+      ctx.font = 'bold 26px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText('LTD', 892, 120);
+
+      // Small sub-header "DISTRIBUTORS OF"
+      ctx.font = 'bold 24px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillStyle = '#36383a';
+      ctx.fillText('DISTRIBUTORS  OF', 54, 178);
+
+      // Bold dark grotesque lines: COAL, COKE, SALT / FERTILIZERS, SEED & / GARDEN SUNDRIES
+      ctx.fillStyle = '#222426';
+      ctx.font = 'bold 62px "Helvetica Neue", Arial, Helvetica, sans-serif';
+      ctx.fillText('COAL, COKE, SALT,', 52, 240);
+      ctx.font = 'bold 58px "Helvetica Neue", Arial, Helvetica, sans-serif';
+      ctx.fillText('FERTILIZERS, SEED &', 52, 312);
+      ctx.font = 'bold 58px "Helvetica Neue", Arial, Helvetica, sans-serif';
+      ctx.fillText('GARDEN SUNDRIES', 52, 382);
+
+      // Thin horizontal painted rule below the main lettering
+      ctx.fillStyle = 'rgba(42,44,46,0.65)';
+      ctx.fillRect(28, 424, W - 56, 4);
+
+      // Tiny "OFFICE & YARD" hint above the left ground-floor window
+      ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillStyle = '#3c3e40';
+      ctx.fillText('OFFICE & YARD', 54, 456);
+
+      // Lower-right charming cursive script "The / Garden / Shop" right beside the window!
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#26282a';
+      ctx.font = 'italic 54px Georgia, "Times New Roman", serif';
+      ctx.fillText('The', 815, 518);
+      ctx.fillText('Garden', 815, 574);
+      ctx.fillText('Shop', 815, 630);
+
+      // Subtle painted-brick weathering & limewash wear over the signage so mortar lines subtly break through lettering
+      for (let row = 0; row < Math.ceil(H / courseH); row++) {
+        ctx.fillStyle = 'rgba(242,240,234,0.12)';
+        ctx.fillRect(0, row * courseH, W, 1.5);
+      }
+      for (let i = 0; i < 2400; i++) {
+        ctx.fillStyle = rand() > 0.45 ? 'rgba(244,242,236,0.16)' : 'rgba(95,90,82,0.06)';
+        ctx.fillRect(rand() * W, rand() * H, 2 + rand() * 8, 2 + rand() * 5);
+      }
+
+      const mapTex = configureTex(c, 1, 1, true);
+      const bumpTex = configureTex(bc, 1, 1, false);
+      const mat = new THREE.MeshStandardMaterial({
+        map: mapTex,
+        bumpMap: bumpTex,
+        bumpScale: 0.032,
+        roughness: 0.88,
+        metalness: 0.02
+      });
+      mat.defines = { SITE_MASONRY: 1 };
+      return mat;
+    })(),
     signTownFarmPost: new THREE.MeshStandardMaterial({
       map: (() => {
         const W = 256, H = 280;
