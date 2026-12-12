@@ -4,6 +4,7 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <title>Princes Risborough — Lion Brewery &amp; Market Square (c. 1905)</title>
+  <link rel="icon" type="image/svg+xml" href="./assets/market-clock.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@500;600;700&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&family=Inter:wght@400;500;600&display=swap" rel="stylesheet" />
@@ -24,26 +25,40 @@
     <div id="labels-layer"></div>
   </div>
 
-  <!-- Top Left Title Plaque -->
-  <header id="title-card" class="hud-panel">
-    <div class="eyebrow">BUCKINGHAMSHIRE &bull; c. 1905 RECONSTRUCTION</div>
-    <h1>Lion Brewery &amp; Market Square</h1>
-    <p id="view-subtitle">Princes Risborough &mdash; Welch Ale Brewery Ltd.</p>
-  </header>
+  <div id="scene-header">
+    <!-- Top Left Title Plaque -->
+    <header id="title-card" class="hud-panel">
+      <div class="eyebrow">BUCKINGHAMSHIRE &bull; c. 1905 RECONSTRUCTION</div>
+      <h1>Lion Brewery &amp; Market Square</h1>
+      <p id="view-subtitle">Princes Risborough &mdash; Welch Ale Brewery Ltd.</p>
+    </header>
 
-  <!-- Top Right Atmosphere & Action Bar -->
-  <div id="top-controls" class="hud-panel">
-    <div class="btn-group" aria-label="Lighting Atmosphere">
-      <button class="pill active" data-atmo="morning" title="Edwardian Morning Mist">Morning</button>
-      <button class="pill" data-atmo="golden" title="Golden Hour Sunlight">Golden Hour</button>
-      <button class="pill" data-atmo="dusk" title="Blue Hour & Victorian Gaslights">Gaslight Dusk</button>
-    </div>
-    <div class="divider"></div>
-    <div class="btn-group">
-      <button id="btn-gates" class="pill" title="Swing Lion Brewery Carriage Gates [E]">Gates: Open</button>
-      <button id="btn-labels" class="pill" title="Toggle Landmark Labels [H]">Survey Pins</button>
-      <button id="btn-sepia" class="pill" title="Edwardian Postcard Archival Filter [P]">Postcard</button>
-      <button id="btn-walklock" class="pill accent" title="Lock Mouse for Immersive Walk (Double-Click Canvas)">Walk Mode</button>
+    <!-- Top Right Atmosphere & Action Bar -->
+    <div id="top-controls" class="hud-panel">
+      <div class="btn-group" role="group" aria-label="Lighting">
+        <button class="pill active" data-atmo="morning" title="Edwardian Morning Mist">Morning</button>
+        <button class="pill" data-atmo="golden" title="Golden Hour Sunlight">Golden Hour</button>
+        <button class="pill" data-atmo="dusk" title="Blue Hour & Victorian Gaslights">Gaslight Dusk</button>
+      </div>
+      <button class="pill" id="btn-options" aria-expanded="false" aria-controls="scene-options">More</button>
+      <div id="scene-options">
+        <div class="btn-group" id="render-controls">
+          <button class="pill" id="btn-rain" aria-pressed="true" title="Toggle wet streets and reflections">After Rain</button>
+          <select class="pill" id="quality" aria-label="Graphics quality" title="Graphics quality">
+            <option value="mobile">Mobile</option>
+            <option value="standard">Standard</option>
+            <option value="photographic">Photographic</option>
+            <option value="cinematic">Cinematic</option>
+          </select>
+        </div>
+        <div class="divider"></div>
+        <div class="btn-group">
+          <button id="btn-gates" class="pill" title="Swing Lion Brewery Carriage Gates [E]">Gates: Open</button>
+          <button id="btn-labels" class="pill" title="Toggle Landmark Labels [H]">Survey Pins</button>
+          <button id="btn-sepia" class="pill" title="Edwardian Postcard Archival Filter [P]">Postcard</button>
+          <button id="btn-walklock" class="pill accent" title="Lock Mouse for Immersive Walk (Double-Click Canvas)">Walk Mode</button>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -85,7 +100,7 @@
     <div class="loader-box">
       <div class="eyebrow">PRINCES RISBOROUGH &bull; c. 1905</div>
       <h2>Reconstructing Lion Brewery</h2>
-      <p>Generating Buckinghamshire brickwork, slate tiles, Market House &amp; Lion Brewery...</p>
+      <p>Preparing the buildings, materials and sky…</p>
     </div>
   </div>
 

@@ -695,6 +695,7 @@ export function buildMarketHall(mats, colliders) {
     root.add(brace);
   }
 
+  for (const pivot of [hourHandPivot, minuteHandPivot, vanePivot]) pivot.userData.animated = true;
   setShadow(root, true, true);
 
   return {

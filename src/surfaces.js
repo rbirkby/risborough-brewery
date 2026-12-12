@@ -1,0 +1,268 @@
+import * as THREE from 'three';
+import { optionalAsset } from './assets.js';
+import { SKY_GRID } from './skyVisibility.js';
+import { TERRAIN_META, getTerrainHeight } from './terrainData.js';
+
+// The original UVs use a different number of courses per repeat for each material.
+// Scale the scans against those UVs so the brickwork stays at architectural scale.
+const scans = {
+  brickRed:         ['brick_wall_006',        .71, .61, .56],
+  brickLimewash:    ['brick_wall_006',        .71, .61, 1],
+  brickBrewery:     ['brick_wall_09',        1.10, .94, .69, '#ffcab4'],
+  brickWarm:        ['factory_brick',        1.60, 1.43, 1.15],
+  brickChimney:     ['brick_wall_001',       2.45, 2.20, .65],
+  clayTile:         ['clay_roof_tiles',       .53, .47, .86],
+  breweryClayTile:  ['clay_roof_tiles',       .53, .47, .69],
+  slateTile:        ['roof_slates_02',        .79, .68, .26, '#cadfff'],
+  marketGround:     ['gravel_road',          1.68, 1.68, .76, '#d7e5ff'],
+  cobble:           ['cobblestone_floor_05', 1.70, 1.70, .83],
+  woodDark:         ['weathered_brown_planks', 1, 1, .42],
+  woodOak:          ['weathered_brown_planks', 1, 1, 1.08],
+  creamRender:      ['grey_plaster_02',       1, 1, 1.75]
+};
+
+const closeUps = new Set(['brick_wall_006', 'brick_wall_09', 'cobblestone_floor_05', 'gravel_road']);
+const assets = new URL('../assets/', import.meta.url);
+
+// All variants of a brick use one GPU image, even when their UV transforms differ.
+export async function loadScans(renderer, quality) {
+  const results = new Map();
+  let loader;
+  await optionalAsset('Scanned surfaces', async signal => {
+    const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js');
+    if (signal.aborted) return;
+    const path = import.meta.resolve('three/addons/libs/basis/');
+    loader = new KTX2Loader().detectSupport(renderer).setWorkerLimit(2).setTranscoderPath(path);
+    await loader.init();
+    if (signal.aborted) return;
+
+    async function readMap(path) {
+      const response = await fetch(new URL(path, assets), { signal });
+      if (!response.ok) throw new Error(`${path} (HTTP ${response.status})`);
+      const bytes = await response.arrayBuffer();
+      return new Promise((resolve, reject) => loader.parse(bytes, resolve, reject));
+    }
+
+    const names = new Set(Object.values(scans).map(([id]) => id));
+    await Promise.all([...names].map(async id => {
+      // Keep the most detail for surfaces close to the walker.
+      const secondary = quality.name === 'photographic' && !closeUps.has(id);
+      const colour = secondary ? 1024 : quality.colorSize;
+      const detail = secondary ? 512 : quality.detailSize;
+      const [albedo, relief] = await Promise.allSettled([
+        readMap(`${colour}/${id}.ktx2`),
+        readMap(`${detail}/${id}-detail.ktx2`)
+      ]);
+      if (signal.aborted) return;
+      if (albedo.status === 'rejected' || relief.status === 'rejected') {
+        console.warn('Using procedural surface for', id, albedo.reason || relief.reason);
+        return;
+      }
+      albedo.value.colorSpace = THREE.SRGBColorSpace;
+      relief.value.colorSpace = THREE.NoColorSpace;
+      const pair = [albedo.value, relief.value];
+      for (const tex of pair) {
+        tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+        tex.anisotropy = quality.name === 'mobile' ? 2 : 8;
+      }
+      results.set(id, pair);
+    }));
+  });
+  loader?.dispose();
+  return results;
+}
+
+// Sample the same 4 m LiDAR grid as the walker. Combining the two bytes in the
+// shader keeps centimetre precision and works without float texture filtering.
+function terrainMap() {
+  const { cols, rows, minX, minZ, step } = TERRAIN_META;
+  const bytes = new Uint8Array(cols * rows * 2);
+  for (let z = 0; z < rows; z++) {
+    for (let x = 0; x < cols; x++) {
+      const cm = Math.round((getTerrainHeight(minX + step * x, minZ + step * z) + 10) * 100);
+      const i = (z * cols + x) * 2;
+      bytes[i] = cm >> 8;
+      bytes[i + 1] = cm & 255;
+    }
+  }
+  const texture = new THREE.DataTexture(bytes, cols, rows, THREE.RGFormat);
+  texture.minFilter = texture.magFilter = THREE.LinearFilter;
+  texture.unpackAlignment = 1;
+  texture.needsUpdate = true;
+  return texture;
+}
+
+// Shared by the PBR shader and the optional screen-space reflections pass.
+export const noiseShader = /* glsl */`
+  float siteHash(vec2 a) {
+    vec3 p = fract(a.xyx * .1031);
+    p += dot(p, p.yzx + 33.33);
+    return fract((p.x + p.y) * p.z);
+  }
+  float siteNoise(vec2 a) {
+    vec2 i = floor(a), f = fract(a);
+    f = f * f * (3. - 2. * f);
+    return mix(mix(siteHash(i), siteHash(i + vec2(1,0)), f.x),
+               mix(siteHash(i + vec2(0,1)), siteHash(i + 1.), f.x), f.y);
+  }
+`;
+
+const weatherShader = /* glsl */`
+  ${noiseShader}
+  uniform sampler2D groundMap;
+  uniform float rain;
+  float groundHeight(vec2 xz) {
+    vec2 grid = (xz - vec2(${TERRAIN_META.minX}., ${TERRAIN_META.minZ}.)) / ${TERRAIN_META.step}.;
+    vec2 uv = (grid + 0.5) / vec2(${TERRAIN_META.cols}., ${TERRAIN_META.rows}.);
+    return dot(texture2D(groundMap, uv).rg, vec2(256., 1.)) * 2.55 - 10.;
+  }
+  float wetness(vec2 p) {
+    return rain * smoothstep(.31, .75, .54 * siteNoise(p * 1.25) +
+      .31 * siteNoise(p * 3.1) + .15 * siteNoise(p * 9.));
+  }
+`;
+
+function shadeSurface(shader, uniforms) {
+  Object.assign(shader.uniforms, uniforms);
+  shader.fragmentShader = weatherShader + /* glsl */`
+    #ifdef SITE_AO
+      uniform highp sampler3D skyAccess;
+      uniform vec3 gridOrigin, gridSize;
+    #endif
+  ` + shader.fragmentShader;
+  shader.fragmentShader = shader.fragmentShader
+    .replace('#include <roughnessmap_fragment>', /* glsl */`
+      #include <roughnessmap_fragment>
+      vec3 site = cameraPosition - vViewPosition * mat3(viewMatrix);
+      #ifdef SITE_SCAN
+        vec3 surface = texture2D(normalMap, vNormalMapUv).rgb;
+        roughnessFactor = clamp(surface.b * roughnessFactor, .25, 1.);
+        #ifdef SITE_LIMEWASH
+          // Preserve the pale mineral finish and the relief of the underlying courses.
+          float value = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * (.62 + .95 * value), .86);
+          roughnessFactor = max(.75, roughnessFactor);
+        #endif
+      #endif
+      #if defined(SITE_SCAN) || defined(SITE_MASONRY)
+        // Large, irregular changes in tone break up small repeating courses.
+        vec2 stainCoord = site.xz + site.y * vec2(.67, -.49);
+        diffuseColor.rgb *= .79 + .29 * siteNoise(stainCoord * .31) + .13 * siteNoise(stainCoord * 1.7);
+      #endif
+      #if defined(SITE_APRON) || defined(SITE_GRASS)
+        float turf = .65 + .43 * siteNoise(site.xz * .16) + .31 * siteNoise(site.xz * 1.17)
+          + .12 * siteNoise(site.xz * 6.);
+        #ifdef SITE_APRON
+          vec2 margin = vec2(105., 72.5) - abs(site.xz - vec2(16., -4.));
+          float soil = smoothstep(1., 23., min(margin.x, margin.y) + (turf - 1.) * 13.);
+          diffuseColor.rgb = mix(vec3(.07, .112, .041) * turf, diffuseColor.rgb * .75, soil);
+        #else
+          diffuseColor.rgb *= turf;
+        #endif
+      #endif
+      #ifdef SITE_PAVING
+        float wet = wetness(site.xz);
+        diffuseColor.rgb *= 1. - .36 * wet;
+        roughnessFactor = mix(roughnessFactor, .29, .85 * wet);
+      #endif
+    `)
+    .replace('#include <normal_fragment_maps>', /* glsl */`
+      #ifdef SITE_SCAN
+        vec2 xy = 2. * surface.rg - 1.;
+        vec3 mapNormal = vec3(xy * normalScale, sqrt(max(1. - dot(xy, xy), .001)));
+        normal = normalize(tbn * mapNormal);
+      #else
+        #include <normal_fragment_maps>
+      #endif
+      vec3 outward = nonPerturbedNormal * mat3(viewMatrix);
+      #ifdef SITE_MASONRY
+        float height = site.y - groundHeight(site.xz);
+        float dirt = .36 + .48 * siteNoise(site.xz * 2.) + .16 * siteNoise(site.xz * 13.);
+        float base = (1. - smoothstep(0., .88 * dirt, height)) * dirt * (1. - abs(outward.y));
+        diffuseColor.rgb *= 1. - vec3(.61,.54,.51) * base;
+      #endif
+    `)
+    .replace('#include <opaque_fragment>', /* glsl */`
+      #include <opaque_fragment>
+      #ifdef SITE_PAVING
+        // Transmit the puddle mask to the effects target. Only explicitly
+        // marked water surfaces, such as the horse trough, stay wet year round.
+        gl_FragColor.a = 1. - wet;
+      #elif defined(SITE_WATER)
+        gl_FragColor.a = 0.;
+      #endif
+    `)
+    .replace('#include <aomap_fragment>', /* glsl */`
+      #include <aomap_fragment>
+      #ifdef SITE_AO
+        vec3 sampleAt = (site + .39 * outward - gridOrigin) / gridSize;
+        float sky = texture(skyAccess, sampleAt.xzy).r;
+        vec3 edge = min(sampleAt, 1. - sampleAt) * gridSize;
+        float coverage = smoothstep(0., 2., min(edge.x, min(edge.y, edge.z)));
+        // Walls see roughly half the sky even in the open. Only attenuate
+        // bounced light, so direct sun and gas lamps still reach shaded areas.
+        float access = clamp(sky / max(.35, .55 + .45 * outward.y), 0., 1.);
+        reflectedLight.indirectDiffuse *= mix(1., .19 + .81 * access, coverage);
+        reflectedLight.indirectSpecular *= mix(1., .12 + .88 * access, coverage);
+      #endif
+    `);
+}
+
+export function createSurfaces(scene, mats, skyAccess, wet) {
+  const uniforms = {
+    groundMap: { value: terrainMap() }, rain: { value: wet ? 1 : 0 },
+    skyAccess: { value: skyAccess }, gridOrigin: { value: SKY_GRID.origin }, gridSize: { value: SKY_GRID.size }
+  };
+  const sources = new Map();
+  for (const key of Object.keys(scans)) {
+    if (mats.sets[key]) sources.set(mats.sets[key].map.source, key);
+  }
+  const materials = new Set();
+  scene.traverseVisible(obj => {
+    if (obj.isMesh) for (const mat of [].concat(obj.material)) materials.add(mat);
+  });
+  const slots = [];
+  for (const mat of materials) {
+    if (!mat.isMeshStandardMaterial || mat.transparent) continue;
+    const key = mat.userData.finish || sources.get(mat.map?.source);
+    if (mat.map?.source === mats.sets.brickSilverGrey.map.source) mat.defines.SITE_MASONRY = 1;
+    if (!key && !skyAccess && !mat.defines.SITE_GRASS && !mat.defines.SITE_MASONRY && !mat.defines.SITE_WATER) continue;
+    if (skyAccess) mat.defines.SITE_AO = 1;
+    mat.onBeforeCompile = shader => shadeSurface(shader, uniforms);
+    if (!key) continue;
+    if (key.startsWith('brick') || key === 'creamRender') mat.defines.SITE_MASONRY = 1;
+    if ((key === 'marketGround' || key === 'cobble') && !mat.defines.SITE_APRON) mat.defines.SITE_PAVING = 1;
+    slots.push({ mat, key, base: mat.map, color: mat.color.clone() });
+  }
+
+  function apply(pack) {
+    for (const { mat, base, key, color } of slots) {
+      const [id, x, y, gain, tint] = scans[key];
+      const textures = pack.get(id);
+      if (!textures) continue;
+      const maps = textures.map(source => {
+        const map = source.clone();
+        map.repeat.set(base.repeat.x * x, base.repeat.y * y);
+        map.offset.copy(base.offset);
+        map.rotation = base.rotation + (key.startsWith('wood') ? Math.PI / 2 : 0);
+        return map;
+      });
+      // Only release maps owned by this slot. The original procedural maps
+      // can still be in use on another material, such as stone trim.
+      if (mat.defines.SITE_SCAN) {
+        mat.map.dispose();
+        mat.normalMap.dispose();
+      }
+      [mat.map, mat.normalMap] = maps;
+      mat.bumpMap = mat.roughnessMap = null;
+      if (key === 'brickLimewash') mat.defines.SITE_LIMEWASH = 1;
+      mat.normalScale.setScalar(key === 'cobble' ? 1.32 : key === 'brickLimewash' ? .6 : 1.06);
+      mat.roughness = key === 'cobble' ? .84 : 1;
+      mat.color.copy(color).multiplyScalar(gain);
+      if (tint) mat.color.multiply(new THREE.Color(tint));
+      mat.defines.SITE_SCAN = 1;
+      mat.needsUpdate = true;
+    }
+  }
+  return { apply, uniforms };
+}

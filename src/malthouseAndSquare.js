@@ -33,7 +33,7 @@ import { getTerrainHeight, getFootprintGroundInfo } from './terrainData.js';
 
 // Shared 4-frond crossed botanical foliage geometry with spherical bent normals for soft volumetric lighting
 let sharedLeafClusterGeo = null;
-function getSharedLeafClusterGeo() {
+export function getSharedLeafClusterGeo() {
   if (sharedLeafClusterGeo) return sharedLeafClusterGeo;
 
   const positions = [];
@@ -248,6 +248,7 @@ function buildMalthouse(mats) {
   // Authentic pale cream-buff limewashed Buckinghamshire brickwork (matching archival aerial photograph of the Maltings!)
   const makeMaltingsBrickMat = (rx, ry) => {
     const m = mats.makeScaledBrick(mats.sets.brickSilverGrey, rx, ry, 0.90).clone();
+    m.userData.finish = 'brickLimewash';
     m.color = new THREE.Color('#dfd5be');
     return m;
   };
@@ -3605,6 +3606,7 @@ function buildRadhuniCottages(mats) {
 
   // Pale whitewashed brick material (for the jettied 1st-floor brick-nogged panels & limewashed left ground section!)
   const whitewashBrickMat = mats.makeScaledBrick(mats.sets.brickSilverGrey, 6.2, 1.1, 0.92).clone();
+  whitewashBrickMat.userData.finish = 'brickLimewash';
   whitewashBrickMat.color = new THREE.Color('#e3ddd0');
   const weatheredBrickMat = mats.makeScaledBrick(mats.sets.brickBrewery, 4.2, 1.6, 0.92).clone();
   weatheredBrickMat.color = new THREE.Color('#9c8676');
@@ -3640,6 +3642,7 @@ function buildRadhuniCottages(mats) {
 
   const midGroundW = 1.25 - jettyStart; // ~5.95m pale limewashed/whitewashed brick ground section
   const midGroundMat = mats.makeScaledBrick(mats.sets.brickSilverGrey, 2.8, 1.4, 0.92).clone();
+  midGroundMat.userData.finish = 'brickLimewash';
   midGroundMat.color = new THREE.Color('#cfc7b8');
   const midGroundBox = new THREE.Mesh(new THREE.BoxGeometry(midGroundW, groundH, d - jettyOut), midGroundMat);
   midGroundBox.position.set(jettyStart + midGroundW / 2, groundH / 2, -jettyOut / 2);
@@ -4107,6 +4110,7 @@ function buildChurchEndGableCottage(mats) {
   whitewashMat.color = new THREE.Color('#efebe1');
   const whiteTrimMat = new THREE.MeshStandardMaterial({ color: '#f3f1ea', roughness: 0.72 });
   const noggingMat = mats.makeScaledBrick(mats.sets.brickSilverGrey, 2.2, 1.2, 0.92).clone();
+  noggingMat.userData.finish = 'brickLimewash';
   noggingMat.color = new THREE.Color('#e0d9ca');
   const vineWoodMat = new THREE.MeshStandardMaterial({ color: '#3b332c', roughness: 0.92 });
   const vineLeafMat = new THREE.MeshStandardMaterial({ color: '#3a4a33', roughness: 0.88 });
@@ -6974,15 +6978,26 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
   // 1. Real 1m Environment Agency LiDAR Terrain, Road Network, Burgage Gardens & Sidewalks
   // Cleanly separated vertical strata + polygonOffset draped onto true Princes Risborough topography!
-  // Outer Chiltern countryside meadow base (subdivided 96x96 heightfield)
+  // Outer Chiltern countryside meadow base
   const meadowBaseMat = new THREE.MeshStandardMaterial({ color: '#4b5e39', roughness: 0.96 });
-  const meadowGeo = createTerrainPlaneGeometry(360, 360, 96, 96, (wx, wz) => getTerrainHeight(wx, wz) - 0.14, 0, 0);
+  meadowBaseMat.defines.SITE_GRASS = 1;
+  // Keep the measured 4 m pitch. Continue the perimeter below the horizon
+  // so an orbit never exposes the cut edge of the heightfield.
+  const meadowGeo = createTerrainPlaneGeometry(400, 400, 100, 100, (wx, wz) => getTerrainHeight(wx, wz) - .14);
+  const pos = meadowGeo.attributes.position;
+  for (let i = 0; i < pos.count; i++) {
+    const x = pos.getX(i), z = pos.getZ(i);
+    if (Math.abs(x) > 196) pos.setX(i, Math.sign(x) * 900);
+    if (Math.abs(z) > 196) pos.setZ(i, Math.sign(z) * 900);
+  }
+  meadowGeo.computeVertexNormals();
   const meadowBase = new THREE.Mesh(meadowGeo, meadowBaseMat);
   meadowBase.receiveShadow = true;
   root.add(meadowBase);
 
   // Warm compacted earth/yard apron under built-up town plots so narrow alleys never show raw grass
   const townYardMat = mats.makeTiledMat(mats.sets.marketGround, 26, 20, 0.94, 0.025).clone();
+  townYardMat.defines.SITE_APRON = 1;
   townYardMat.polygonOffset = true;
   townYardMat.polygonOffsetFactor = -1;
   townYardMat.polygonOffsetUnits = -1;
@@ -7001,6 +7016,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
     });
+    gMat.defines.SITE_GRASS = 1;
     root.add(buildMapPolygonMesh(gp.pts, gMat, -0.035));
   }
 
@@ -7653,6 +7669,10 @@ export function buildMalthouseAndSquare(mats, colliders) {
     if (tree.userData.canopy) animatedTrees.push(tree);
   });
 
+  malthouseObj.cowlPivot.userData.animated = true;
+  for (const tree of animatedTrees) tree.userData.canopy.userData.animated = true;
+  for (const { mesh } of wisteriaRacemes) mesh.userData.animated = true;
+  if (bank.userData.hangingSignPivot) bank.userData.hangingSignPivot.userData.animated = true;
   setShadow(root, true, true);
 
   return {

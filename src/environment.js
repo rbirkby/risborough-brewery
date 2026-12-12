@@ -1,14 +1,16 @@
 import * as THREE from 'three';
+import { createSkies, skyShader } from './skies.js';
+import { supportsHDR } from './quality.js';
 
 const ATMOSPHERES = {
   golden: {
     name: 'Golden Hour',
-    sunPos: new THREE.Vector3(-56, 25, 30),
+    sunPos: new THREE.Vector3(-56, 17, 30),
     sunColor: new THREE.Color('#ffbe78'),
     sunIntensity: 3.1,
     hemiSky: new THREE.Color('#8cb4db'),
-    hemiGround: new THREE.Color('#5a4636'),
-    hemiIntensity: 0.72,
+    hemiGround: new THREE.Color('#94795e'),
+    hemiIntensity: 1.17,
     fillColor: new THREE.Color('#ffd3a6'),
     fillIntensity: 0.32,
     fogColor: new THREE.Color('#d9b691'),
@@ -17,19 +19,19 @@ const ATMOSPHERES = {
     skyMid: new THREE.Color('#8ba5bd'),
     skyHorizon: new THREE.Color('#f0bd88'),
     sunGlow: new THREE.Color('#ffe0a8'),
-    lampIntensity: 0.55,
-    windowEmissive: 0.16,
+    lampIntensity: 4.1,
+    windowEmissive: 0.47,
     exposure: 1.08,
-    bloomStrength: 0.24
+    diffusion: 0.24
   },
   morning: {
     name: 'Edwardian Morning',
-    sunPos: new THREE.Vector3(52, 34, 34),
-    sunColor: new THREE.Color('#fff1dc'),
-    sunIntensity: 2.85,
+    sunPos: new THREE.Vector3(52, 48, 34),
+    sunColor: new THREE.Color('#ffe3c2'),
+    sunIntensity: 3.4,
     hemiSky: new THREE.Color('#b6d4f0'),
-    hemiGround: new THREE.Color('#6b6358'),
-    hemiIntensity: 0.92,
+    hemiGround: new THREE.Color('#997858'),
+    hemiIntensity: 1.12,
     fillColor: new THREE.Color('#cde0f5'),
     fillIntensity: 0.35,
     fogColor: new THREE.Color('#cfdbe3'),
@@ -38,31 +40,31 @@ const ATMOSPHERES = {
     skyMid: new THREE.Color('#9ec0dc'),
     skyHorizon: new THREE.Color('#e6edf2'),
     sunGlow: new THREE.Color('#fff9e8'),
-    lampIntensity: 0.08,
-    windowEmissive: 0.04,
+    lampIntensity: 1.35,
+    windowEmissive: 0.13,
     exposure: 1.04,
-    bloomStrength: 0.15
+    diffusion: 0.15
   },
   dusk: {
     name: 'Gaslight Dusk',
     sunPos: new THREE.Vector3(-62, 8, 22),
     sunColor: new THREE.Color('#e8844c'),
     sunIntensity: 0.92,
-    hemiSky: new THREE.Color('#3c5582'),
-    hemiGround: new THREE.Color('#302620'),
-    hemiIntensity: 0.65,
+    hemiSky: new THREE.Color('#6280ac'),
+    hemiGround: new THREE.Color('#59586b'),
+    hemiIntensity: 1.22,
     fillColor: new THREE.Color('#5a79b0'),
     fillIntensity: 0.30,
-    fogColor: new THREE.Color('#232d42'),
+    fogColor: new THREE.Color('#34435f'),
     fogDensity: 0.0068,
     skyTop: new THREE.Color('#0c1426'),
     skyMid: new THREE.Color('#21304f'),
     skyHorizon: new THREE.Color('#8c4c38'),
     sunGlow: new THREE.Color('#f08242'),
-    lampIntensity: 4.8,
-    windowEmissive: 1.15,
+    lampIntensity: 11.5,
+    windowEmissive: 1.45,
     exposure: 1.18,
-    bloomStrength: 0.48
+    diffusion: 0.48
   }
 };
 
@@ -83,12 +85,17 @@ function createSmokeTexture() {
   return tex;
 }
 
-export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality = {}) {
+export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPos, quality) {
   const shadowMapSize = quality.shadowMapSize || 2048;
   const enableShadows = quality.shadows !== false;
 
-  // 1. Procedural Painterly Atmospheric Sky Dome Shader
+  // Keep the procedural dome as a fallback for failed panorama requests.
+  const skies = createSkies(scene, supportsHDR(renderer));
+  const fog = new THREE.FogExp2(ATMOSPHERES.morning.fogColor, ATMOSPHERES.morning.fogDensity);
+  scene.fog = fog;
   const skyUniforms = {
+    ...skies.uniforms,
+    uHaze: { value: fog.color },
     uTopColor: { value: ATMOSPHERES.morning.skyTop.clone() },
     uMidColor: { value: ATMOSPHERES.morning.skyMid.clone() },
     uHorizonColor: { value: ATMOSPHERES.morning.skyHorizon.clone() },
@@ -104,12 +111,13 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality
     vertexShader: `
       varying vec3 vWorldDir;
       void main() {
-        vec4 wp = modelMatrix * vec4(position, 1.0);
-        vWorldDir = normalize(wp.xyz);
-        gl_Position = projectionMatrix * viewMatrix * wp;
+        vWorldDir = position;
+        gl_Position = (projectionMatrix * vec4(mat3(viewMatrix) * position, 1.)).xyww;
       }
     `,
     fragmentShader: `
+      ${skyShader}
+      uniform vec3 uHaze;
       uniform vec3 uTopColor;
       uniform vec3 uMidColor;
       uniform vec3 uHorizonColor;
@@ -142,8 +150,7 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality
         return v;
       }
 
-      void main() {
-        vec3 dir = normalize(vWorldDir);
+      vec3 fallbackSky(vec3 dir) {
         float h = clamp(dir.y, 0.0, 1.0);
 
         // Smooth 3-stop atmospheric sky gradient
@@ -164,32 +171,49 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality
         col += uSunColor * pow(sunAmt, 10.0) * 0.42;
         col += uSunColor * pow(sunAmt, 180.0) * 0.85;
 
-        gl_FragColor = vec4(col, 1.0);
+        return col;
+      }
+
+      void main() {
+        vec3 dir = normalize(vWorldDir);
+        vec3 col = vec3(0.);
+        if (toTint.r == 0. || (progress < 1. && fromTint.r == 0.)) col = fallbackSky(dir);
+        vec3 sky = panorama(skyTo, toTint, dir, col);
+        if (progress < 1.) sky = mix(panorama(skyFrom, fromTint, dir, col), sky, smoothstep(0., 1., progress));
+        // Match the distant ground colour at the skyline during the descent.
+        gl_FragColor = vec4(mix(uHaze, sky, smoothstep(0., .115, dir.y)), 1.);
+        #include <tonemapping_fragment>
+        #include <colorspace_fragment>
       }
     `
   });
 
   const skyDome = new THREE.Mesh(new THREE.SphereGeometry(360, 32, 20), skyMat);
+  skyDome.frustumCulled = false;
+  skyDome.renderOrder = 100;
   scene.add(skyDome);
-
-  // 2. Fog
-  const fog = new THREE.FogExp2(ATMOSPHERES.morning.fogColor, ATMOSPHERES.morning.fogDensity);
-  scene.fog = fog;
 
   // 3. Key Sun Directional Light (high-res soft shadows on desktop; lighter map on mobile)
   const sunLight = new THREE.DirectionalLight(ATMOSPHERES.morning.sunColor, ATMOSPHERES.morning.sunIntensity);
-  sunLight.position.copy(ATMOSPHERES.morning.sunPos);
+  sunLight.target.position.set(14, 3, -16);
+  scene.add(sunLight.target);
+  const sunDirection = new THREE.Vector3();
+  const alignSun = () => {
+    sunDirection.copy(sunLight.position).sub(sunLight.target.position).normalize();
+    skyUniforms.uSunDir.value.copy(sunDirection);
+  };
+  const targetPosition = new THREE.Vector3();
   sunLight.castShadow = enableShadows;
   if (enableShadows) {
     sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     sunLight.shadow.camera.near = 5;
-    sunLight.shadow.camera.far = 310;
-    sunLight.shadow.camera.left = -105;
-    sunLight.shadow.camera.right = 155;
-    sunLight.shadow.camera.top = 115;
-    sunLight.shadow.camera.bottom = -85;
-    sunLight.shadow.bias = -0.00045;
-    sunLight.shadow.normalBias = 0.03;
+    sunLight.shadow.camera.far = 380;
+    sunLight.shadow.camera.left = -126;
+    sunLight.shadow.camera.right = 126;
+    sunLight.shadow.camera.top = 100;
+    sunLight.shadow.camera.bottom = -100;
+    sunLight.shadow.bias = -0.00011;
+    sunLight.shadow.normalBias = 0.045;
   }
   scene.add(sunLight);
 
@@ -231,17 +255,26 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality
   let currentMode = 'morning';
   let targetPreset = ATMOSPHERES.morning;
   let aerialFogMult = 1.0;
+  let diffusion = targetPreset.diffusion;
+  let exposure = targetPreset.exposure;
+  const windowLights = varyWindows(scene, mats);
+  let shadowAge = 0;
 
-  function setAerialView(isAerial) {
+  function setAerialView(isAerial, instant = false) {
     aerialFogMult = isAerial ? 0.32 : 1.0;
+    if (instant) fog.density = targetPreset.fogDensity * aerialFogMult;
   }
 
   function setAtmosphere(mode, instant = false) {
-    if (!ATMOSPHERES[mode]) return;
+    if (!Object.hasOwn(ATMOSPHERES, mode)) return;
     currentMode = mode;
     targetPreset = ATMOSPHERES[mode];
+    targetPosition.copy(targetPreset.sunPos).setLength(180).add(sunLight.target.position);
     if (instant) {
-      sunLight.position.copy(targetPreset.sunPos);
+      diffusion = targetPreset.diffusion;
+      exposure = targetPreset.exposure;
+      sunLight.position.copy(targetPosition);
+      sunLight.shadow.needsUpdate = true;
       sunLight.color.copy(targetPreset.sunColor);
       sunLight.intensity = targetPreset.sunIntensity;
       hemiLight.color.copy(targetPreset.hemiSky);
@@ -255,20 +288,29 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality
       skyUniforms.uMidColor.value.copy(targetPreset.skyMid);
       skyUniforms.uHorizonColor.value.copy(targetPreset.skyHorizon);
       skyUniforms.uSunColor.value.copy(targetPreset.sunGlow);
-      skyUniforms.uSunDir.value.copy(sunLight.position).normalize();
+      alignSun();
       mats.windowGlassSash.emissiveIntensity = targetPreset.windowEmissive;
       mats.windowGlassDiamond.emissiveIntensity = targetPreset.windowEmissive * 1.15;
       mats.lampGlowMat.emissiveIntensity = targetPreset.lampIntensity * 0.65 + 0.5;
       for (const gl of gasLights) gl.intensity = targetPreset.lampIntensity;
     }
+    return skies.select(mode, targetPreset.sunPos, instant);
   }
 
-  function update(dt, elapsed, renderer, bloomPass) {
+  function update(dt, elapsed, gatesMoving = false) {
+    skies.update(dt);
     skyUniforms.uTime.value = elapsed;
     const k = Math.min(1, dt * 2.8);
 
     // Smoothly interpolate all lighting & sky parameters
-    sunLight.position.lerp(targetPreset.sunPos, k);
+    const changing = sunLight.position.distanceToSquared(targetPosition) > .0001;
+    if (changing) sunLight.position.lerp(targetPosition, k);
+    shadowAge += dt;
+    // Preserve animated shadows without redrawing the whole town every frame.
+    if (changing || gatesMoving || shadowAge > .5) {
+      sunLight.shadow.needsUpdate = true;
+      shadowAge = 0;
+    }
     sunLight.color.lerp(targetPreset.sunColor, k);
     sunLight.intensity += (targetPreset.sunIntensity - sunLight.intensity) * k;
 
@@ -286,19 +328,18 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality
     skyUniforms.uMidColor.value.lerp(targetPreset.skyMid, k);
     skyUniforms.uHorizonColor.value.lerp(targetPreset.skyHorizon, k);
     skyUniforms.uSunColor.value.lerp(targetPreset.sunGlow, k);
-    skyUniforms.uSunDir.value.copy(sunLight.position).normalize();
+    alignSun();
 
-    if (renderer) {
-      renderer.toneMappingExposure += (targetPreset.exposure - renderer.toneMappingExposure) * k;
-    }
-    if (bloomPass) {
-      bloomPass.strength += (targetPreset.bloomStrength - bloomPass.strength) * k;
-    }
+    exposure += (targetPreset.exposure - exposure) * k;
+    renderer.toneMappingExposure = exposure;
+    diffusion += (targetPreset.diffusion - diffusion) * k;
 
     // Warm window glow & Victorian gas street lamp flicker!
     mats.windowGlassSash.emissiveIntensity += (targetPreset.windowEmissive - mats.windowGlassSash.emissiveIntensity) * k;
     mats.windowGlassDiamond.emissiveIntensity += (targetPreset.windowEmissive * 1.15 - mats.windowGlassDiamond.emissiveIntensity) * k;
     mats.lampGlowMat.emissiveIntensity += ((targetPreset.lampIntensity * 0.65 + 0.5) - mats.lampGlowMat.emissiveIntensity) * k;
+
+    for (const { glass, original } of windowLights) glass.emissiveIntensity = original.emissiveIntensity;
 
     for (let i = 0; i < gasLights.length; i++) {
       const flicker = 1.0 + Math.sin(elapsed * 7.5 + i * 2.3) * 0.04 + Math.cos(elapsed * 13.1 + i) * 0.025;
@@ -326,13 +367,47 @@ export function createEnvironment(scene, mats, gasLights, chimneyTopPos, quality
     }
   }
 
-  // Apply Edwardian Morning window emissives & gaslight levels immediately on startup
-  setAtmosphere('morning', true);
+  sunLight.shadow.autoUpdate = false;
 
   return {
     setAtmosphere,
     setAerialView,
+    sunLight, sunDirection,
+    get diffusion() { return diffusion; },
+    setShadowSize(size) {
+      const shadow = sunLight.shadow;
+      if (shadow.mapSize.x === size) return;
+      shadow.map?.dispose();
+      shadow.map = null;
+      shadow.mapSize.set(size, size);
+      shadow.needsUpdate = true;
+    },
     getAtmosphere: () => currentMode,
     update
   };
+}
+
+// A few shared levels keep neighbouring panes consistent without creating
+// a unique program/material for each window. The seed is fixed in site space.
+function varyWindows(scene, mats) {
+  const variants = new Map();
+  scene.updateMatrixWorld();
+  scene.traverseVisible(obj => {
+    const original = obj.material;
+    if (original !== mats.windowGlassSash && original !== mats.windowGlassDiamond) return;
+    const { x, y, z } = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
+    const seed = Math.sin(Math.floor(x / 3) * 12.9 + Math.floor(z / 3) * 17 + Math.floor(y / 3) * 8.13) * 7343;
+    const level = Math.floor((seed - Math.floor(seed)) * 5);
+    const key = original.id * 5 + level;
+    if (!variants.has(key)) {
+      const glass = original.clone();
+      glass.emissive.multiplyScalar([.08, .23, .62, 1.15, 2.4][level]);
+      glass.opacity = .66;
+      glass.roughness = .13;
+      glass.metalness = .44;
+      variants.set(key, { glass, original });
+    }
+    obj.material = variants.get(key).glass;
+  });
+  return [...variants.values()];
 }

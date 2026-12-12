@@ -150,7 +150,8 @@ export const VIEWPOINTS = [
     id: 'grandtour',
     name: 'Grand Tour',
     subtitle: 'Aerial overview → Market House & W. M. Harris → Lion Brewery → Stable Yard → Return & repeat',
-    mode: 'tour'
+    mode: 'tour',
+    fov: 55
   }
 ];
 
@@ -430,6 +431,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   function exitTourToManual() {
     if (mode !== 'tour') return;
+    targetFov = 50;
     transition = null;
     if (camera.position.y > 18) {
       mode = 'aerial';
@@ -444,6 +446,8 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       yaw = euler.y;
       pitch = Math.max(-1.25, Math.min(1.25, euler.x));
     }
+    tourCallbacks.onDynamicAltitude?.(mode === 'aerial');
+    tourCallbacks.onTourExit?.(mode);
     if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(true, false);
   }
 
@@ -485,10 +489,6 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
         endQuat
       };
     }
-    if (tourCallbacks.onTourStatus) {
-      tourCallbacks.onTourStatus(TOUR_STAGES[0].caption);
-      tourState.lastCaption = TOUR_STAGES[0].caption;
-    }
   }
 
   // Input state
@@ -529,7 +529,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
     if (vp.mode === 'tour') {
       startGrandTour(instant);
-      if (onViewChange) onViewChange(vp);
+      if (onViewChange) onViewChange(vp, instant);
+      tourState.lastCaption = TOUR_STAGES[0].caption;
+      tourCallbacks.onTourStatus?.(tourState.lastCaption);
       return;
     }
 
@@ -594,12 +596,12 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       }
     }
 
-    if (onViewChange) onViewChange(vp);
+    if (onViewChange) onViewChange(vp, instant);
   }
 
   // Keyboard listeners
   window.addEventListener('keydown', (e) => {
-    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
+    if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
     if (mode === 'tour' && (e.code === 'KeyW' || e.code === 'KeyA' || e.code === 'KeyS' || e.code === 'KeyD' || e.code.startsWith('Arrow'))) {
       exitTourToManual();
     }
@@ -989,6 +991,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     requestWalkLock,
     update,
     getMode: () => mode,
+    isTourRunning: () => mode === 'tour' && !transition,
     getYaw: () => yaw
   };
 }

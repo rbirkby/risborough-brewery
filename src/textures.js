@@ -2628,25 +2628,27 @@ function createVitrifiedBrickSet(seed = 439) {
   const rand = seededRand(seed);
 
   // Pale weathered Buckinghamshire lime mortar bed
-  colCtx.fillStyle = '#c8c1b2';
+  colCtx.fillStyle = '#b7ac9d';
   colCtx.fillRect(0, 0, W, H);
   bmpCtx.fillStyle = '#404040';
   bmpCtx.fillRect(0, 0, W, H);
   rghCtx.fillStyle = '#e8e8e8';
   rghCtx.fillRect(0, 0, W, H);
 
-  const rows = 16;
+  // The standard wall UV covers about 2.2 x 1.9 metres. Keep the local
+  // silver-grey headers in Flemish bond at the same scale as the brick scans.
+  const rows = 24;
   const rowH = H / rows;
-  const m = 3; // mortar joint px
-  // Flemish bond unit = 1 stretcher (2/3 unit) + 1 header (1/3 unit), 4 units per 512px -> unit = 128px (stretcher ~85px, header ~43px)
-  const unitW = W / 4;
+  const m = 2;
+  const units = 6;
+  const unitW = W / units;
   const stretchW = unitW * (2 / 3);
   const headW = unitW * (1 / 3);
 
   for (let r = 0; r < rows; r++) {
     const y = r * rowH;
     const offset = (r % 2) * (unitW * 0.5);
-    for (let u = -1; u <= 4; u++) {
+    for (let u = -1; u < units; u++) {
       const x0 = u * unitW + offset;
       // 1) Stretcher brick: muted dusty red-brown / warm plum-grey
       const drawBrick = (bx, bw, isHeader) => {
@@ -2673,11 +2675,11 @@ function createVitrifiedBrickSet(seed = 439) {
         colCtx.fillStyle = `rgb(${Math.round(cr)},${Math.round(cg)},${Math.round(cb)})`;
         colCtx.fillRect(bx + m / 2, y + m / 2, bw - m, rowH - m);
         // Subtle mottled texture specks
-        for (let k = 0; k < 5; k++) {
+        for (let k = 0; k < 20; k++) {
           const sx = bx + m + rand() * Math.max(2, bw - 2 * m);
           const sy = y + m + rand() * Math.max(2, rowH - 2 * m);
           colCtx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.08)' : 'rgba(28,24,20,0.12)';
-          colCtx.fillRect(sx, sy, 3 + rand() * 6, 2 + rand() * 4);
+          colCtx.fillRect(sx, sy, 1 + rand() * 5, 1 + rand() * 2);
         }
         const bv = Math.round(188 + rand() * 42);
         bmpCtx.fillStyle = `rgb(${bv},${bv},${bv})`;
@@ -3247,6 +3249,7 @@ export function createMaterialLibrary() {
       metalness: 0.04
     }),
     creamRender: new THREE.MeshStandardMaterial({
+      userData: { finish: 'creamRender' },
       map: stone.map,
       color: '#e5dcc8',
       roughness: 0.9,

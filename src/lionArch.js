@@ -513,6 +513,7 @@ export function buildLionArchway(mats, colliders) {
   setShadow(root, true, true);
 
   // Gate open/close animation controller
+  leftGatePivot.userData.animated = rightGatePivot.userData.animated = true;
   let gatesOpen = true;
   let currentAngle = openAngle;
 
@@ -532,6 +533,7 @@ export function buildLionArchway(mats, colliders) {
       currentAngle += (target - currentAngle) * Math.min(1, dt * 4.2);
       leftGatePivot.rotation.y = currentAngle;
       rightGatePivot.rotation.y = -currentAngle;
+      return Math.abs(target - currentAngle) > .0005;
     },
     registerColliders: () => {
       root.updateWorldMatrix(true, true);

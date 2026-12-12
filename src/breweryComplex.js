@@ -1723,9 +1723,24 @@ export function buildBreweryComplex(mats, colliders) {
     const tz = (cwYard[2][1] + cwYard[3][1]) / 2 - 0.72;
     const gTank = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.92, 0.85),
-      new THREE.MeshStandardMaterial({ color: '#8f989e', roughness: 0.45, metalness: 0.65 })
+      new THREE.MeshStandardMaterial({ color: '#78838a', roughness: .64, metalness: .65,
+        map: mats.stone.map, bumpMap: mats.stone.bumpMap, bumpScale: .006 })
     );
     gTank.position.set(tx, brewGroundY(tx, tz) + 0.46, tz);
+    // Rolled edges, angle irons and rivets on the galvanised cask-washing tank.
+    const fitting = (geo, x, y, z) => {
+      const part = new THREE.Mesh(geo, mats.ironDark);
+      part.position.set(x, y, z);
+      gTank.add(part);
+    };
+    const rim = new THREE.BoxGeometry(1.18, .034, .88);
+    const corner = new THREE.BoxGeometry(.06, .9, .06);
+    const rivet = new THREE.SphereGeometry(.013, 6, 4);
+    for (const y of [-.415, .395, .463]) fitting(rim, 0, y, 0);
+    for (const x of [-.558, .558]) {
+      for (const z of [-.41, .41]) fitting(corner, x, 0, z);
+      for (let y = -.36; y < .4; y += .112) fitting(rivet, x, y, -.442);
+    }
     gTank.castShadow = true;
     root.add(gTank);
   }
@@ -3283,24 +3298,59 @@ export function buildStablesAcrossBackLane(mats, colliders) {
   // 10. Cast-Iron Yard Hand Water Pump & Stone Horse Trough outside Stables (n) seated on real yard ground!
   const pump = new THREE.Group();
   pump.position.set(11.2, stGroundY(11.2, 1.8) + 0.04, 1.8);
-  const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.25, 10), mats.ironDark);
+  const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.25, 16), mats.ironDark);
   pCol.position.y = 0.62;
   pump.add(pCol);
-  const spout = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.045, 0.42, 8), mats.ironDark);
-  spout.rotation.z = Math.PI / 2.4;
-  spout.position.set(-0.22, 0.92, 0);
+  for (const [radius, y, height] of [[.18, .04, .08], [.15, .13, .04], [.134, .92, .1], [.14, 1.23, .05]]) {
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 16), mats.ironDark);
+    collar.position.y = y;
+    pump.add(collar);
+  }
+  const spoutPath = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-.08, .92, 0), new THREE.Vector3(-.35, .92, 0),
+    new THREE.Vector3(-.41, .89, 0), new THREE.Vector3(-.43, .8, 0)
+  ]);
+  const spout = new THREE.Mesh(new THREE.TubeGeometry(spoutPath, 12, .04, 10), mats.ironDark);
   pump.add(spout);
-  const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.72, 6), mats.ironDark);
-  handle.rotation.z = -0.5;
-  handle.position.set(0.26, 0.98, 0);
+  const handle = new THREE.Mesh(new THREE.CylinderGeometry(.03, .021, .72, 10), mats.ironDark);
+  handle.rotation.z = .57;
+  handle.position.set(.28, .86, 0);
   pump.add(handle);
-  const trough = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 1.35), mats.stone);
-  trough.position.set(-0.55, 0.22, 0);
+
+  // The original .85 x 1.35 m footprint includes the worn outer bevel.
+  const basin = (x, z, r) => {
+    const shape = new THREE.Shape();
+    shape.moveTo(x - r, z);
+    shape.lineTo(-x + r, z).quadraticCurveTo(-x, z, -x, z - r);
+    shape.lineTo(-x, -z + r).quadraticCurveTo(-x, -z, -x + r, -z);
+    shape.lineTo(x - r, -z).quadraticCurveTo(x, -z, x, -z + r);
+    shape.lineTo(x, z - r).quadraticCurveTo(x, z, x - r, z);
+    return shape;
+  };
+  const rim = basin(.41, .66, .065);
+  const hollow = basin(.345, .595, .09);
+  rim.holes.push(hollow);
+  const stone = mats.stone.clone();
+  stone.color.set('#a99e8c');
+  const trough = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, {
+    depth: .42, bevelSize: .015, bevelThickness: .015, bevelSegments: 2, curveSegments: 4
+  }), stone);
+  trough.rotation.x = -Math.PI / 2;
+  trough.position.set(-.55, .01, 0);
+  const water = new THREE.Mesh(new THREE.ShapeGeometry(hollow, 4), new THREE.MeshStandardMaterial({
+    color: '#334541', roughness: .115, metalness: .1
+  }));
+  water.material.defines.SITE_WATER = 1;
+  water.position.z = .35;
+  trough.add(water);
   pump.add(trough);
   setShadow(pump, true, true);
   root.add(pump);
 
   setShadow(root, true, true);
+
+  for (const { pivot } of stableGatePivots) pivot.userData.animated = true;
+  for (const { headPivot } of root.userData.animatedHorses || []) headPivot.userData.animated = true;
 
   const applyStableGateAngles = () => {
     for (const gp of stableGatePivots) {
@@ -3322,7 +3372,8 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     isStableGatesOpen: () => stableGatesOpen,
     update: (dt, elapsed) => {
       const targetAngle = stableGatesOpen ? stableGateOpenAngle : 0.0;
-      if (Math.abs(targetAngle - currentStableGateAngle) > 0.0005) {
+      const moving = Math.abs(targetAngle - currentStableGateAngle) > 0.0005;
+      if (moving) {
         currentStableGateAngle += (targetAngle - currentStableGateAngle) * Math.min(1, dt * 2.2);
         applyStableGateAngles();
       }
@@ -3332,6 +3383,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
         h.headPivot.rotation.x = h.basePitch + Math.sin(elapsed * 1.10 + h.phase) * 0.055;
         h.headPivot.rotation.y = h.baseYaw + Math.sin(elapsed * 0.52 + h.phase * 1.7) * 0.14;
       }
+      return moving;
     },
     registerColliders: () => {
       root.updateWorldMatrix(true, true);
