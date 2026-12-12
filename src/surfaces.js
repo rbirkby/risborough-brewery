@@ -16,15 +16,19 @@ const scans = {
   slateTile:        ['roof_slates_02',        .79, .68, .26, '#cadfff'],
   marketGround:     ['gravel_road',          1.68, 1.68, .76, '#d7e5ff'],
   cobble:           ['cobblestone_floor_05', 1.70, 1.70, .83],
+  footpath:         ['cobblestone_floor_05', 1.75, 1.75, .94, '#dce9ff'],
+  kerb:             ['grey_plaster_02',       1, 1, 1.05, '#deeaff'],
   woodDark:         ['weathered_brown_planks', 1, 1, .42],
   woodOak:          ['weathered_brown_planks', 1, 1, 1.08],
   creamRender:      ['grey_plaster_02',       1, 1, 1.75]
 };
 
+const normalStrength = { cobble: 1.32, footpath: 1.22, kerb: .87, brickLimewash: .6 };
+const roughnessScale = { cobble: .84, footpath: .88 };
 const closeUps = new Set(['brick_wall_006', 'brick_wall_09', 'cobblestone_floor_05', 'gravel_road']);
 const assets = new URL('../assets/', import.meta.url);
 
-// All variants of a brick use one GPU image, even when their UV transforms differ.
+// Variants of a scan share one GPU image, even when their UV transforms differ.
 export async function loadScans(renderer, quality) {
   const results = new Map();
   let loader;
@@ -162,8 +166,47 @@ function shadeSurface(shader, uniforms) {
       #endif
       #ifdef SITE_PAVING
         float wet = wetness(site.xz);
+        #ifdef SITE_FOOTPATH
+          // Sloping setts drain towards the road. A thin film catches the light
+          // on their worn faces without turning the entire path into a puddle.
+          wet = .14 * rain + .58 * wet;
+          #ifdef SITE_SCAN
+            // Vary the mineral colour at the scale of the individual setts
+            // using unwrapped coordinates, so it carries on across repeats.
+            float grain = siteNoise(vMapUv * vec2(7., 8.) - .5) - .5;
+            diffuseColor.rgb *= 1. + vec3(.50, .44, .38) * grain;
+            float slope = length(2. * surface.rg - 1.);
+            wet *= 1. - .55 * smoothstep(.09, .42, slope);
+          #endif
+        #endif
         diffuseColor.rgb *= 1. - .36 * wet;
         roughnessFactor = mix(roughnessFactor, .29, .85 * wet);
+        #ifdef SITE_FOOTPATH
+          // Only the wetter patches collect enough water for reflections.
+          wet *= .62 * smoothstep(.18, .68, wet);
+          diffuseColor.rgb *= .58 + .42 * smoothstep(0., .022, abs(vMapUv.y));
+        #endif
+      #endif
+      #ifdef SITE_KERB
+        // Metres along the street and around the kerb profile. Each joint
+        // continues over the worn arris and down the face of the stone.
+        float run = vMapUv.x / .68 + .16 * siteNoise(vec2(vMapUv.x * 1.2, 2.3))
+          + .006 * siteNoise(vMapUv * 55.);
+        float offset = .68 * (fract(run + .5) - .5);
+        float seam = abs(offset);
+        float aa = max(.001, .5 * fwidth(vMapUv.x));
+        float detail = 1. - smoothstep(.01, .055, aa);
+        float joint = (1. - smoothstep(.004 - aa, .008 + aa, seam)) * detail;
+        #ifdef SITE_SCAN
+          // Roll the stone normals into the recessed joint on either side.
+          float rim = 1. - smoothstep(.003, .012 + aa, abs(seam - .007));
+          surface.r -= .21 * sign(offset) * rim * (1. - joint) * detail;
+        #endif
+        float shade = .87 + .24 * siteHash(vec2(floor(run), 8.));
+        shade *= .57 + .43 * smoothstep(0., .009, vMapUv.y);
+        float grime = smoothstep(.18, .28, vMapUv.y);
+        diffuseColor.rgb *= shade * (1. - .74 * joint) * (1. - .37 * grime) * (1. - .19 * rain);
+        roughnessFactor = mix(roughnessFactor, .48, .68 * rain * (1. - joint));
       #endif
     `)
     .replace('#include <normal_fragment_maps>', /* glsl */`
@@ -231,7 +274,9 @@ export function createSurfaces(scene, mats, skyAccess, wet) {
     mat.onBeforeCompile = shader => shadeSurface(shader, uniforms);
     if (!key) continue;
     if (key.startsWith('brick') || key === 'creamRender') mat.defines.SITE_MASONRY = 1;
-    if ((key === 'marketGround' || key === 'cobble') && !mat.defines.SITE_APRON) mat.defines.SITE_PAVING = 1;
+    if (key === 'footpath') mat.defines.SITE_FOOTPATH = 1;
+    if (key === 'kerb') mat.defines.SITE_KERB = 1;
+    if ((key === 'marketGround' || key === 'cobble' || key === 'footpath') && !mat.defines.SITE_APRON) mat.defines.SITE_PAVING = 1;
     slots.push({ mat, key, base: mat.map, color: mat.color.clone() });
   }
 
@@ -256,8 +301,8 @@ export function createSurfaces(scene, mats, skyAccess, wet) {
       [mat.map, mat.normalMap] = maps;
       mat.bumpMap = mat.roughnessMap = null;
       if (key === 'brickLimewash') mat.defines.SITE_LIMEWASH = 1;
-      mat.normalScale.setScalar(key === 'cobble' ? 1.32 : key === 'brickLimewash' ? .6 : 1.06);
-      mat.roughness = key === 'cobble' ? .84 : 1;
+      mat.normalScale.setScalar(normalStrength[key] ?? 1.06);
+      mat.roughness = roughnessScale[key] ?? 1;
       mat.color.copy(color).multiplyScalar(gain);
       if (tint) mat.color.multiply(new THREE.Color(tint));
       mat.defines.SITE_SCAN = 1;

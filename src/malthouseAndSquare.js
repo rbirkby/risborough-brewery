@@ -1407,9 +1407,11 @@ function buildBankBuilding(mats) {
     lintel.position.set(doorX, doorH + 0.24, d / 2 + 0.15);
     g.add(lintel);
 
-    // Stone threshold step
+    // The raised pavement crosses the doorway 12–16.5 cm above the hotel
+    // datum. Seat the threshold just above it so the setts meet a full step.
+    const thresholdY = 0.18;
     const step = new THREE.Mesh(new THREE.BoxGeometry(doorW + 0.38, 0.14, 0.42), mats.stone);
-    step.position.set(doorX, 0.07, d / 2 + 0.18);
+    step.position.set(doorX, thresholdY - 0.07, d / 2 + 0.18);
     g.add(step);
 
     // Recessed sculpted 3D double-leaf glazed & paneled hotel doors with stiles, lower molded panels, brass handles & kickplates!
@@ -1438,7 +1440,7 @@ function buildBankBuilding(mats) {
       lowPanel.position.set(lx, 0.63, d / 2 + 0.066);
       g.add(lowPanel);
       const kick = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.12, 0.015), mats.bronzeBell);
-      kick.position.set(lx, 0.14, d / 2 + 0.09);
+      kick.position.set(lx, thresholdY + 0.06, d / 2 + 0.09);
       g.add(kick);
       // Upper glazed hotel door glass with crisp sash glazing bar & brass pull handle!
       const pane = new THREE.Mesh(new THREE.PlaneGeometry(0.50, 0.96), mats.windowGlassSash);
@@ -7060,7 +7062,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     }
   }
 
-  // Smoothly joined curved raised pavements with central weathered red-brick walkway flanked by cobbles & granite curb!
+  // Raised cobbled pavements with a separate dressed stone kerb.
   const buildCircularFilletedPolyline = (pts, radii = [], stepLen = 0.42) => {
     const out = [];
     const n = pts.length;
@@ -7115,14 +7117,16 @@ export function buildMalthouseAndSquare(mats, colliders) {
     return dense;
   };
 
+  // A repeat covers 14 rows on the fallback map, or 8 on the scan at 1.75x.
+  const pavementRepeat = 14 * 0.16;
   const createCurvedPavementRibbon = (ribbon) => {
     const H_curb = 0.10;
+    const kerbWidth = 0.18;
     const backPts = buildCircularFilletedPolyline(ribbon.pts, ribbon.radii);
-    const n = backPts.length;
     const curbPts = [];
     const widthsHere = [];
     const arcS = [0];
-    for (let i = 1; i < n; i++) {
+    for (let i = 1; i < backPts.length; i++) {
       arcS.push(arcS[i - 1] + Math.hypot(backPts[i][0] - backPts[i - 1][0], backPts[i][1] - backPts[i - 1][1]));
     }
 
@@ -7134,7 +7138,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
         ctrlS.push(ctrlS[k - 1] + Math.hypot(ribbon.pts[k][0] - ribbon.pts[k - 1][0], ribbon.pts[k][1] - ribbon.pts[k - 1][1]));
       }
     }
-    const totalArc = arcS[n - 1] || 1;
+    const totalArc = arcS[arcS.length - 1] || 1;
     const totalCtrl = ctrlS ? (ctrlS[ctrlS.length - 1] || 1) : 1;
     const getWidthAt = (s) => {
       if (!ctrlS) return ribbon.width;
@@ -7149,21 +7153,50 @@ export function buildMalthouseAndSquare(mats, colliders) {
       return ribbon.width;
     };
 
+    const pointAt = s => {
+      if (s <= 0) return backPts[0];
+      const i = arcS.findIndex(d => d > s);
+      if (i < 0) return backPts[backPts.length - 1];
+      const t = (s - arcS[i - 1]) / (arcS[i] - arcS[i - 1]);
+      return backPts[i - 1].map((v, k) => v + (backPts[i][k] - v) * t);
+    };
+
+    // Start each quarter turn one pavement width from the end. Insert the
+    // tangent point between samples so the radius is independent of mesh density.
+    const insertTangent = s => {
+      const i = arcS.findIndex(d => d >= s);
+      if (arcS[i] - s < 0.01) return i;
+      if (s - arcS[i - 1] < 0.01) return i - 1;
+      backPts.splice(i, 0, pointAt(s));
+      arcS.splice(i, 0, s);
+      return i;
+    };
+    const first = insertTangent(Math.min(getWidthAt(0), totalArc * 0.4));
+    const last = insertTangent(totalArc - Math.min(getWidthAt(totalArc), totalArc * 0.4));
+    const n = backPts.length;
+
+    // Average the tangent over a width-dependent span so the kerb doesn't
+    // double back on tight inside bends. Keep the frontage points fixed.
+    const curbS = [0];
     for (let i = 0; i < n; i++) {
-      const pPrev = backPts[Math.max(0, i - 1)];
-      const pNext = backPts[Math.min(n - 1, i + 1)];
+      const wHere = getWidthAt(arcS[i]);
+      const span = 0.62 * wHere;
+      const pPrev = pointAt(arcS[i] - span);
+      const pNext = pointAt(arcS[i] + span);
       const tx = pNext[0] - pPrev[0], tz = pNext[1] - pPrev[1];
       const tl = Math.hypot(tx, tz) || 1;
       const nx = -tz / tl, nz = tx / tl;
-      const wHere = getWidthAt(arcS[i]);
       widthsHere.push(wHere);
       curbPts.push([backPts[i][0] + nx * wHere, backPts[i][1] + nz * wHere]);
+      if (i > 0) {
+        const [x, z] = curbPts[i];
+        curbS.push(curbS[i - 1] + Math.hypot(x - curbPts[i - 1][0], z - curbPts[i - 1][1]));
+      }
     }
 
     const group = new THREE.Group();
-    const repeatLen = 2.4;
 
-    // 1) Continuous cobbled top surface sloping DOWN away from the buildings (v = 0) toward the road curb (v = 1)
+    // Continuous fall away from the buildings towards the road.
     const backY = backPts.map(([x, z]) => getTerrainHeight(x, z));
     const curbY = curbPts.map(([x, z]) => getTerrainHeight(x, z));
     const curbTopY = [];
@@ -7176,20 +7209,75 @@ export function buildMalthouseAndSquare(mats, colliders) {
       backTopY.push(bTop);
     }
 
+    // The wall and street edges define the two axes, including their heights,
+    // so the return follows the existing crossfall back to the frontage.
+    const backs = backPts.map(([x, z], i) => new THREE.Vector3(x, backTopY[i], z));
+    const rows = [];
+    const addRow = (i, end = i, angle = 0) => {
+      const back = backs[i];
+      const across = Math.cos(angle), along = Math.sin(angle);
+      // Continue the taper of the adjoining kerb through the curve.
+      const width = THREE.MathUtils.lerp(widthsHere[i], widthsHere[end], along);
+      const outer = new THREE.Vector3(curbPts[i][0], curbTopY[i], curbPts[i][1]);
+      outer.lerp(back, 1 - across * width / widthsHere[i]);
+      outer.addScaledVector(backs[end].clone().sub(back), along);
+      const radius = Math.hypot(outer.x - back.x, outer.z - back.z);
+      const prev = rows[rows.length - 1];
+      const run = prev ? prev.run + Math.hypot(outer.x - prev.outer.x, outer.z - prev.outer.z) : 0;
+      rows.push({ i, back, outer, radius, run, width, across, advance: along * (arcS[end] - arcS[i]), indices: [] });
+    };
+    const addReturn = (i, end) => {
+      const steps = Math.max(20, Math.ceil(widthsHere[i] * Math.PI / 2 / 0.16));
+      for (let k = 1; k <= steps; k++) {
+        const turn = end === 0 ? steps + 1 - k : k;
+        addRow(i, end, turn * Math.PI / (2 * steps));
+      }
+    };
+    addReturn(first, 0);
+    const firstStraight = rows.length;
+    for (let i = first; i <= last; i++) addRow(i);
+    addReturn(last, n - 1);
+    // Anchor the joints to the original straight run, then continue them
+    // around both curves by the distance travelled along the outer edge.
+    const startOffset = rows[firstStraight].run - curbS[first];
+    for (const row of rows) row.run -= startOffset;
+
     const skirtDrop = 0.28;
+    const profile = (row, inset, drop = 0) => {
+      const p = row.outer.clone().lerp(row.back, inset / row.radius);
+      return [p.x, p.y - drop, p.z];
+    };
+
     const topPos = [];
     const topUvs = [];
     const topIdx = [];
-    for (let i = 0; i < n; i++) {
-      const u = arcS[i] / repeatLen;
-      topPos.push(backPts[i][0], backTopY[i], backPts[i][1]);
-      topUvs.push(u, 0);
-      topPos.push(curbPts[i][0], curbTopY[i], curbPts[i][1]);
-      topUvs.push(u, 1);
-      if (i < n - 1) {
-        const a = i * 2, d0 = i * 2 + 1, b = (i + 1) * 2, c0 = (i + 1) * 2 + 1;
-        // Verified upward (+Y) winding: (A, D, C) & (A, C, B)
-        topIdx.push(a, d0, c0, a, c0, b);
+    const strips = Math.ceil((Math.max(...widthsHere) - kerbWidth) / 0.45);
+    for (let k = 0; k < rows.length; k++) {
+      const row = rows[k], prev = rows[k - 1];
+      const { i, radius, across, advance, indices } = row;
+      for (let j = 0; j <= strips; j++) {
+        // All the spokes of a return share one centre vertex.
+        if (j === 0 && prev?.i === i) {
+          indices.push(prev.indices[0]);
+          continue;
+        }
+        const t = j / strips;
+        const r = (radius - kerbWidth) * t;
+        // Project onto the uncut path to keep the setts at their normal
+        // size as the curved kerb cuts across the rows.
+        const s = (arcS[i] + curbS[i]) * 0.5 + advance * r / radius;
+        const d = THREE.MathUtils.lerp(widthsHere[i], row.width * (1 - across), r / radius) - kerbWidth;
+        const stagger = 0.057 * Math.sin(0.86 * s + 2.48 * d) + 0.031 * Math.sin(1.49 * s - 1.62 * d);
+        const drift = 0.018 * Math.sin(1.85 * s + 0.71 * d) * Math.min(1, d);
+        const drop = 0.007 * across * Math.sin(Math.PI * t) * (1 + 0.6 * Math.sin(s * 1.72));
+        indices.push(topPos.length / 3);
+        topPos.push(...profile(row, radius - r, drop));
+        topUvs.push((s + stagger) / pavementRepeat, (drift - d) / pavementRepeat);
+        if (prev && j > 0) {
+          const a = prev.indices[j - 1], b = indices[j - 1];
+          topIdx.push(a, prev.indices[j], indices[j]);
+          if (a !== b) topIdx.push(a, indices[j], b);
+        }
       }
     }
     const topGeo = new THREE.BufferGeometry();
@@ -7201,64 +7289,65 @@ export function buildMalthouseAndSquare(mats, colliders) {
     topMesh.receiveShadow = true;
     group.add(topMesh);
 
-    // 2) Continuous smooth curved vertical stone curb face + back edge skirt + end caps (rooted below terrain)
+    // The kerb shares the last row's edge. Small bevels catch glancing light
+    // on the lip, with a continuous texture from the crown to the road.
+    const kerbProfile = [
+      [kerbWidth, 0], [kerbWidth - 0.009, -0.003],
+      [0.018, 0], [0.005, 0.005], [0, 0.017]
+    ];
+    const sections = rows.map(row => kerbProfile.map(([inset, drop]) => profile(row, inset, drop)));
     const sidePos = [];
     const sideUvs = [];
     const sideIdx = [];
-    let vCount = 0;
-    const addQuad = (p0, p1, p2, p3, u0, u1) => {
-      sidePos.push(
-        p0[0], p0[1], p0[2],
-        p1[0], p1[1], p1[2],
-        p2[0], p2[1], p2[2],
-        p3[0], p3[1], p3[2]
-      );
-      sideUvs.push(u0, 1, u0, 0, u1, 0, u1, 1);
-      sideIdx.push(vCount, vCount + 1, vCount + 2, vCount, vCount + 2, vCount + 3);
-      vCount += 4;
+    const addQuad = (p0, p1, p2, p3, u0, u1, v0, v1, v2 = v1) => {
+      const v = sidePos.length / 3;
+      sidePos.push(...p0, ...p1, ...p2, ...p3);
+      sideUvs.push(u0, v0, u0, v1, u1, v2, u1, v0);
+      sideIdx.push(v, v + 1, v + 2, v, v + 2, v + 3);
+    };
+    const below = ([x, , z]) => [x, getTerrainHeight(x, z) - skirtDrop, z];
+    const addFace = (a, b, u0, u1, v = kerbWidth) => {
+      const baseA = below(a), baseB = below(b);
+      addQuad(a, baseA, baseB, b, u0, u1, v, v + a[1] - baseA[1], v + b[1] - baseB[1]);
     };
 
-    for (let i = 0; i < n - 1; i++) {
-      const u0 = arcS[i] / 1.4, u1 = arcS[i + 1] / 1.4;
-      // Outer street curb wall (outward +N normal)
-      addQuad(
-        [curbPts[i][0], curbTopY[i], curbPts[i][1]],
-        [curbPts[i][0], curbY[i] - skirtDrop, curbPts[i][1]],
-        [curbPts[i + 1][0], curbY[i + 1] - skirtDrop, curbPts[i + 1][1]],
-        [curbPts[i + 1][0], curbTopY[i + 1], curbPts[i + 1][1]],
-        u0, u1
-      );
-      // Inner building-side skirt (outward -N normal)
-      addQuad(
-        [backPts[i + 1][0], backTopY[i + 1], backPts[i + 1][1]],
-        [backPts[i + 1][0], backY[i + 1] - skirtDrop, backPts[i + 1][1]],
-        [backPts[i][0], backY[i] - skirtDrop, backPts[i][1]],
-        [backPts[i][0], backTopY[i], backPts[i][1]],
-        u1, u0
-      );
+    // Carry the bevel, dressed face and block joints all the way round.
+    const face = kerbProfile.length - 1;
+    for (let j = 0; j < rows.length - 1; j++) {
+      const a = sections[j], b = sections[j + 1];
+      const u0 = rows[j].run, u1 = rows[j + 1].run;
+      for (let k = 1; k < kerbProfile.length; k++) {
+        const [inset0, drop0] = kerbProfile[k - 1], [inset1, drop1] = kerbProfile[k];
+        addQuad(a[k - 1], a[k], b[k], b[k - 1], u0, u1,
+          kerbWidth - inset0 + drop0, kerbWidth - inset1 + drop1);
+      }
+      addFace(a[face], b[face], u0, u1, kerbWidth + kerbProfile[face][1]);
     }
-    // Start & end stone caps (sloping cleanly from building edge down to curb!)
-    addQuad(
-      [backPts[0][0], backTopY[0], backPts[0][1]],
-      [backPts[0][0], backY[0] - skirtDrop, backPts[0][1]],
-      [curbPts[0][0], curbY[0] - skirtDrop, curbPts[0][1]],
-      [curbPts[0][0], curbTopY[0], curbPts[0][1]],
-      0, 1
-    );
-    addQuad(
-      [curbPts[n - 1][0], curbTopY[n - 1], curbPts[n - 1][1]],
-      [curbPts[n - 1][0], curbY[n - 1] - skirtDrop, curbPts[n - 1][1]],
-      [backPts[n - 1][0], backY[n - 1] - skirtDrop, backPts[n - 1][1]],
-      [backPts[n - 1][0], backTopY[n - 1], backPts[n - 1][1]],
-      0, 1
-    );
+
+    // Follow the last radial section at each end to close the building-side
+    // skirt flush with the bevel where the return reaches the wall.
+    for (let i = first; i < last; i++) {
+      addFace(backs[i + 1].toArray(), backs[i].toArray(), arcS[i + 1], arcS[i]);
+    }
+    for (const j of [0, rows.length - 1]) {
+      const edge = rows[j].indices.map(id => topPos.slice(id * 3, id * 3 + 3));
+      edge.push(...sections[j].slice(1));
+      if (j > 0) edge.reverse();
+      let u = j === 0 ? arcS[first] : totalArc;
+      for (let k = 1; k < edge.length; k++) {
+        const a = edge[k - 1], b = edge[k];
+        const length = Math.hypot(a[0] - b[0], a[2] - b[2]);
+        addFace(a, b, u, u - length);
+        u -= length;
+      }
+    }
 
     const sideGeo = new THREE.BufferGeometry();
     sideGeo.setAttribute('position', new THREE.Float32BufferAttribute(sidePos, 3));
     sideGeo.setAttribute('uv', new THREE.Float32BufferAttribute(sideUvs, 2));
     sideGeo.setIndex(sideIdx);
     sideGeo.computeVertexNormals();
-    const sideMesh = new THREE.Mesh(sideGeo, mats.stone);
+    const sideMesh = new THREE.Mesh(sideGeo, mats.pavementKerb);
     sideMesh.castShadow = true;
     sideMesh.receiveShadow = true;
     group.add(sideMesh);
@@ -7281,15 +7370,20 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const apronGeo = new THREE.BufferGeometry();
     const pos = [];
     const uvs = [];
+    // Continue the four-metre pavement around the return along the cottages.
+    const [x0, z0] = apronPts[0];
+    const along = new THREE.Vector2(apronPts[3][0] - x0, apronPts[3][1] - z0).normalize();
     for (const [x, z, dy] of apronPts) {
       pos.push(x, getTerrainHeight(x, z) + dy, z);
-      uvs.push(x * 0.28, z * 0.28);
+      const offset = new THREE.Vector2(x - x0, z - z0);
+      uvs.push(along.dot(offset) / pavementRepeat, (along.cross(offset) - 4) / pavementRepeat);
     }
     apronGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
     apronGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
-    apronGeo.setIndex([0, 1, 2, 0, 2, 3]);
+    // The fourth point is a re-entrant corner. Split here so both faces point up.
+    apronGeo.setIndex([0, 1, 3, 1, 2, 3]);
     apronGeo.computeVertexNormals();
-    const apronMesh = new THREE.Mesh(apronGeo, mats.cobble);
+    const apronMesh = new THREE.Mesh(apronGeo, mats.pavementRibbon);
     apronMesh.receiveShadow = true;
     root.add(apronMesh);
   }

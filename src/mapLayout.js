@@ -719,7 +719,7 @@ export const PAVEMENT_RIBBONS = [
       [11.73, -30.79],  // Duke Street East south end (exact OSM 186237896)
       [11.72, -19.91],  // Manager's Residence NW corner
       [14.70, -11.19],  // Manager's Residence SW corner
-      [15.08, -8.99]    // Rotated Lion Arch north pier front corner
+      [15.37, -8.29]    // Return onto the north pier face beyond the curved iron railing
     ],
     radii: [3.2, 2.8, 2.4, 1.8]
   },
@@ -758,8 +758,8 @@ export const PAVEMENT_RIBBONS = [
     name: 'ChurchStSFar',
     width: 1.25,
     pts: [
-      [-72.60, 34.20],
-      [-95.00, 35.10]
+      [-74.77, 34.29],  // Meet the rear wall of the Church End gable cottage
+      [-95.00, 35.10]   // Return to the grass verge at the limit of the model
     ],
     radii: []
   }

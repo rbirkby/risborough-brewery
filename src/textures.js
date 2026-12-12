@@ -954,108 +954,6 @@ function createFlagstoneSet(seed = 404) {
   };
 }
 
-// 5B. Historic Princes Risborough Pavement: Continuous Weathered Cobbles Across Full Width & Dressed Granite Curb!
-function createBrickCobblePavementSet(seed = 412) {
-  const W = 512, H = 512;
-  const colC = createCanvas(W, H);
-  const bumpC = createCanvas(W, H);
-  const roughC = createCanvas(W, H);
-  const ctx = colC.getContext('2d');
-  const bctx = bumpC.getContext('2d');
-  const rctx = roughC.getContext('2d');
-  const rand = seededRand(seed);
-
-  // Dark earthy/sandy bedding mortar base
-  ctx.fillStyle = '#4e463b';
-  ctx.fillRect(0, 0, W, H);
-  bctx.fillStyle = '#202020';
-  bctx.fillRect(0, 0, W, H);
-  rctx.fillStyle = '#ececec';
-  rctx.fillRect(0, 0, W, H);
-
-  // Helper: fill a horizontal cobble band (y0..y1) with authentic rounded Denner Hill cobbles / setts
-  const drawCobbleBand = (y0, y1, rows) => {
-    const bandH = y1 - y0;
-    const rh = bandH / rows;
-    for (let r = 0; r < rows; r++) {
-      const y = y0 + r * rh;
-      let x = (r % 2) * -14;
-      while (x < W) {
-        const sw = 24 + rand() * 14;
-        const sh = rh - 5;
-        const gx = x + 2.5;
-        const gy = y + 2.5;
-        const tone = 122 + Math.round((rand() - 0.5) * 46);
-        const warm = Math.round((rand() - 0.35) * 20);
-        const col = `rgb(${tone + warm}, ${tone + Math.round(warm * 0.5)}, ${tone - 6})`;
-
-        const drawStone = (ox) => {
-          const sx = gx + ox;
-          ctx.fillStyle = col;
-          ctx.beginPath();
-          ctx.roundRect(sx, gy, sw - 4.5, sh, 7);
-          ctx.fill();
-          ctx.fillStyle = 'rgba(248, 240, 224, 0.22)';
-          ctx.beginPath();
-          ctx.roundRect(sx + 2, gy + 1.5, Math.max(2, sw - 9), Math.max(2, sh * 0.42), 5);
-          ctx.fill();
-
-          const bv = 165 + Math.round((rand() - 0.5) * 45);
-          bctx.fillStyle = `rgb(${bv},${bv},${bv})`;
-          bctx.beginPath();
-          bctx.roundRect(sx + 1, gy + 1, Math.max(2, sw - 6.5), Math.max(2, sh - 2), 6);
-          bctx.fill();
-
-          const rv = 172 + Math.round((rand() - 0.5) * 32);
-          rctx.fillStyle = `rgb(${rv},${rv},${rv})`;
-          rctx.fillRect(sx, gy, sw - 4.5, sh);
-        };
-
-        drawStone(0);
-        if (gx + sw > W) drawStone(-W);
-        if (gx < 0) drawStone(W);
-        x += sw;
-      }
-    }
-  };
-
-  // Band 1 (v = 0.91..1.00, y = 0..46): Dressed pale-grey granite curbstone top edge
-  const curbBlocks = 4;
-  const curbW = W / curbBlocks;
-  for (let c = 0; c < curbBlocks; c++) {
-    const bx = c * curbW;
-    const lum = 158 + Math.round((rand() - 0.5) * 20);
-    ctx.fillStyle = `rgb(${lum + 4}, ${lum + 1}, ${lum - 7})`;
-    ctx.fillRect(bx + 2, 2, curbW - 4, 41);
-    ctx.fillStyle = 'rgba(255, 250, 238, 0.22)';
-    ctx.fillRect(bx + 3, 3, curbW - 6, 10);
-    bctx.fillStyle = '#dcdcdc';
-    bctx.fillRect(bx + 2, 2, curbW - 4, 41);
-    rctx.fillStyle = '#c8c8c8';
-    rctx.fillRect(bx + 2, 2, curbW - 4, 41);
-  }
-
-  // Continuous weathered Denner Hill cobbles across the full width from granite curb (y = 46) to building wall (y = 512)!
-  drawCobbleBand(46, 512, 16);
-
-  // Subtle foot-traffic patina & dust speckle across the entire pavement
-  for (let i = 0; i < 3200; i++) {
-    const x = rand() * W, y = rand() * H;
-    ctx.fillStyle = rand() > 0.5 ? 'rgba(38, 32, 24, 0.11)' : 'rgba(235, 224, 202, 0.09)';
-    ctx.fillRect(x, y, 2.5, 2.5);
-  }
-
-  const map = configureTex(colC, 1, 1, true);
-  const bumpMap = configureTex(bumpC, 1, 1, false);
-  const roughnessMap = configureTex(roughC, 1, 1, false);
-  // Repeat along footpath length (U), clamp cleanly across wall-to-curb width (V)!
-  for (const t of [map, bumpMap, roughnessMap]) {
-    t.wrapS = THREE.RepeatWrapping;
-    t.wrapT = THREE.ClampToEdgeWrapping;
-  }
-  return { map, bumpMap, roughnessMap };
-}
-
 // 6. Half-Timbered Tudor Brick-Nogging Wall (Twin-gabled cottages in Photo 1!)
 function createHalfTimberSet(seed = 505) {
   const W = 512, H = 512;
@@ -2712,7 +2610,6 @@ export function createMaterialLibrary() {
   const cobble = createCobbleSet(202);
   const marketGround = createMarketGroundSet(303);
   const flagstone = createFlagstoneSet(404);
-  const brickCobblePavement = createBrickCobblePavementSet(412);
   const halfTimber = createHalfTimberSet(505);
   const herringboneBrick = createHerringboneBrickSet(509);
   const woodDark = createWoodSet({ seed: 606, baseR: 72, baseG: 50, baseB: 35 });
@@ -3187,19 +3084,29 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, brickCobblePavement, halfTimber, herringboneBrick, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,
 
-    // Continuous curved pavement material: central weathered red-brick strip flanked by cobbles & granite curb!
+    // Share the procedural maps when scans are unavailable. Each finish keeps
+    // its own scale and response to rain, independent of the yard and walls.
     pavementRibbon: new THREE.MeshStandardMaterial({
-      map: brickCobblePavement.map,
-      bumpMap: brickCobblePavement.bumpMap,
-      bumpScale: 0.045,
-      roughnessMap: brickCobblePavement.roughnessMap,
-      roughness: 0.90,
-      metalness: 0.02
+      name: 'Pavement setts',
+      userData: { finish: 'footpath' },
+      map: cobble.map,
+      bumpMap: cobble.bumpMap,
+      bumpScale: 0.03,
+      roughnessMap: cobble.roughnessMap,
+      roughness: 0.88
+    }),
+    pavementKerb: new THREE.MeshStandardMaterial({
+      name: 'Granite kerb',
+      userData: { finish: 'kerb' },
+      map: stone.map,
+      bumpMap: stone.bumpMap,
+      bumpScale: 0.012,
+      roughness: 0.86
     }),
 
     // Shared standard materials

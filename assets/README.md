@@ -11,9 +11,9 @@ The surface scans and sky panoramas below are adaptations of [Poly Haven assets 
 | [Clay Roof Tiles](https://polyhaven.com/a/clay_roof_tiles) | Amal Kumar | Clay roofs |
 | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02) | Rob Tuytel | Slate roofs |
 | [Gravel Road](https://polyhaven.com/a/gravel_road) | Amal Kumar | Square and compacted earth |
-| [Cobblestone Floor 05](https://polyhaven.com/a/cobblestone_floor_05) | Rob Tuytel | Cobbled yards |
+| [Cobblestone Floor 05](https://polyhaven.com/a/cobblestone_floor_05) | Rob Tuytel | Cobbled yards and raised pavements |
 | [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | Oak and dark timber |
-| [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) | Rob Tuytel | Rendered walls |
+| [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) | Rob Tuytel | Rendered walls and kerbstone surface detail |
 | [Kloofendal 38d Partly Cloudy](https://polyhaven.com/a/kloofendal_38d_partly_cloudy_puresky) | Greg Zaal, Jarod Guest | Morning |
 | [Qwantani Sunset](https://polyhaven.com/a/qwantani_sunset_puresky) | Greg Zaal, Jarod Guest | Golden Hour |
 | [Belfast Sunset](https://polyhaven.com/a/belfast_sunset_puresky) | Greg Zaal, Dimitrios Savva, Jarod Guest | Gaslight Dusk |
