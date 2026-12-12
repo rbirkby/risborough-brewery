@@ -67,7 +67,7 @@ async function prepareScene() {
   const visibility = optionalAsset('Sky visibility', signal => loadSkyVisibility(renderer, signal));
   loadSky(initAtmo);
 
-  const world = buildReconstruction(scene);
+  const world = await buildReconstruction(scene);
   addLandscape(scene, world.mats);
   const env = createEnvironment(renderer, scene, world.mats, world.allGasLights, world.chimneyTopWorld, quality);
   const [pack, skyAccess] = await Promise.all([scans, visibility, env.setAtmosphere(initAtmo, true)]);

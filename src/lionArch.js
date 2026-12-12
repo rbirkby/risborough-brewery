@@ -1,12 +1,26 @@
 import * as THREE from 'three';
+import { optionalAsset } from './assets.js';
 import {
   createBrickBox,
   createIvyCluster,
   setShadow
 } from './archHelpers.js';
 
-// Sculpted 3D Recumbent Red Terra Cotta Lion Statue (per Sale Catalogue: "figure of a Lion in red terra cotta")
-function createRecumbentLionStatue(mats) {
+// The figure has its own red clay material and baked shading in the carved folds.
+export function loadLionFigure() {
+  return optionalAsset('Terracotta lion', async signal => {
+    const url = new URL('../assets/terracotta-lion.glb', import.meta.url);
+    const [{ GLTFLoader }, response] = await Promise.all([
+      import('three/addons/loaders/GLTFLoader.js'),
+      fetch(url, { signal })
+    ]);
+    if (!response.ok) throw new Error(`Lion model HTTP ${response.status}`);
+    const { scene } = await new GLTFLoader().parseAsync(await response.arrayBuffer(), '');
+    return scene;
+  });
+}
+
+function createRecumbentLionStatue(mats, figure) {
   const lion = new THREE.Group();
   const mat = mats.terracottaLion;
 
@@ -19,8 +33,16 @@ function createRecumbentLionStatue(mats) {
   base2.position.y = 0.16;
   lion.add(base2);
 
-  // Note: Local -Z is FRONT (facing left / WNW towards Market House just like in 015.png!), +Z is REAR
-  const bodyY = 0.21;
+  // The paws rest on the top face of the terracotta plinth and point along local -Z.
+  const sculpture = figure ?? createFallbackLion(mat);
+  sculpture.position.y = 0.21;
+  lion.add(sculpture);
+  return setShadow(lion);
+}
+
+function createFallbackLion(mat) {
+  const lion = new THREE.Group();
+  const bodyY = 0;
 
   // 1. Muscular Hindquarters & Pelvis resting firmly on the plinth
   const haunch = new THREE.Mesh(new THREE.SphereGeometry(0.32, 16, 14), mat);
@@ -143,7 +165,6 @@ function createRecumbentLionStatue(mats) {
   tailTuft.position.set(0.26, bodyY + 0.10, 0.34);
   lion.add(tailTuft);
 
-  setShadow(lion, true, true);
   return lion;
 }
 
@@ -151,7 +172,7 @@ function createRecumbentLionStatue(mats) {
 // Local coordinates:
 //   X = thickness axis (-X faces Market Square, +X enters the Brewery Yard)
 //   Z = width across the archway (-Z toward Brewery House / North, +Z toward Cottage Row / South)
-export function buildLionArchway(mats, colliders) {
+export function buildLionArchway(mats, colliders, figure) {
   const root = new THREE.Group();
   root.name = 'LionBreweryArchway';
 
@@ -386,7 +407,7 @@ export function buildLionArchway(mats, colliders) {
   }
 
   // 5. THE HERO RECUMBENT TERRA COTTA LION STATUE atop the stepped central plinth (facing right / SSE along High Street!)
-  const lion = createRecumbentLionStatue(mats);
+  const lion = createRecumbentLionStatue(mats, figure);
   lion.position.set(0, 6.77, 0);
   lion.rotation.y = Math.PI;
   root.add(lion);

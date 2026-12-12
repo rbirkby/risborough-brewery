@@ -8,7 +8,7 @@ import { SKY_GRID } from '../src/skyVisibility.js';
 const { origin, size, width, depth, height } = SKY_GRID;
 const renderer = new THREE.WebGLRenderer();
 const scene = new THREE.Scene();
-buildReconstruction(scene);
+await buildReconstruction(scene);
 scene.traverse(obj => {
   if (obj.userData.animated || (obj.isMesh && !obj.castShadow)) obj.visible = false;
 });

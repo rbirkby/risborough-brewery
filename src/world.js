@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { createMaterialLibrary } from './textures.js';
 import { ColliderRegistry, stripDetailShadows } from './archHelpers.js';
 import { buildMarketHall } from './marketHall.js';
-import { buildLionArchway } from './lionArch.js';
+import { buildLionArchway, loadLionFigure } from './lionArch.js';
 import { buildBreweryComplex, buildStablesAcrossBackLane } from './breweryComplex.js';
 import { buildMalthouseAndSquare } from './malthouseAndSquare.js';
 import { MARKET_HALL_LAYOUT, BREWERY_LAYOUT, LION_ARCH_LOCAL, breweryLocalToWorld } from './mapLayout.js';
@@ -10,7 +10,8 @@ import { getTerrainHeight } from './terrainData.js';
 import { batchArchitecture } from './batches.js';
 
 // The live renderer and offline sky bake use exactly the same survey geometry.
-export function buildReconstruction(scene) {
+export async function buildReconstruction(scene) {
+  const lionFigure = loadLionFigure();
   // Build Shared Procedural PBR Textures & Materials
   const mats = createMaterialLibrary();
   const colliders = new ColliderRegistry();
@@ -33,7 +34,7 @@ export function buildReconstruction(scene) {
   breweryRoot.rotation.y = BREWERY_LAYOUT.rotY; // +X runs ENE straight down the brewery yard toward Back Lane!
   scene.add(breweryRoot);
 
-  const lionArch = buildLionArchway(mats, colliders);
+  const lionArch = buildLionArchway(mats, colliders, await lionFigure);
   const archWorld = breweryLocalToWorld(LION_ARCH_LOCAL.lx, LION_ARCH_LOCAL.lz);
   lionArch.group.position.set(LION_ARCH_LOCAL.lx, getTerrainHeight(archWorld.x, archWorld.z), LION_ARCH_LOCAL.lz);
   lionArch.group.rotation.y = LION_ARCH_LOCAL.rotY;
