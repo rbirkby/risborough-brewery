@@ -22,19 +22,27 @@ const scans = {
   marketGround:     ['gravel_road',          1.68, 1.68, .76, '#d7e5ff'],
   cobble:           ['cobblestone_floor_05', 1.70, 1.70, .83],
   footpath:         ['cobblestone_floor_05', 1.75, 1.75, .94, '#dce9ff'],
+  gutter:           ['cobblestone_floor_05', 1.75, 1.75, .84, '#c7d3e4'],
   kerb:             ['grey_plaster_02',       1, 1, 1.05, '#deeaff'],
   woodDark:         ['weathered_brown_planks', 1, 1, .42],
   woodOak:          ['weathered_brown_planks', 1, 1, 1.08],
   creamRender:      ['grey_plaster_02',       1, 1, 1.75]
 };
 
-const normalStrength = { gardenLawn: .78, gardenGravel: 1.35, cobble: 1.32, footpath: 1.22, kerb: .87, brickLimewash: .6 };
-const roughnessScale = { cobble: .84, footpath: .88 };
+const normalStrength = { gardenLawn: .78, gardenGravel: 1.35, cobble: 1.32, footpath: 1.22, gutter: 1.38, kerb: .87, brickLimewash: .6 };
+const roughnessScale = { cobble: .84, footpath: .88, gutter: .80 };
 const closeUps = new Set(['brick_wall_006', 'brick_wall_09', 'cobblestone_floor_05', 'gravel_road', 'grass_ground']);
 const assets = new URL('../assets/', import.meta.url);
+// Stream hero Market Square foreground textures first so close-up surfaces upgrade earliest!
+const SCAN_ORDER = [
+  'gravel_road', 'cobblestone_floor_05', 'brick_wall_09', 'brick_wall_006',
+  'clay_roof_tiles', 'grey_plaster_02', 'roof_slates_02', 'factory_brick',
+  'weathered_brown_planks', 'brick_wall_001', 'grass_ground'
+];
+export const SCAN_TEXTURE_COUNT = new Set(Object.values(scans).map(([id]) => id)).size;
 
 // Variants of a scan share one GPU image, even when their UV transforms differ.
-export async function loadScans(renderer, quality) {
+export async function loadScans(renderer, quality, onTexture = null) {
   const results = new Map();
   let loader;
   await optionalAsset('Scanned surfaces', async signal => {
@@ -52,8 +60,12 @@ export async function loadScans(renderer, quality) {
       return new Promise((resolve, reject) => loader.parse(bytes, resolve, reject));
     }
 
-    const names = new Set(Object.values(scans).map(([id]) => id));
-    await Promise.all([...names].map(async id => {
+    const nameSet = new Set(Object.values(scans).map(([id]) => id));
+    const ordered = [
+      ...SCAN_ORDER.filter(id => nameSet.has(id)),
+      ...[...nameSet].filter(id => !SCAN_ORDER.includes(id))
+    ];
+    await Promise.all(ordered.map(async id => {
       // Keep the most detail for surfaces close to the walker.
       const secondary = quality.name === 'photographic' && !closeUps.has(id);
       const colour = secondary ? 1024 : quality.colorSize;
@@ -75,6 +87,7 @@ export async function loadScans(renderer, quality) {
         tex.anisotropy = quality.name === 'mobile' ? 2 : 8;
       }
       results.set(id, pair);
+      if (onTexture) onTexture(id, pair);
     }));
   });
   loader?.dispose();
@@ -126,7 +139,7 @@ const weatherShader = /* glsl */`
     return dot(texture2D(groundMap, uv).rg, vec2(256., 1.)) * 2.55 - 10.;
   }
   float wetness(vec2 p) {
-    return rain * smoothstep(.31, .75, .54 * siteNoise(p * 1.25) +
+    return rain * smoothstep(.46, .79, .54 * siteNoise(p * 1.25) +
       .31 * siteNoise(p * 3.1) + .15 * siteNoise(p * 9.));
   }
 `;
@@ -179,7 +192,7 @@ function shadeSurface(shader, uniforms) {
         #ifdef SITE_FOOTPATH
           // Sloping setts drain towards the road. A thin film catches the light
           // on their worn faces without turning the entire path into a puddle.
-          wet = .14 * rain + .58 * wet;
+          wet = .10 * rain + .50 * wet;
           #ifdef SITE_SCAN
             // Vary the mineral colour at the scale of the individual setts
             // using unwrapped coordinates, so it carries on across repeats.
@@ -189,12 +202,27 @@ function shadeSurface(shader, uniforms) {
             wet *= 1. - .55 * smoothstep(.09, .42, slope);
           #endif
         #endif
+        #ifdef SITE_GUTTER
+          // Shallow dished stone-sett channel: keep individual small granite setts crisp
+          // with a gentle damp sheen along the dish centre (never an opaque mirror!).
+          float dishCenter = 1. - smoothstep(.04, .24, abs(vMapUv.y));
+          wet = .12 * rain + .48 * wet + .14 * rain * dishCenter;
+          #ifdef SITE_SCAN
+            float grain = siteNoise(vMapUv * vec2(7., 8.) - .5) - .5;
+            diffuseColor.rgb *= 1. + vec3(.48, .44, .38) * grain;
+            float slope = length(2. * surface.rg - 1.);
+            wet *= 1. - .52 * smoothstep(.09, .42, slope);
+          #endif
+          diffuseColor.rgb *= .78 + .22 * smoothstep(-.29, -.20, vMapUv.y);
+        #endif
         diffuseColor.rgb *= 1. - .36 * wet;
         roughnessFactor = mix(roughnessFactor, .29, .85 * wet);
-        #ifdef SITE_FOOTPATH
+        #if defined(SITE_FOOTPATH) || defined(SITE_GUTTER)
           // Only the wetter patches collect enough water for reflections.
-          wet *= .62 * smoothstep(.18, .68, wet);
-          diffuseColor.rgb *= .58 + .42 * smoothstep(0., .022, abs(vMapUv.y));
+          wet *= .56 * smoothstep(.18, .70, wet);
+          #ifdef SITE_FOOTPATH
+            diffuseColor.rgb *= .58 + .42 * smoothstep(0., .022, abs(vMapUv.y));
+          #endif
         #endif
       #endif
       #ifdef SITE_KERB
@@ -261,10 +289,20 @@ function shadeSurface(shader, uniforms) {
     `);
 }
 
-export function createSurfaces(scene, mats, skyAccess, wet) {
+function createPlaceholderSkyAccess() {
+  const tex = new THREE.Data3DTexture(new Uint8Array([255]), 1, 1, 1);
+  tex.format = THREE.RedFormat;
+  tex.minFilter = tex.magFilter = THREE.LinearFilter;
+  tex.needsUpdate = true;
+  return tex;
+}
+
+export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = false } = {}) {
+  const hasSkyAO = Boolean(skyAccess || reserveSkyAO);
+  let placeholderSky = !skyAccess && reserveSkyAO ? createPlaceholderSkyAccess() : null;
   const uniforms = {
     groundMap: { value: terrainMap() }, rain: { value: wet ? 1 : 0 },
-    skyAccess: { value: skyAccess }, gridOrigin: { value: SKY_GRID.origin }, gridSize: { value: SKY_GRID.size }
+    skyAccess: { value: skyAccess || placeholderSky }, gridOrigin: { value: SKY_GRID.origin }, gridSize: { value: SKY_GRID.size }
   };
   const sources = new Map();
   for (const key of Object.keys(scans)) {
@@ -279,14 +317,15 @@ export function createSurfaces(scene, mats, skyAccess, wet) {
     if (!mat.isMeshStandardMaterial || mat.transparent) continue;
     const key = mat.userData.finish || sources.get(mat.map?.source);
     if (mat.map?.source === mats.sets.brickSilverGrey.map.source) mat.defines.SITE_MASONRY = 1;
-    if (!key && !skyAccess && !mat.defines.SITE_GRASS && !mat.defines.SITE_MASONRY && !mat.defines.SITE_WATER) continue;
-    if (skyAccess) mat.defines.SITE_AO = 1;
+    if (!key && !hasSkyAO && !mat.defines.SITE_GRASS && !mat.defines.SITE_MASONRY && !mat.defines.SITE_WATER) continue;
+    if (hasSkyAO) mat.defines.SITE_AO = 1;
     mat.onBeforeCompile = shader => shadeSurface(shader, uniforms);
     if (!key) continue;
     if (key.startsWith('brick') || key === 'creamRender') mat.defines.SITE_MASONRY = 1;
     if (key === 'footpath') mat.defines.SITE_FOOTPATH = 1;
+    if (key === 'gutter') mat.defines.SITE_GUTTER = 1;
     if (key === 'kerb') mat.defines.SITE_KERB = 1;
-    if ((key === 'marketGround' || key === 'cobble' || key === 'footpath') && !mat.defines.SITE_APRON && !mat.defines.SITE_SHELTERED) mat.defines.SITE_PAVING = 1;
+    if ((key === 'marketGround' || key === 'cobble' || key === 'footpath' || key === 'gutter') && !mat.defines.SITE_APRON && !mat.defines.SITE_SHELTERED) mat.defines.SITE_PAVING = 1;
     slots.push({ mat, key, base: mat.map, color: mat.color.clone() });
   }
 
@@ -320,5 +359,15 @@ export function createSurfaces(scene, mats, skyAccess, wet) {
       mat.needsUpdate = true;
     }
   }
-  return { apply, uniforms };
+
+  function setSkyAccess(nextTex) {
+    if (!nextTex) return;
+    uniforms.skyAccess.value = nextTex;
+    if (placeholderSky) {
+      placeholderSky.dispose();
+      placeholderSky = null;
+    }
+  }
+
+  return { apply, setSkyAccess, uniforms };
 }

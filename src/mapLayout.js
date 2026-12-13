@@ -574,6 +574,18 @@ export const CHURCH_END_ALLEY = [
   [endX, endZ], churchEndTudor.polyWorld[0], forecourtCorner, [-81.35, 34.45]
 ];
 
+// East's Yard — cobbled coal & garden-sundries yard to the left (SE) of Timothy East Ltd,
+// between Vine House's west wall and Timothy East's flank, extending cleanly behind the iron yard gates!
+export const EASTS_YARD = [
+  [-81.35, 34.45],
+  [-74.79, 34.29],
+  vineOutline[0],
+  [-78.50, 48.80],
+  timothyEast.polyWorld[1],
+  timothyEast.polyWorld[0],
+  timothyEast.polyWorld[3]
+];
+
 export const SQUARE_BUILDINGS = {
   // NW Market Square frontage (Duke St corner SW to Church Street) — exact live OSM footprints & angles!
   bank: { x: -1.940, z: -20.594, rotY: 0.7665, w: 12.406, d: 6.440 },
@@ -656,31 +668,43 @@ export const SQUARE_BUILDINGS = {
 export const ROAD_POLYGONS_PX = {
   // Continuous road network: Market Square + Duke Street + High Street + Church End
   mainRoads: [
-    // Duke Street West curb heading South -> NW Market Square curb (wrapping cleanly into Stratfords P courtyard!) -> Church Street North
-    [448, -20],
+    // Duke Street West building line heading South (extended all the way past north end of Duke St to z = -98m!)
+    [399, -122],
+    [418, -48],
+    [453, 87],
     [469, 164],
     [401, 228],
     [360, 265],
     [386, 285],
     [343, 327],
     [263, 354],
-    [70, 374],
-    // Church Street South curb heading East -> South Market Square curb (Town Farm / Whiteleaf / Fish & Chips / High St West)
-    [70, 400],
-    [246, 390],
+    [181, 358],
+    [113, 359],
+    [11, 362],
+    // Church Street South curb heading East -> past Tudor Cottage, Timothy East, Vine House & CE-S-West -> South Market Square
+    [11, 389],
+    [91, 385],
+    [109, 401],
+    [157, 398],
+    [158, 386],
+    [217, 380],
+    [218, 406],
+    [246, 397],
     [320, 372],
     [370, 358],
     [457, 355],
     [502, 368],
     [588, 466],
-    // Across High Street to East curb heading North -> Lion Arch -> Duke Street East curb
+    // Across High Street to East curb heading North -> Lion Arch -> Duke Street East building line (all the way to z = -98m!)
     [662, 422],
     [612, 354],
     [564, 282],
     [527, 220],
     [514, 192],
-    [504, 100],
-    [496, -20]
+    [496, 141],
+    [483, 44],
+    [462, -63],
+    [450, -122]
   ],
   // Back Lane — aligned 1:1 flush between Lot One (Beer Store & Fermenting/Tun) and Lot Two (Stables, Men's Room & Curved Yard Wall)!
   backLane: [
@@ -798,16 +822,9 @@ export const PAVEMENT_RIBBONS = [
   {
     name: 'VineHouseWrap',
     width: 1.10,
+    // Historically the raised pavement ends cleanly at the west end of Vine House (no pavement around Timothy East or Church End Tudor!)
     pts: [vineOutline[3], vineOutline[4], vineOutline[5]],
     radii: [1.35]
-  },
-  {
-    name: 'ChurchStSFar',
-    width: 1.25,
-    pts: [
-      [-74.79, 34.29], forecourtCorner, churchEndTudor.polyWorld[3]
-    ],
-    radii: [1.4]
   }
 ];
 

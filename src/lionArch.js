@@ -34,9 +34,14 @@ function createRecumbentLionStatue(mats, figure) {
   lion.add(base2);
 
   // The paws rest on the top face of the terracotta plinth and point along local -Z.
+  // Dedicated pivot (marked animated so batchArchitecture leaves it swappable for async GLB upgrades!)
+  const mount = new THREE.Group();
+  mount.position.y = 0.21;
+  mount.userData.animated = true;
   const sculpture = figure ?? createFallbackLion(mat);
-  sculpture.position.y = 0.21;
-  lion.add(sculpture);
+  mount.add(sculpture);
+  lion.add(mount);
+  lion.userData.sculptureMount = mount;
   return setShadow(lion);
 }
 
@@ -540,6 +545,13 @@ export function buildLionArchway(mats, colliders, figure) {
 
   return {
     group: root,
+    setFigure: (nextFigure) => {
+      const mount = lion.userData.sculptureMount;
+      if (!mount || !nextFigure) return;
+      while (mount.children.length) mount.remove(mount.children[0]);
+      setShadow(nextFigure, true, true);
+      mount.add(nextFigure);
+    },
     toggleGates: () => {
       gatesOpen = !gatesOpen;
       return gatesOpen;

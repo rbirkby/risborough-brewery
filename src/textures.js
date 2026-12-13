@@ -3108,6 +3108,19 @@ export function createMaterialLibrary() {
       bumpScale: 0.012,
       roughness: 0.86
     }),
+    roadGutter: new THREE.MeshStandardMaterial({
+      name: 'Roadside gutter setts',
+      userData: { finish: 'gutter' },
+      map: cobble.map,
+      bumpMap: cobble.bumpMap,
+      bumpScale: 0.036,
+      roughnessMap: cobble.roughnessMap,
+      roughness: 0.84,
+      color: new THREE.Color('#b6b2a8'),
+      polygonOffset: true,
+      polygonOffsetFactor: -5,
+      polygonOffsetUnits: -5
+    }),
 
     // Shared standard materials
     brickRed: makeScaledBrick(brickRed, 2, 2),
@@ -3449,47 +3462,75 @@ export function createMaterialLibrary() {
       ctx.fillStyle = '#252321';
       ctx.fillRect(0, H - 92, W, 92);
 
-      // Upper iconic painted signage band (y = 32 .. 425)
-      ctx.fillStyle = '#222426';
+      // Helper: signwriter full-width justified lettering spanning edge-to-edge across the gable wall!
+      const drawFullWidthLine = (text, xLeft, xRight, y, font, color = '#1f2123') => {
+        ctx.save();
+        ctx.font = font;
+        ctx.fillStyle = color;
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        const targetW = xRight - xLeft;
+        const chars = [...text];
+        const charWidths = chars.map((ch) => ctx.measureText(ch).width);
+        const natW = charWidths.reduce((a, b) => a + b, 0);
+        if (natW >= targetW) {
+          ctx.translate(xLeft, y);
+          ctx.scale(targetW / natW, 1);
+          ctx.fillText(text, 0, 0);
+        } else {
+          // Distribute extra width cleanly across spaces & letter tracking (matching hand-painted signwriting)
+          const extra = targetW - natW;
+          const spaceCount = chars.filter((ch) => ch === ' ').length;
+          const gapCount = Math.max(1, chars.length - 1);
+          const spaceExtra = spaceCount > 0 ? (extra * 0.52) / spaceCount : 0;
+          const trackExtra = (extra * (spaceCount > 0 ? 0.48 : 1.0)) / gapCount;
+          let cx = xLeft;
+          for (let i = 0; i < chars.length; i++) {
+            ctx.fillText(chars[i], cx, y);
+            cx += charWidths[i] + trackExtra + (chars[i] === ' ' ? spaceExtra : 0);
+          }
+        }
+        ctx.restore();
+      };
+
+      // Top eaves painted border rule spanning full gable width
+      ctx.fillStyle = 'rgba(38,40,42,0.58)';
+      ctx.fillRect(16, 22, W - 32, 4);
+
+      // Line 1: Bold serif "TIMOTHY EAST" stretched across full gable width + small "LTD" tucked at right edge
+      drawFullWidthLine('TIMOTHY EAST', 34, 904, 96, 'bold 96px Georgia, "Times New Roman", serif', '#1e2022');
       ctx.textAlign = 'left';
       ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#242628';
+      ctx.font = 'bold 28px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillText('LTD', 918, 114);
 
-      // Line 1: Bold serif "TIMOTHY EAST" + small "LTD"
-      ctx.font = 'bold 92px Georgia, "Times New Roman", serif';
-      ctx.fillText('TIMOTHY EAST', 48, 108);
-      ctx.font = 'bold 26px "Helvetica Neue", Arial, sans-serif';
-      ctx.fillText('LTD', 892, 120);
+      // Small sub-header "DISTRIBUTORS OF" left-aligned under TIMOTHY
+      ctx.font = 'bold 25px "Helvetica Neue", Arial, sans-serif';
+      ctx.fillStyle = '#323436';
+      ctx.fillText('DISTRIBUTORS  OF', 42, 168);
 
-      // Small sub-header "DISTRIBUTORS OF"
-      ctx.font = 'bold 24px "Helvetica Neue", Arial, sans-serif';
-      ctx.fillStyle = '#36383a';
-      ctx.fillText('DISTRIBUTORS  OF', 54, 178);
+      // Lines 3–5: Bold hand-painted signwriter block capitals spanning edge-to-edge across the entire gable wall!
+      drawFullWidthLine('COAL, COKE, SALT,', 38, 986, 236, 'bold 76px "Helvetica Neue", Arial, Helvetica, sans-serif');
+      drawFullWidthLine('FERTILIZERS, SEED &', 38, 986, 316, 'bold 70px "Helvetica Neue", Arial, Helvetica, sans-serif');
+      drawFullWidthLine('GARDEN SUNDRIES', 38, 986, 394, 'bold 74px "Helvetica Neue", Arial, Helvetica, sans-serif');
 
-      // Bold dark grotesque lines: COAL, COKE, SALT / FERTILIZERS, SEED & / GARDEN SUNDRIES
-      ctx.fillStyle = '#222426';
-      ctx.font = 'bold 62px "Helvetica Neue", Arial, Helvetica, sans-serif';
-      ctx.fillText('COAL, COKE, SALT,', 52, 240);
-      ctx.font = 'bold 58px "Helvetica Neue", Arial, Helvetica, sans-serif';
-      ctx.fillText('FERTILIZERS, SEED &', 52, 312);
-      ctx.font = 'bold 58px "Helvetica Neue", Arial, Helvetica, sans-serif';
-      ctx.fillText('GARDEN SUNDRIES', 52, 382);
-
-      // Thin horizontal painted rule below the main lettering
-      ctx.fillStyle = 'rgba(42,44,46,0.65)';
-      ctx.fillRect(28, 424, W - 56, 4);
+      // Horizontal painted brick string-course rule below the main lettering
+      ctx.fillStyle = 'rgba(42,44,46,0.68)';
+      ctx.fillRect(16, 442, W - 32, 5);
 
       // Tiny "OFFICE & YARD" hint above the left ground-floor window
       ctx.font = 'bold 18px "Helvetica Neue", Arial, sans-serif';
       ctx.fillStyle = '#3c3e40';
-      ctx.fillText('OFFICE & YARD', 54, 456);
+      ctx.fillText('OFFICE & YARD', 46, 474);
 
       // Lower-right charming cursive script "The / Garden / Shop" right beside the window!
       ctx.textAlign = 'center';
       ctx.fillStyle = '#26282a';
       ctx.font = 'italic 54px Georgia, "Times New Roman", serif';
-      ctx.fillText('The', 815, 518);
-      ctx.fillText('Garden', 815, 574);
-      ctx.fillText('Shop', 815, 630);
+      ctx.fillText('The', 815, 534);
+      ctx.fillText('Garden', 815, 590);
+      ctx.fillText('Shop', 815, 646);
 
       // Subtle painted-brick weathering & limewash wear over the signage so mortar lines subtly break through lettering
       for (let row = 0; row < Math.ceil(H / courseH); row++) {

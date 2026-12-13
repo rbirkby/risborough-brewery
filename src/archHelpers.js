@@ -1472,6 +1472,7 @@ export function subdivideAndDrapeShapeGeo(shape, heightFn, maxEdge = 3.5, uvScal
   const base = new THREE.ShapeGeometry(shape);
   const bPos = base.attributes.position;
   const bIdx = base.index;
+  const isEdgeFn = typeof maxEdge === 'function';
 
   const tris = [];
   const pushTri = (a, b, c, depth) => {
@@ -1479,7 +1480,10 @@ export function subdivideAndDrapeShapeGeo(shape, heightFn, maxEdge = 3.5, uvScal
     const dBC = Math.hypot(c[0] - b[0], c[1] - b[1]);
     const dCA = Math.hypot(a[0] - c[0], a[1] - c[1]);
     const longest = Math.max(dAB, dBC, dCA);
-    if (longest <= maxEdge || depth >= 7) {
+    const limit = isEdgeFn
+      ? maxEdge((a[0] + b[0] + c[0]) / 3, -(a[1] + b[1] + c[1]) / 3, longest)
+      : maxEdge;
+    if (longest <= limit || depth >= 18) {
       tris.push(a, b, c);
       return;
     }

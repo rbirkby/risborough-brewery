@@ -21,10 +21,12 @@ import {
 import {
   mapToWorld,
   osmToWorld,
+  MARKET_HALL_LAYOUT,
   MALTHOUSE_LAYOUT,
   SQUARE_BUILDINGS,
   OSM_MARKET_REAR_POLYS,
   CHURCH_END_ALLEY,
+  EASTS_YARD,
   ROAD_POLYGONS_PX,
   SIDEWALKS,
   PAVEMENT_RIBBONS,
@@ -613,20 +615,20 @@ function buildMalthouse(mats) {
   mDoor.position.set(hallW / 2 + 0.03, 0, 4.2);
   hallGroup.add(mDoor);
 
-  // Cobblestone malthouse courtyard apron (draped smoothly onto real sloping terrain so it never floats!)
-  const mYardMat = mats.makeTiledMat(mats.sets.cobble, 6, 9, 0.82, 0.05).clone();
+  // Cobblestone malthouse courtyard apron (narrowed cleanly north of Church Street so the road surface runs uninterrupted!)
+  const mYardMat = mats.makeTiledMat(mats.sets.cobble, 4.1, 8.1, 0.82, 0.05).clone();
   mYardMat.polygonOffset = true;
   mYardMat.polygonOffsetFactor = -5;
   mYardMat.polygonOffsetUnits = -5;
   const hc = Math.cos(MALTHOUSE_LAYOUT.rotY);
   const hs = Math.sin(MALTHOUSE_LAYOUT.rotY);
-  const mYardGeo = createTerrainPlaneGeometry(24, 34, 16, 22, (lx, lz) => {
+  const mYardGeo = createTerrainPlaneGeometry(16.4, 30.5, 12, 20, (lx, lz) => {
     const wx = MALTHOUSE_LAYOUT.x + lx * hc + lz * hs;
     const wz = MALTHOUSE_LAYOUT.z - lx * hs + lz * hc;
     return getTerrainHeight(wx, wz) - hallGroundY + 0.035;
-  }, 5, 0);
+  }, 0.7, -0.75);
   const mYard = new THREE.Mesh(mYardGeo, mYardMat);
-  mYard.position.set(5, 0, 0);
+  mYard.position.set(0.7, 0, -0.75);
   mYard.receiveShadow = true;
   hallGroup.add(mYard);
 
@@ -7338,9 +7340,19 @@ function addChurchEndTimothyEastPair(root, mats) {
     const geo = subdivideAndDrapeShapeGeo(shape, (x, z) => getTerrainHeight(x, z) + 0.045, 0.8, 0.38);
     const alleyMat = mats.makeTiledMat(mats.sets.cobble, 1, 1, 0.88, 0.065).clone();
     alleyMat.color = new THREE.Color('#c8bea8');
+    alleyMat.polygonOffset = true;
+    alleyMat.polygonOffsetFactor = -4;
+    alleyMat.polygonOffsetUnits = -4;
     const alley = new THREE.Mesh(geo, alleyMat);
     alley.receiveShadow = true;
     root.add(alley);
+
+    // East's Yard — cobbled yard to the left (SE) of Timothy East Ltd, running from Church St through the iron gates!
+    const yardShape = new THREE.Shape(EASTS_YARD.map(([x, z]) => new THREE.Vector2(x, -z)));
+    const yardGeo = subdivideAndDrapeShapeGeo(yardShape, (x, z) => getTerrainHeight(x, z) + 0.045, 0.9, 0.38);
+    const eastsYard = new THREE.Mesh(yardGeo, alleyMat);
+    eastsYard.receiveShadow = true;
+    root.add(eastsYard);
 
     const [x, z] = tudor.polyWorld[0];
     const c = Math.cos(tudor.rotY), s = Math.sin(tudor.rotY);
@@ -7768,7 +7780,7 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
 }
 
 // Helper to build a terrain-conforming subdivided 3D polygon from OS map pixel vertices
-function buildMapPolygonMesh(ptsPx, material, yOffset = 0, maxEdge = 3.5) {
+function buildMapPolygonMesh(ptsPx, material, yOffset = 0, maxEdge = 3.5, extraYFn = null) {
   const shape = new THREE.Shape();
   ptsPx.forEach(([px, py], idx) => {
     const w = mapToWorld(px, py);
@@ -7776,7 +7788,12 @@ function buildMapPolygonMesh(ptsPx, material, yOffset = 0, maxEdge = 3.5) {
     else shape.lineTo(w.x, -w.z);
   });
   shape.closePath();
-  const geo = subdivideAndDrapeShapeGeo(shape, (wx, wz) => getTerrainHeight(wx, wz) + yOffset, maxEdge, 1.0);
+  const geo = subdivideAndDrapeShapeGeo(
+    shape,
+    (wx, wz) => getTerrainHeight(wx, wz) + yOffset + (extraYFn ? extraYFn(wx, wz) : 0),
+    maxEdge,
+    1.0
+  );
   const mesh = new THREE.Mesh(geo, material);
   mesh.receiveShadow = true;
   return mesh;
@@ -7832,19 +7849,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
     root.add(buildMapPolygonMesh(gp.pts, gMat, -0.035));
   }
 
-  // Unpaved Edwardian Country Dirt Roads: Market Square, Duke Street, High Street & Church Street
-  const roadMat = mats.makeTiledMat(mats.sets.marketGround, 0.24, 0.24, 0.93, 0.045).clone();
-  roadMat.polygonOffset = true;
-  roadMat.polygonOffsetFactor = -3;
-  roadMat.polygonOffsetUnits = -3;
-  root.add(buildMapPolygonMesh(ROAD_POLYGONS_PX.mainRoads, roadMat, 0.0, 2.8));
-
-  // Back Lane (warm compacted ochre earth lane along the rear of the Brewery & burgage gardens)
-  const backLaneMat = roadMat.clone();
-  backLaneMat.color = new THREE.Color('#c8ae86');
-  backLaneMat.polygonOffsetFactor = -4;
-  backLaneMat.polygonOffsetUnits = -4;
-  root.add(buildMapPolygonMesh(ROAD_POLYGONS_PX.backLane, backLaneMat, 0.014, 2.8));
+  // Road polygons (mainRoads & backLane) are built right after PAVEMENT_RIBBONS below so their
+  // smooth parabolic camber and 40cm roadside gutter bed depression align seamlessly to every kerb!
 
   // Low brick boundary walls dividing the long High Street burgage gardens (439, 436, 434) stepped smoothly along terrain slope!
   const burgageWallSpecs = [
@@ -7929,6 +7935,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
   // A repeat covers 14 rows on the fallback map, or 8 on the scan at 1.75x.
   const pavementRepeat = 14 * 0.16;
+  const gutterRepeat = 1.28; // smaller granite/flint stone setts (~9-10cm) laid cleanly along the 40cm dished gutter!
+  const allKerbSegs = [];
   const createCurvedPavementRibbon = (ribbon) => {
     const H_curb = 0.10;
     const kerbWidth = 0.18;
@@ -8162,11 +8170,269 @@ export function buildMalthouseAndSquare(mats, colliders) {
     sideMesh.receiveShadow = true;
     group.add(sideMesh);
 
+    // 40cm wide small-stone-sett roadside gutter with true recessed shallow concave dish profile for rain run-off!
+    // Outer edge (s = 0.40m) sits at 0.000m — 100% FLUSH with the cambered road surface (which starts right at s = 0.40m!).
+    const outerGutterPts = [];
+    {
+      const gPos = [];
+      const gUvs = [];
+      const gIdx = [];
+      // Smooth 7-station concave dish across 0.40m width:
+      // 0.004m against granite kerb -> -0.024m recessed concave dish invert -> 0.000m FLUSH with road at s = 0.40m!
+      const dishProfile = [
+        [-0.015,  0.004], // tucked cleanly into the granite kerb face (9.6cm below 10cm kerb top)
+        [ 0.060, -0.010], // inner concave shoulder
+        [ 0.140, -0.020], // inner dish curve
+        [ 0.200, -0.024], // center invert of 40cm recessed shallow dish (2.4cm deep channel, 12.4cm below kerb top!)
+        [ 0.260, -0.020], // outer dish curve
+        [ 0.340, -0.010], // outer concave shoulder
+        [ 0.400,  0.000]  // outer edge of gutter cobbles — 100% FLUSH with the road surface!
+      ];
+      const nDish = dishProfile.length;
+      const rowNorms = [];
+      for (let j = 0; j < rows.length; j++) {
+        const pPrev = rows[Math.max(0, j - 1)].outer;
+        const pNext = rows[Math.min(rows.length - 1, j + 1)].outer;
+        const tx = pNext.x - pPrev.x, tz = pNext.z - pPrev.z;
+        const tl = Math.hypot(tx, tz) || 1;
+        rowNorms.push([-tz / tl, tx / tl]);
+      }
+
+      // Record kerb segments (with outward road normal) so mainRoads camber rises cleanly from s = 0.40m!
+      for (let j = 0; j < rows.length - 1; j++) {
+        const a = rows[j].outer, b = rows[j + 1].outer;
+        const dx = b.x - a.x, dz = b.z - a.z;
+        const l = Math.hypot(dx, dz);
+        if (l < 0.02) continue;
+        allKerbSegs.push({
+          ax: a.x, az: a.z, bx: b.x, bz: b.z,
+          nx: -dz / l, nz: dx / l,
+          endFade: Math.min(1, Math.max(rows[j].across, rows[j + 1].across) / 0.25)
+        });
+      }
+
+      // Build smooth concave dish surface & record exact s = 0.40m outer edge for the flush road polygon!
+      for (let j = 0; j < rows.length; j++) {
+        const row = rows[j];
+        const [nx, nz] = rowNorms[j];
+        const fade = Math.min(1, row.across / 0.25); // tapers dish cleanly as kerb return meets building wall
+        const u = row.run / gutterRepeat;
+        for (let k = 0; k < nDish; k++) {
+          const [sRaw, dyRaw] = dishProfile[k];
+          const s = sRaw * (0.25 + 0.75 * fade);
+          const wx = row.outer.x + nx * s;
+          const wz = row.outer.z + nz * s;
+          const wy = getTerrainHeight(wx, wz) + dyRaw * fade;
+          gPos.push(wx, wy, wz);
+          // Center v = 0 right along the dish invert (s = 0.20m)
+          gUvs.push(u, (sRaw - 0.20) / gutterRepeat);
+          if (k === nDish - 1) outerGutterPts.push([wx, wz]);
+        }
+        if (j > 0) {
+          const base0 = (j - 1) * nDish;
+          const base1 = j * nDish;
+          for (let k = 0; k < nDish - 1; k++) {
+            const a0 = base0 + k, a1 = base0 + k + 1;
+            const b0 = base1 + k, b1 = base1 + k + 1;
+            gIdx.push(a0, a1, b1, a0, b1, b0);
+          }
+        }
+      }
+
+      // Tiny hidden 3cm under-lip tab tucked strictly beneath the flush road edge (prevents any 1px raster seam!)
+      const skirtStart = gPos.length / 3;
+      for (let j = 0; j < rows.length; j++) {
+        const row = rows[j];
+        const [nx, nz] = rowNorms[j];
+        const fade = Math.min(1, row.across / 0.25);
+        const u = row.run / gutterRepeat;
+        const sTop = 0.400 * (0.25 + 0.75 * fade);
+        const sBot = 0.435 * (0.25 + 0.75 * fade);
+        const x0 = row.outer.x + nx * sTop, z0 = row.outer.z + nz * sTop;
+        const x1 = row.outer.x + nx * sBot, z1 = row.outer.z + nz * sBot;
+        gPos.push(x0, getTerrainHeight(x0, z0), z0);
+        gUvs.push(u, 0.20 / gutterRepeat);
+        gPos.push(x1, getTerrainHeight(x1, z1) - 0.008, z1);
+        gUvs.push(u, 0.23 / gutterRepeat);
+        if (j > 0) {
+          const a0 = skirtStart + (j - 1) * 2, a1 = a0 + 1;
+          const b0 = skirtStart + j * 2, b1 = b0 + 1;
+          gIdx.push(a0, a1, b1, a0, b1, b0);
+        }
+      }
+
+      const gutterGeo = new THREE.BufferGeometry();
+      gutterGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+      gutterGeo.setAttribute('uv', new THREE.Float32BufferAttribute(gUvs, 2));
+      gutterGeo.setIndex(gIdx);
+      gutterGeo.computeVertexNormals();
+      const gutterMesh = new THREE.Mesh(gutterGeo, mats.roadGutter);
+      gutterMesh.receiveShadow = true;
+      group.add(gutterMesh);
+    }
+
+    group.userData.outerGutterPts = outerGutterPts;
     return group;
   };
 
+  const gutterByRibbon = new Map();
   for (const ribbon of PAVEMENT_RIBBONS) {
-    root.add(createCurvedPavementRibbon(ribbon));
+    const ribGroup = createCurvedPavementRibbon(ribbon);
+    gutterByRibbon.set(ribbon.name, ribGroup.userData.outerGutterPts);
+    root.add(ribGroup);
+  }
+
+  // Unpaved Edwardian Country Dirt Roads with subtle parabolic road camber (+9.5cm crown draining cleanly
+  // to 0.000m FLUSH with the outer edge of every 40cm dished stone-sett gutter — road stops cleanly at s = 0.40m!).
+  {
+    const distToSegInfo = (px, pz, seg) => {
+      const dx = seg.bx - seg.ax, dz = seg.bz - seg.az;
+      const lenSq = dx * dx + dz * dz || 1;
+      const t = Math.max(0, Math.min(1, ((px - seg.ax) * dx + (pz - seg.az) * dz) / lenSq));
+      const cx = seg.ax + t * dx, cz = seg.az + t * dz;
+      const rx = px - cx, rz = pz - cz;
+      return { dist: Math.hypot(rx, rz), signedOut: rx * seg.nx + rz * seg.nz };
+    };
+
+    // Stitch the exact gutter-flush road perimeter from the 6 outer gutter polylines + uncurbed road stretches!
+    const segInter2D = (a, b, c, d) => {
+      const rx = b[0] - a[0], rz = b[1] - a[1];
+      const sx = d[0] - c[0], sz = d[1] - c[1];
+      const den = rx * sz - rz * sx;
+      if (Math.abs(den) < 1e-9) return null;
+      const qpx = c[0] - a[0], qpz = c[1] - a[1];
+      const t = (qpx * sz - qpz * sx) / den;
+      const u = (qpx * rz - qpz * rx) / den;
+      if (t >= 0 && t <= 1 && u >= 0 && u <= 1) return [a[0] + t * rx, a[1] + t * rz];
+      return null;
+    };
+
+    const rawRoadLoop = [
+      [-10.4, -98.0],
+      ...(gutterByRibbon.get('NW_MarketSq_to_DukeStW') || []).slice().reverse(),
+      [-12.5, -8.7], [-22.9, 0.8], [-16.3, 5.9], [-27.3, 16.6],
+      [-47.7, 23.5], [-68.6, 24.5], [-85.9, 24.7], [-112.0, 25.5],
+      [-112.0, 32.4], [-91.5, 31.4], [-89.50, 30.32], [-86.89, 34.64], [-81.35, 34.45], [-74.79, 34.29],
+      ...(gutterByRibbon.get('VineHouseWrap') || []).slice().reverse(),
+      ...(gutterByRibbon.get('HighStW_to_SouthSquare_to_ChurchStS') || []).slice().reverse(),
+      [35.2, 52.0], [54.1, 40.8],
+      ...(gutterByRibbon.get('LionArchSouth_to_HighStE') || []).slice().reverse(),
+      ...(gutterByRibbon.get('DukeStE_to_LionArchNorth') || []).slice().reverse(),
+      [-2.3, -98.0]
+    ];
+    const mainRoadWorldLoop = [rawRoadLoop[0]];
+    for (let i = 1; i < rawRoadLoop.length; i++) {
+      const prev = mainRoadWorldLoop[mainRoadWorldLoop.length - 1];
+      if (Math.hypot(rawRoadLoop[i][0] - prev[0], rawRoadLoop[i][1] - prev[1]) > 0.06) {
+        mainRoadWorldLoop.push(rawRoadLoop[i]);
+      }
+    }
+    // Cleanly trim any local pinched bends or inner-corner ribbon crossings so the flush road polygon has 0 self-intersections
+    let depinched = true;
+    while (depinched) {
+      depinched = false;
+      for (let i = 0; i < mainRoadWorldLoop.length && !depinched; i++) {
+        const a = mainRoadWorldLoop[i], b = mainRoadWorldLoop[(i + 1) % mainRoadWorldLoop.length];
+        const maxJ = Math.min(mainRoadWorldLoop.length - 1, i + 45);
+        for (let j = i + 2; j <= maxJ; j++) {
+          if (i === 0 && j === mainRoadWorldLoop.length - 1) continue;
+          const c = mainRoadWorldLoop[j], d = mainRoadWorldLoop[(j + 1) % mainRoadWorldLoop.length];
+          const hit = segInter2D(a, b, c, d);
+          if (hit) {
+            mainRoadWorldLoop.splice(i + 1, j - i, hit);
+            depinched = true;
+            break;
+          }
+        }
+      }
+    }
+
+    // Build side-boundary segments of the stitched road loop (skipping the 3 open map-edge end-caps)
+    const isMainOpenEndCap = (a, b) => (
+      (a[0] < -105 && b[0] < -105) ||                             // Church St far west limit
+      (a[1] < -90 && b[1] < -90) ||                               // Duke St far north limit
+      (a[0] > 30 && a[1] > 38 && b[0] > 30 && b[1] > 38)          // High St far SE limit
+    );
+    const mainBoundarySegs = [];
+    for (let i = 0; i < mainRoadWorldLoop.length; i++) {
+      const a = mainRoadWorldLoop[i], b = mainRoadWorldLoop[(i + 1) % mainRoadWorldLoop.length];
+      if (isMainOpenEndCap(a, b)) continue;
+      mainBoundarySegs.push({ ax: a[0], az: a[1], bx: b[0], bz: b[1], nx: 0, nz: 0 });
+    }
+
+    // Market House veranda footprint (taper camber cleanly to 0 at the cobbled apron perimeter!)
+    const mh = MARKET_HALL_LAYOUT;
+    const mhCos = Math.cos(mh.rotY), mhSin = Math.sin(mh.rotY);
+    const mhHalfW = 6.15, mhHalfD = 5.25;
+
+    const mainRoadCamberY = (wx, wz) => {
+      // Distance to nearest road boundary (the flush s = 0.40m gutter edge OR uncurbed street edge!)
+      let minEdgeDist = Infinity;
+      for (let i = 0; i < mainBoundarySegs.length; i++) {
+        const s = mainBoundarySegs[i];
+        if (Math.abs(wx - s.ax) > minEdgeDist + 2.5 && Math.abs(wx - s.bx) > minEdgeDist + 2.5) continue;
+        if (Math.abs(wz - s.az) > minEdgeDist + 2.5 && Math.abs(wz - s.bz) > minEdgeDist + 2.5) continue;
+        const info = distToSegInfo(wx, wz, s);
+        if (info.dist < minEdgeDist) minEdgeDist = info.dist;
+      }
+
+      // Distance outside Market House cobbled apron
+      const mdx = wx - mh.x, mdz = wz - mh.z;
+      const mlx = mdx * mhCos - mdz * mhSin;
+      const mlz = mdx * mhSin + mdz * mhCos;
+      const qx = Math.abs(mlx) - mhHalfW;
+      const qz = Math.abs(mlz) - mhHalfD;
+      const dMH = Math.hypot(Math.max(0, qx), Math.max(0, qz));
+
+      const dEdge = Math.min(minEdgeDist, dMH);
+      // 0.000m right along every flush gutter edge (dEdge = 0), rising smoothly in a parabolic crown to +9.5cm!
+      const u = Math.min(1, dEdge / 3.8);
+      return 0.095 * (1 - (1 - u) * (1 - u));
+    };
+
+    const roadMat = mats.makeTiledMat(mats.sets.marketGround, 0.24, 0.24, 0.93, 0.045).clone();
+    roadMat.polygonOffset = true;
+    roadMat.polygonOffsetFactor = -3;
+    roadMat.polygonOffsetUnits = -3;
+    const mainRoadShape = new THREE.Shape();
+    mainRoadWorldLoop.forEach(([wx, wz], idx) => {
+      if (idx === 0) mainRoadShape.moveTo(wx, -wz);
+      else mainRoadShape.lineTo(wx, -wz);
+    });
+    mainRoadShape.closePath();
+    const mainRoadGeo = subdivideAndDrapeShapeGeo(
+      mainRoadShape,
+      (wx, wz) => getTerrainHeight(wx, wz) + mainRoadCamberY(wx, wz),
+      1.6,
+      1.0
+    );
+    const mainRoadMesh = new THREE.Mesh(mainRoadGeo, roadMat);
+    mainRoadMesh.receiveShadow = true;
+    root.add(mainRoadMesh);
+
+    // Back Lane with subtle parabolic camber (+7.5cm crown draining toward both edges)
+    const laneWorldPts = ROAD_POLYGONS_PX.backLane.map(([px, py]) => mapToWorld(px, py));
+    const laneOpenEndCaps = new Set([4, 9]);
+    const laneSideSegs = [];
+    for (let i = 0; i < laneWorldPts.length; i++) {
+      if (laneOpenEndCaps.has(i)) continue;
+      const a = laneWorldPts[i], b = laneWorldPts[(i + 1) % laneWorldPts.length];
+      laneSideSegs.push({ ax: a.x, az: a.z, bx: b.x, bz: b.z, nx: 0, nz: 0 });
+    }
+    const backLaneCamberY = (wx, wz) => {
+      let dMin = Infinity;
+      for (let i = 0; i < laneSideSegs.length; i++) {
+        const info = distToSegInfo(wx, wz, laneSideSegs[i]);
+        if (info.dist < dMin) dMin = info.dist;
+      }
+      const u = Math.min(1, dMin / 3.0);
+      return 0.075 * (1 - (1 - u) * (1 - u));
+    };
+    const backLaneMat = roadMat.clone();
+    backLaneMat.color = new THREE.Color('#c8ae86');
+    backLaneMat.polygonOffsetFactor = -4;
+    backLaneMat.polygonOffsetUnits = -4;
+    root.add(buildMapPolygonMesh(ROAD_POLYGONS_PX.backLane, backLaneMat, 0.014, 1.4, backLaneCamberY));
   }
 
   // Flush terrain-draped cobbled forecourt apron sloping gently down from Brewery Cottages wall to High St East pavement

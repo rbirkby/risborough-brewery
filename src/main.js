@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { optionalAsset } from './assets.js';
 import { createPhotography } from './photography.js';
-import { createSurfaces, loadScans } from './surfaces.js';
+import { createSurfaces, loadScans, SCAN_TEXTURE_COUNT } from './surfaces.js';
 import { loadSkyVisibility } from './skyVisibility.js';
 import { loadSky } from './skies.js';
 import { buildReconstruction } from './world.js';
@@ -25,6 +25,7 @@ import {
   worldToMapPx
 } from './mapLayout.js';
 import { getTerrainHeight } from './terrainData.js';
+import { createEasterEggBattle } from './easterEggBattle.js';
 
 const urlParams = new URLSearchParams(window.location.search);
 const initView = urlParams.get('view') || 'postcard';
@@ -60,25 +61,119 @@ const scene = new THREE.Scene();
 
 const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.30, 1200);
 
-// Start loading the photographic layers while assembling the survey geometry.
-// Keep the initial texture pack local so a profile change can release it.
+// Progressive async loading: interactive visits render immediately with procedural materials & sky
+// while KTX2 scans, HDRI sky, 3D sky-visibility AO, and the sculpted GLB lion stream in seamlessly!
+// Direct ?view= or ?wait=1 URLs still await full photographic assets for deterministic captures.
+const waitForFullAssets = urlParams.has('view') || urlParams.get('wait') === '1';
+const loaderStatusEl = document.querySelector('#loader p');
+let scanGen = 0;
+
+function createStreamBadge() {
+  const el = document.createElement('div');
+  el.id = 'stream-badge';
+  el.className = 'hud-panel';
+  el.setAttribute('aria-live', 'polite');
+  document.body.appendChild(el);
+  return {
+    set(text) {
+      el.textContent = text;
+      el.classList.add('visible');
+    },
+    done() {
+      el.classList.remove('visible');
+      setTimeout(() => el.remove(), 450);
+    }
+  };
+}
+
 async function prepareScene() {
-  const scans = loadScans(renderer, quality);
-  const visibility = optionalAsset('Sky visibility', signal => loadSkyVisibility(renderer, signal));
+  const gen = ++scanGen;
+  const readyPack = new Map();
+  let liveSurfaces = null;
+  let loadedScans = 0;
+  let badge = null;
+
+  const updateStreamStatus = () => {
+    if (!badge) return;
+    badge.set(`Enhancing details (${loadedScans}/${SCAN_TEXTURE_COUNT})…`);
+  };
+
+  const scansPromise = loadScans(renderer, quality, (id, pair) => {
+    if (gen !== scanGen) {
+      for (const tex of pair) tex.dispose();
+      return;
+    }
+    loadedScans++;
+    if (liveSurfaces) {
+      liveSurfaces.apply(new Map([[id, pair]]));
+      updateStreamStatus();
+    } else {
+      readyPack.set(id, pair);
+    }
+  });
+  const visibilityPromise = optionalAsset('Sky visibility', signal => loadSkyVisibility(renderer, signal));
   loadSky(initAtmo);
 
-  const world = await buildReconstruction(scene);
+  const world = await buildReconstruction(scene, {
+    progressive: !waitForFullAssets,
+    onStage: (msg) => {
+      if (loaderStatusEl) loaderStatusEl.textContent = msg;
+    }
+  });
   addLandscape(scene, world.mats);
   const env = createEnvironment(renderer, scene, world.mats, world.allGasLights, world.chimneyTopWorld, quality);
-  const [pack, skyAccess] = await Promise.all([scans, visibility, env.setAtmosphere(initAtmo, true)]);
-  const surfaces = createSurfaces(scene, world.mats, skyAccess, wet);
-  surfaces.apply(pack);
+  const skyPromise = env.setAtmosphere(initAtmo, true);
+
+  if (waitForFullAssets) {
+    const [pack, skyAccess] = await Promise.all([scansPromise, visibilityPromise, skyPromise]);
+    const surfaces = createSurfaces(scene, world.mats, skyAccess, wet);
+    surfaces.apply(pack);
+    return { ...world, env, surfaces };
+  }
+
+  // Reserve SITE_AO with a neutral 1x1x1 white placeholder so real sky-visibility AO swaps in with zero shader recompile!
+  const surfaces = createSurfaces(scene, world.mats, null, wet, { reserveSkyAO: true });
+  liveSurfaces = surfaces;
+  if (readyPack.size) surfaces.apply(readyPack);
+
+  // Stream remaining photographic upgrades (KTX2 scans, 3D sky AO, HDRI sky, sculpted Lion GLB) asynchronously!
+  const lionSwap = world.lionFigure.then((fig) => {
+    if (fig) {
+      world.lionArch.setFigure(fig);
+      env.sunLight.shadow.needsUpdate = true;
+    }
+  });
+  const skyAoSwap = visibilityPromise.then((skyAccess) => {
+    if (skyAccess) surfaces.setSkyAccess(skyAccess);
+  });
+
+  if (loadedScans < SCAN_TEXTURE_COUNT) {
+    badge = createStreamBadge();
+    updateStreamStatus();
+  }
+  Promise.allSettled([scansPromise, skyAoSwap, skyPromise, lionSwap]).then(() => {
+    badge?.done();
+  });
+
   return { ...world, env, surfaces };
 }
 
 const { colliders, marketHall, breweryRoot, lionArch, stablesAcrossBackLane,
   squareAndMalthouse, chimneyTopWorld, env, surfaces } = await prepareScene();
 let photography = createPhotography(renderer, camera, env, quality);
+
+const easterEgg = createEasterEggBattle({
+  scene,
+  camera,
+  lionArch,
+  onToggle: (active) => {
+    const btn = document.getElementById('btn-gates');
+    if (active && btn) {
+      btn.textContent = 'Gates: Open';
+      btn.classList.remove('active');
+    }
+  }
+});
 
 function renderFrame() {
   photography.render(scene, controller.isTourRunning());
@@ -499,10 +594,12 @@ qualitySelect.value = quality.name;
 async function setQuality(name) {
   if (qualitySelect.disabled || name === quality.name) return;
   const next = detectQuality(name);
+  const gen = ++scanGen;
   qualitySelect.disabled = true;
   qualitySelect.setAttribute('aria-busy', 'true');
   try {
     const pack = await loadScans(renderer, next);
+    if (gen !== scanGen) return;
     surfaces.apply(pack);
     photography.dispose();
     quality = next;
@@ -556,9 +653,55 @@ btnWalkLock.addEventListener('click', () => {
   }
 });
 
+// Secret Easter Egg triggers:
+// 1) Type "boom" anywhere on the keyboard
+// 2) Classic Konami code (↑ ↑ ↓ ↓ ← → ← → B A)
+// 3) Click the "Lion Brewery & Market Square" heading 5 times rapidly (mobile & desktop friendly)
+let secretWordBuf = '';
+const KONAMI_SEQ = ['ArrowUp', 'ArrowUp', 'ArrowDown', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'ArrowLeft', 'ArrowRight', 'b', 'a'];
+let konamiIdx = 0;
+
+const titleHeadingEl = document.querySelector('#title-card h1');
+if (titleHeadingEl) {
+  let titleClicks = 0;
+  let titleResetTimer = null;
+  titleHeadingEl.addEventListener('click', () => {
+    titleClicks++;
+    clearTimeout(titleResetTimer);
+    if (titleClicks >= 5) {
+      titleClicks = 0;
+      easterEgg.toggle();
+    } else {
+      titleResetTimer = setTimeout(() => { titleClicks = 0; }, 2500);
+    }
+  });
+}
+
 // Global Keyboard Shortcuts
 window.addEventListener('keydown', (e) => {
   if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
+
+  // Secret Konami sequence check
+  const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
+  if (k === KONAMI_SEQ[konamiIdx]) {
+    konamiIdx++;
+    if (konamiIdx === KONAMI_SEQ.length) {
+      konamiIdx = 0;
+      easterEgg.toggle();
+    }
+  } else {
+    konamiIdx = k === KONAMI_SEQ[0] ? 1 : 0;
+  }
+
+  // Secret keyword "boom" check
+  if (e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) {
+    secretWordBuf = (secretWordBuf + e.key.toLowerCase()).slice(-8);
+    if (secretWordBuf.endsWith('boom')) {
+      secretWordBuf = '';
+      easterEgg.toggle();
+    }
+  }
+
   if (e.code === 'Escape') {
     setOptionsOpen(false);
     setViewsOpen(false);
@@ -580,6 +723,7 @@ if (urlParams.get('hud') === '0') document.body.classList.add('hud-hidden');
 if (urlParams.get('labels') === '1') toggleLabelsUI();
 if (urlParams.get('sepia') === '1') toggleSepiaUI();
 if (urlParams.get('gates') === '0') toggleGatesUI();
+if (urlParams.get('egg') === '1') easterEgg.start();
 
 // Start immediately on requested viewpoint (defaults to Viewpoint 1: Classic Market Square Postcard View)
 controller.goToViewpoint(initView, true);
@@ -632,6 +776,7 @@ window.__lionBrewery = {
   toggleGates: toggleGatesUI,
   toggleLabels: toggleLabelsUI,
   toggleSepia: toggleSepiaUI,
+  toggleEasterEgg: () => easterEgg.toggle(),
   camera
 };
 
@@ -650,8 +795,11 @@ function animate() {
   const stablesMoving = stablesAcrossBackLane.update(dt, elapsed);
   squareAndMalthouse.update(dt, elapsed);
   env.update(dt, elapsed, lionMoving || stablesMoving);
+  easterEgg.update(dt, elapsed);
 
+  easterEgg.applyShake();
   renderFrame();
+  easterEgg.clearShake();
   updateSurveyPins();
 }
 
