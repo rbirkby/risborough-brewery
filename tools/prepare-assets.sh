@@ -14,7 +14,7 @@ compress() {
   toktx --genmipmap --lower_left_maps_to_s0t0 --threads 4 --assign_primaries bt709 "$@"
 }
 
-for id in brick_wall_006 brick_wall_09 factory_brick brick_wall_001 clay_roof_tiles roof_slates_02 cobblestone_floor_05 gravel_road weathered_brown_planks grey_plaster_02; do
+for id in brick_wall_006 brick_wall_09 factory_brick brick_wall_001 clay_roof_tiles roof_slates_02 cobblestone_floor_05 gravel_road grass_ground weathered_brown_planks grey_plaster_02; do
   echo "$id"
   for size in 512 1024 2048; do
     compress --resize "${size}x${size}" --assign_oetf srgb --encode etc1s --qlevel 195 \

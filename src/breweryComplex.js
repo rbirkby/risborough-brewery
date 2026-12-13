@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { gardenPlants } from './gardenPlants.js';
 import {
   createBrickBox,
   createWindow,
@@ -21,6 +22,7 @@ import {
 } from './archHelpers.js';
 import {
   BREWERY_PLAN_POLYS,
+  BREWERY_LAYOUT,
   BREWERY_YARD_SHIFT,
   STABLES_PLAN_POLYS,
   STABLES_YARD_LAYOUT,
@@ -916,6 +918,7 @@ export function buildBreweryComplex(mats, colliders) {
     {
       const rearX = w / 2 + 0.015;
       const yellowBrickMat = mats.makeScaledBrick(mats.sets.brickSilverGrey, d / 2.3, h / 2.3, 0.91).clone();
+      yellowBrickMat.userData.finish = 'brickBuff';
       yellowBrickMat.color = new THREE.Color('#c8ba89');
       const rearBrickFace = new THREE.Mesh(new THREE.BoxGeometry(0.04, h, d - 0.06), yellowBrickMat);
       rearBrickFace.position.set(rearX, h / 2, 0);
@@ -924,10 +927,16 @@ export function buildBreweryComplex(mats, colliders) {
       bh.add(rearBrickFace);
 
       // Slightly brighter warm-buff brick infill patch directly below the smaller right upper window
-      const patchMat = mats.makeScaledBrick(mats.sets.brickSilverGrey, 0.8, 0.6, 0.90).clone();
+      const patchMat = yellowBrickMat.clone();
       patchMat.color = new THREE.Color('#d8c484');
       const buffPatch = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.95, 1.48), patchMat);
       buffPatch.position.set(rearX + 0.012, 6.18, -1.15);
+      // Use the wall's UV frame so the mortar courses continue across the repair.
+      const { position, uv } = buffPatch.geometry.attributes;
+      for (let i = 0; i < position.count; i++) {
+        uv.setXY(i, 0.5 - (position.getZ(i) + buffPatch.position.z) / (d - 0.06),
+          (position.getY(i) + buffPatch.position.y) / h);
+      }
       bh.add(buffPatch);
 
       // Left-center 2nd-floor tall white 6-over-6 Georgian sliding sash window (z = +2.25, y = 6.96) with Venetian blind slats!
@@ -1220,8 +1229,7 @@ export function buildBreweryComplex(mats, colliders) {
     root.add(rwGroup);
   }
 
-  // 2b. REALISTIC EDWARDIAN WALLED FLOWER GARDEN — EXACT 13-VERTEX 1899 SURVEY PLAN POLYGON!
-  //     Draped seamlessly onto the real Princes Risborough terrain slope so lush manicured lawn covers 100% of the garden!
+  // 2b. Walled flower garden within the surveyed boundary.
   {
     const fg = new THREE.Group();
     const gPts = P.garden.pts;
@@ -1235,7 +1243,7 @@ export function buildBreweryComplex(mats, colliders) {
       return gSeed / 4294967296;
     };
 
-    // 1. Exact Polygonal Manicured English Lawn draped smoothly onto the real terrain slope (zero cobbles poking through!)
+    // Keep the turf clear of the yard cobbles on the sloping site.
     const lawnShape = new THREE.Shape();
     gPts.forEach(([x, z], i) => {
       if (i === 0) lawnShape.moveTo(x, -z);
@@ -1245,11 +1253,14 @@ export function buildBreweryComplex(mats, colliders) {
     const lawnGeo = subdivideAndDrapeShapeGeo(lawnShape, (x, z) => brewGroundY(x, z) + 0.085, 2.0, 1.0);
     const lawnMat = mats.gardenLawn.clone();
     lawnMat.map = mats.gardenLawn.map.clone();
-    lawnMat.map.repeat.set(0.32, 0.32);
+    lawnMat.map.repeat.set(.54, .54);
+    lawnMat.bumpMap = mats.gardenLawn.bumpMap.clone();
+    lawnMat.bumpMap.repeat.copy(lawnMat.map.repeat);
+    lawnMat.bumpScale = .012;
+    lawnMat.userData.finish = 'gardenLawn';
+    lawnMat.defines.SITE_GRASS = 1;
     lawnMat.map.needsUpdate = true;
-    lawnMat.polygonOffset = true;
-    lawnMat.polygonOffsetFactor = -5;
-    lawnMat.polygonOffsetUnits = -5;
+    lawnMat.polygonOffset = false;
     const lawnMesh = new THREE.Mesh(lawnGeo, lawnMat);
     lawnMesh.receiveShadow = true;
     fg.add(lawnMesh);
@@ -1288,10 +1299,6 @@ export function buildBreweryComplex(mats, colliders) {
 
     const gapMid = wallPointAt(wallLen * 0.5);
     const eMid = gapMid.p;
-    const eDx = gapMid.dx, eDz = gapMid.dz;
-    const eNx = gapMid.nx, eNz = gapMid.nz;
-    const eLen = 1; // unit tangent — flowerpot offsets use eDx/eLen
-
     // Build every wall segment, cutting out the mid-wall entrance opening & stepping cleanly along the terrain slope!
     let acc = 0;
     for (let i = 0; i < wallPts.length - 1; i++) {
@@ -1344,65 +1351,98 @@ export function buildBreweryComplex(mats, colliders) {
       fg.add(cap);
     }
 
-    // 3. Golden Chiltern Pea-Gravel Winding Garden Path & Stepping Stones draped smoothly on terrain!
-    const pathOff = 0.108;
-    const pathCenter = [17.8 + yx, -5.05 + yz];
-    const pathPts = [
-      [eMid[0] - eNx * 0.55, eMid[1] - eNz * 0.55],
-      pathCenter,
-      [13.4 + yx, -5.65 + yz],
-      [9.4 + yx, -6.45 + yz]
-    ];
-    for (let i = 0; i < pathPts.length - 1; i++) {
-      const a = pathPts[i], b = pathPts[i + 1];
-      const len = Math.hypot(b[0] - a[0], b[1] - a[1]);
-      const ang = Math.atan2(-(b[1] - a[1]), b[0] - a[0]);
-      const ya = brewGroundY(a[0], a[1]) + pathOff;
-      const yb = brewGroundY(b[0], b[1]) + pathOff;
-      const slope = Math.atan2(yb - ya, len);
-      const strip = new THREE.Mesh(new THREE.BoxGeometry(Math.hypot(len, yb - ya) + 0.35, 0.04, 0.96), mats.gardenGravel);
-      strip.position.set((a[0] + b[0]) / 2, (ya + yb) / 2, (a[1] + b[1]) / 2);
-      strip.rotation.order = 'YXZ';
-      strip.rotation.y = ang;
-      strip.rotation.z = slope;
-      strip.receiveShadow = true;
-      fg.add(strip);
+    // Drape the paths on the garden slope. Local metre UVs keep the gravel at
+    // the same scale across the bends, the entrance and the circular apron.
+    const plants = gardenPlants(gRand);
+    const turf = gardenPlants(gRand);
+    const roseCx = 17.8 + yx, roseCz = -4.30 + yz;
+    const roseY = brewGroundY(roseCx, roseCz);
+    const gravel = mats.gardenGravel.clone();
+    gravel.polygonOffset = false;
+    gravel.userData.finish = 'gardenGravel';
+    const soil = mats.gardenSoil.clone();
+    soil.userData.finish = 'gardenLoam';
+    const paths = [];
+    const stone = mats.stone.clone();
+    stone.userData.finish = 'gardenStone';
+    stone.color.set('#c5b8a4');
 
-      // Limestone stepping stones set into sloped gravel path
-      const steps = Math.max(2, Math.floor(len / 1.05));
-      for (let s = 0; s < steps; s++) {
-        const t = (s + 0.5) / steps;
-        const sx = a[0] + (b[0] - a[0]) * t;
-        const sz = a[1] + (b[1] - a[1]) * t;
-        const st = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.03, 9), mats.stone);
-        st.scale.set(1.25, 1.0, 0.85);
-        st.position.set(sx, brewGroundY(sx, sz) + pathOff + 0.02, sz);
-        st.rotation.y = ang;
-        st.receiveShadow = true;
-        fg.add(st);
+    function path(points) {
+      const curve = new THREE.CatmullRomCurve3(points.map(([x,z]) => new THREE.Vector3(x, 0, z)));
+      const length = curve.getLength();
+      const samples = curve.getSpacedPoints(Math.ceil(length / .17));
+      const edges = [[], []];
+      samples.forEach(({x,z}, i) => {
+        const t = curve.getTangentAt(i / (samples.length - 1));
+        paths.push([x,z]);
+        for (const side of [-1, 1]) {
+          const r = side * (.43 + .035 * gRand());
+          edges[side < 0 ? 0 : 1].push(new THREE.Vector2(x + r*t.z, -z + r*t.x));
+        }
+      });
+      const outline = new THREE.Shape([...edges[0], ...edges[1].reverse()]);
+      const geo = subdivideAndDrapeShapeGeo(outline, (x,z) => brewGroundY(x,z) + .104, .5, .25);
+      fg.add(new THREE.Mesh(geo, gravel));
+      for (let dist = .53; dist < length - 1.48; dist += .84) {
+        const { x,z } = curve.getPointAt(dist / length);
+        const flag = new THREE.Mesh(new THREE.CylinderGeometry(.22, .24, .044, 7 + Math.floor(gRand()*4)), stone);
+        flag.scale.set(1.08 + gRand()*.22, 1, .76 + gRand()*.16);
+        const slope = new THREE.Vector3(
+          brewGroundY(x-.2,z) - brewGroundY(x+.2,z), .4,
+          brewGroundY(x,z-.2) - brewGroundY(x,z+.2)
+        ).normalize();
+        flag.position.set(x, brewGroundY(x,z) + .109, z);
+        flag.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0), slope);
+        flag.rotateY(gRand() * Math.PI);
+        fg.add(flag);
       }
     }
+    const kitchen = P.residenceWing.pts;
+    const door = kitchen[0].map((v,i) => v * .72 + kitchen[1][i] * .28);
+    path([door, [10.65 + yx, -6.04 + yz], [13.4 + yx, -5.18 + yz], [roseCx, roseCz]]);
+    path([eMid, [eMid[0] - gapMid.nx * .74, eMid[1] - gapMid.nz * .74], [roseCx, roseCz]]);
 
-    // Circular gravel apron & brick-edged circular Rose Island Bed + Carved Stone Sundial seated on terrain!
-    const roseCx = pathCenter[0], roseCz = pathCenter[1];
-    const roseY = brewGroundY(roseCx, roseCz);
-    const centerRing = new THREE.Mesh(new THREE.CylinderGeometry(1.48, 1.50, 0.08, 24), mats.gardenGravel);
-    centerRing.position.set(roseCx, roseY + pathOff - 0.01, roseCz);
-    centerRing.receiveShadow = true;
-    fg.add(centerRing);
+    const apron = new THREE.Shape();
+    apron.absarc(roseCx, -roseCz, 1.43, 0, Math.PI * 2);
+    const apronGeo = subdivideAndDrapeShapeGeo(apron, (x,z) => brewGroundY(x,z) + .111, .4, .25);
+    fg.add(new THREE.Mesh(apronGeo, gravel));
 
-    const roundBed = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.94, 0.22, 20), mats.gardenSoil);
-    roundBed.position.set(roseCx, roseY + 0.14, roseCz);
-    roundBed.receiveShadow = true;
+    // Short individual blades break up the edge of the sward without
+    // sprouting between stepping stones or through the gravel.
+    for (let i = 0; i < 5600; i++) {
+      const x = gRand()*29, z = -7.6 + gRand()*6.4;
+      if (!pointInPolyXZ(x,z,gPts) || Math.hypot(x-roseCx,z-roseCz) < 1.44) continue;
+      if (paths.some(([u,v]) => (u-x)**2 + (v-z)**2 < .21)) continue;
+      turf.grass(x, brewGroundY(x,z) + .081, z);
+    }
+    fg.add(turf.mesh(true));
+
+    for (const [u,v] of paths) {
+      for (let j = 0; j < 18; j++) {
+        const a = gRand()*Math.PI*2;
+        const r = .51 * Math.sqrt(gRand());
+        const x = u+r*Math.cos(a), z = v+r*Math.sin(a);
+        if (!pointInPolyXZ(x,z,gPts) || Math.hypot(x-roseCx,z-roseCz) < 1.43) continue;
+        const onPath = paths.some(([px,pz]) => (px-x)**2+(pz-z)**2 < .195);
+        plants.pebble(x, brewGroundY(x,z) + (onPath ? .104 : .085), z);
+      }
+    }
+    for (let j = 0; j < 450; j++) {
+      const a = gRand()*Math.PI*2, r = .98+gRand()*.45;
+      const x = roseCx+r*Math.cos(a), z = roseCz+r*Math.sin(a);
+      plants.pebble(x,brewGroundY(x,z)+.111,z);
+    }
+
+    const roundBed = new THREE.Mesh(new THREE.CylinderGeometry(.88,.94,.22,40), soil);
+    roundBed.position.set(roseCx, roseY + .14, roseCz);
     fg.add(roundBed);
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const bx = roseCx + Math.cos(a) * 0.92, bz = roseCz + Math.sin(a) * 0.92;
-      const cb = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 0.18), mats.terracotta);
-      cb.position.set(bx, brewGroundY(bx, bz) + 0.155, bz);
-      cb.rotation.y = -a;
-      cb.rotation.z = 0.24;
-      fg.add(cb);
+    for (let i = 0; i < 29; i++) {
+      const a = i * 2 * Math.PI / 29;
+      const brick = new THREE.Mesh(new THREE.BoxGeometry(.11,.18,.19), mats.brickWarm);
+      brick.position.set(roseCx + Math.cos(a)*.92, roseY + .18, roseCz + Math.sin(a)*.92);
+      brick.rotation.y = -a;
+      brick.rotation.z = .12;
+      fg.add(brick);
     }
 
     // Carved Limestone Sundial Pedestal in center of rose bed
@@ -1412,221 +1452,86 @@ export function buildBreweryComplex(mats, colliders) {
         new THREE.Vector2(0.14, 0.18), new THREE.Vector2(0.10, 0.48), new THREE.Vector2(0.12, 0.72),
         new THREE.Vector2(0.20, 0.84), new THREE.Vector2(0.22, 0.90), new THREE.Vector2(0.01, 0.90)
       ];
-      const ped = new THREE.Mesh(new THREE.LatheGeometry(sdPts, 14), mats.stone);
+      const ped = new THREE.Mesh(new THREE.LatheGeometry(sdPts, 32), stone);
       ped.position.set(roseCx, roseY + 0.22, roseCz);
       fg.add(ped);
       const dialPlate = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.025, 14), mats.bronzeBell);
       dialPlate.position.set(roseCx, roseY + 1.13, roseCz);
       fg.add(dialPlate);
-      const gnomon = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.12, 0.11), mats.bronzeBell);
-      gnomon.position.set(roseCx, roseY + 1.19, roseCz);
-      gnomon.rotation.x = 0.35;
+      const fin = new THREE.Shape();
+      fin.moveTo(0,0);
+      fin.lineTo(.105,0);
+      fin.lineTo(.105,.13);
+      fin.closePath();
+      const gnomon = new THREE.Mesh(new THREE.ExtrudeGeometry(fin, {
+        depth: .009, bevelEnabled: false
+      }), mats.bronzeBell);
+      gnomon.position.set(roseCx, roseY + 1.142, roseCz);
+      gnomon.rotation.y = Math.PI / 2 - BREWERY_LAYOUT.rotY;
       fg.add(gnomon);
     }
 
-    // 4. Raised Dark-Loam Perimeter Flower Borders + Brick Curbing following the sloped garden terrain!
-    const addAngledBed = (a, b, depth = 0.92, offsetSign = 1) => {
-      const dx = b[0] - a[0], dz = b[1] - a[1];
-      const len = Math.hypot(dx, dz);
-      if (len < 0.8) return;
-      const nx = (dz / len) * offsetSign;
-      const nz = (-dx / len) * offsetSign;
-      const ang = Math.atan2(-dz, dx);
+    // Borders follow the survey edges. Keep the bench and doorways clear.
+    function border(a, b, depth, side) {
+      const dx = b[0]-a[0], dz = b[1]-a[1];
+      const length = Math.hypot(dx,dz);
+      const angle = Math.atan2(-dz,dx);
+      const along = (t,offset) => [
+        a[0]+dx*t-side*offset*dz/length,
+        a[1]+dz*t+side*offset*dx/length
+      ];
+      const [x,z] = along(.5, .16 + depth/2);
+      const bed = new THREE.Mesh(new THREE.BoxGeometry(length,.18,depth), soil);
+      bed.position.set(x, brewGroundY(x,z)+.105,z);
+      bed.rotation.order = 'YXZ';
+      bed.rotation.y = angle;
+      bed.rotation.z = Math.atan2(brewGroundY(...b)-brewGroundY(...a), length);
+      fg.add(bed);
 
-      const segs = Math.max(2, Math.ceil(len / 3.0));
-      for (let s = 0; s < segs; s++) {
-        const t0 = s / segs, t1 = (s + 1) / segs;
-        const p0x = a[0] + dx * t0 + nx * (depth / 2 + 0.18);
-        const p0z = a[1] + dz * t0 + nz * (depth / 2 + 0.18);
-        const p1x = a[0] + dx * t1 + nx * (depth / 2 + 0.18);
-        const p1z = a[1] + dz * t1 + nz * (depth / 2 + 0.18);
-        const y0 = brewGroundY(p0x, p0z) + 0.12;
-        const y1 = brewGroundY(p1x, p1z) + 0.12;
-        const sl = Math.hypot(p1x - p0x, p1z - p0z);
-        const bed = new THREE.Mesh(new THREE.BoxGeometry(sl + 0.05, 0.22, depth), mats.gardenSoil);
-        bed.position.set((p0x + p1x) / 2, (y0 + y1) / 2 - 0.02, (p0z + p1z) / 2);
-        bed.rotation.order = 'YXZ';
-        bed.rotation.y = ang;
-        bed.rotation.z = Math.atan2(y1 - y0, sl);
-        bed.receiveShadow = true;
-        fg.add(bed);
+      const count = Math.round(length/.215);
+      for (let i = 0; i < count; i++) {
+        const [bx,bz] = along((i+.5)/count, .16+depth);
+        const edge = new THREE.Mesh(new THREE.BoxGeometry(length/count-.008,.16,.115), mats.brickWarm);
+        edge.position.set(bx, brewGroundY(bx,bz)+.146,bz);
+        edge.rotation.y = angle;
+        fg.add(edge);
       }
-
-      const nBricks = Math.max(4, Math.floor((len - 0.35) / 0.25));
-      for (let i = 0; i < nBricks; i++) {
-        const t = (i + 0.5) / nBricks;
-        const bx = a[0] + dx * t + nx * (depth + 0.18);
-        const bz = a[1] + dz * t + nz * (depth + 0.18);
-        const br = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.18, 0.20), mats.terracotta);
-        br.position.set(bx, brewGroundY(bx, bz) + 0.15, bz);
-        br.rotation.y = ang;
-        br.rotation.z = 0.26;
-        fg.add(br);
+      const tufts = Math.ceil(length/.29);
+      for (let i = 0; i < tufts; i++) {
+        const [tx,tz] = along((i+.5)/tufts, depth - .04 + .09*gRand());
+        plants.groundcover(tx, brewGroundY(tx,tz)+.19, tz);
       }
-    };
-
-    // North cottage border along the Bottling Rear Range wall (facing +Z into garden)
-    addAngledBed([12.6 + yx, -8.35 + yz], [22.2 + yx, -7.10 + yz], 1.05, -1);
-    addAngledBed([22.2 + yx, -7.10 + yz], [28.2 + yx, -6.75 + yz], 0.95, -1);
-    // No soil beds / terracotta edging on the yard face of the garden wall (keep the cobbles clear)
-
-    // 5. Realistic Multi-Layer Botanical Perennials, Climbing Roses, Delphiniums, Foxgloves, Hydrangeas & Lavender
-    const sprigPlane = new THREE.PlaneGeometry(1, 1);
-    const leafMats = [mats.hedgeLeafDark, mats.hedgeLeafMid, mats.hedgeLeafLight, mats.foliageMid, mats.foliageLight];
-    const stemMat = new THREE.MeshStandardMaterial({ color: '#395a28', roughness: 0.85 });
-    const petalMats = {
-      crimson:   new THREE.MeshStandardMaterial({ color: '#9e2838', roughness: 0.72 }),
-      blush:     new THREE.MeshStandardMaterial({ color: '#e2a3b0', roughness: 0.70 }),
-      cream:     new THREE.MeshStandardMaterial({ color: '#f0e7cf', roughness: 0.72 }),
-      apricot:   new THREE.MeshStandardMaterial({ color: '#df985c', roughness: 0.72 }),
-      delphBlue: new THREE.MeshStandardMaterial({ color: '#3b5eb8', roughness: 0.74 }),
-      delphDeep: new THREE.MeshStandardMaterial({ color: '#5844a6', roughness: 0.74 }),
-      lavender:  new THREE.MeshStandardMaterial({ color: '#7e62b5', roughness: 0.76 }),
-      hydrangea: new THREE.MeshStandardMaterial({ color: '#8fb4db', roughness: 0.72 }),
-      foxglove:  new THREE.MeshStandardMaterial({ color: '#c45488', roughness: 0.72 }),
-      marigold:  new THREE.MeshStandardMaterial({ color: '#e09a26', roughness: 0.74 }),
-      geranium:  new THREE.MeshStandardMaterial({ color: '#c43228', roughness: 0.72 })
-    };
-
-    const addLeafyTuft = (x, y, z, scale = 0.45, matIdx = 1, cards = 4) => {
-      for (let i = 0; i < cards; i++) {
-        const card = new THREE.Mesh(sprigPlane, leafMats[(matIdx + i) % 3]);
-        const s = scale * (0.88 + gRand() * 0.28);
-        card.scale.set(s, s * (0.85 + gRand() * 0.25), 1);
-        card.position.set(x + (gRand() - 0.5) * scale * 0.28, y + s * 0.36, z + (gRand() - 0.5) * scale * 0.28);
-        card.rotation.set((gRand() - 0.5) * 0.45, (i / cards) * Math.PI + gRand() * 0.4, (gRand() - 0.5) * 0.35);
-        fg.add(card);
-      }
-    };
-
-    const addRoseBush = (x, z, petalMat, scale = 1.0) => {
-      const baseY = brewGroundY(x, z) + 0.16;
-      addLeafyTuft(x, baseY, z, 0.56 * scale, 1, 5);
-      const blooms = 4 + Math.floor(gRand() * 3);
-      for (let b = 0; b < blooms; b++) {
-        const ang = (b / blooms) * Math.PI * 2 + gRand() * 0.6;
-        const rad = (0.10 + gRand() * 0.18) * scale;
-        const bh = (0.36 + gRand() * 0.34) * scale;
-        const bx = x + Math.cos(ang) * rad, bz = z + Math.sin(ang) * rad;
-        const cane = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.012, bh, 5), stemMat);
-        cane.position.set((x + bx) / 2, baseY + bh / 2, (z + bz) / 2);
-        cane.rotation.set((bz - z) * 0.7, 0, -(bx - x) * 0.7);
-        fg.add(cane);
-        const outer = new THREE.Mesh(new THREE.DodecahedronGeometry(0.072 * scale, 0), petalMat);
-        outer.scale.set(1.1, 0.68, 1.1);
-        outer.position.set(bx, baseY + bh, bz);
-        fg.add(outer);
-        const bud = new THREE.Mesh(new THREE.SphereGeometry(0.042 * scale, 6, 5), petalMat);
-        bud.position.set(bx, baseY + bh + 0.025 * scale, bz);
-        fg.add(bud);
-      }
-    };
-
-    const addFlowerSpire = (x, z, petalMat, height = 1.18) => {
-      const baseY = brewGroundY(x, z) + 0.16;
-      addLeafyTuft(x, baseY, z, 0.42, 0, 3);
-      for (let s = 0; s < 3; s++) {
-        const sx = x + (gRand() - 0.5) * 0.22, sz = z + (gRand() - 0.5) * 0.22;
-        const sh = height * (0.78 + gRand() * 0.32);
-        const leanX = (gRand() - 0.5) * 0.12, leanZ = (gRand() - 0.5) * 0.12;
-        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.018, sh, 5), stemMat);
-        stem.position.set(sx + leanX * 0.5, baseY + sh / 2, sz + leanZ * 0.5);
-        stem.rotation.set(leanZ, 0, -leanX);
-        fg.add(stem);
-        for (let f = 0; f < 7; f++) {
-          const t = f / 6;
-          const fy = baseY + sh * (0.42 + t * 0.56);
-          const fl = new THREE.Mesh(new THREE.DodecahedronGeometry(0.068 - t * 0.036, 0), petalMat);
-          fl.position.set(
-            sx + leanX * (0.42 + t * 0.56) + (gRand() - 0.5) * 0.035,
-            fy,
-            sz + leanZ * (0.42 + t * 0.56) + (gRand() - 0.5) * 0.035
-          );
-          fg.add(fl);
-        }
-      }
-    };
-
-    const addLavenderBush = (x, z, scale = 1.0) => {
-      const baseY = brewGroundY(x, z) + 0.15;
-      addLeafyTuft(x, baseY, z, 0.48 * scale, 2, 4);
-      for (let i = 0; i < 11; i++) {
-        const a = (i / 11) * Math.PI * 2 + gRand() * 0.5;
-        const r = (0.04 + gRand() * 0.22) * scale;
-        const h = (0.34 + gRand() * 0.18) * scale;
-        const spike = new THREE.Mesh(new THREE.ConeGeometry(0.022 * scale, 0.14 * scale, 5), petalMats.lavender);
-        spike.position.set(x + Math.cos(a) * r, baseY + h, z + Math.sin(a) * r);
-        spike.rotation.set((gRand() - 0.5) * 0.32, 0, (gRand() - 0.5) * 0.32);
-        fg.add(spike);
-      }
-    };
-
-    const addHydrangea = (x, z, petalMat) => {
-      const baseY = brewGroundY(x, z) + 0.16;
-      addLeafyTuft(x, baseY, z, 0.72, 1, 5);
-      for (let i = 0; i < 5; i++) {
-        const a = (i / 5) * Math.PI * 2 + gRand() * 0.4;
-        const r = 0.12 + gRand() * 0.16;
-        const dome = new THREE.Mesh(new THREE.IcosahedronGeometry(0.115 + gRand() * 0.03, 1), petalMat);
-        dome.scale.set(1.1, 0.82, 1.1);
-        dome.position.set(x + Math.cos(a) * r, baseY + 0.44 + gRand() * 0.16, z + Math.sin(a) * r);
-        fg.add(dome);
-      }
-    };
-
-    // Plantings along North cottage border (skipping bench alcove around x = 18.0)
-    const northSpots = [
-      [13.4, -7.85, 'spire', petalMats.delphBlue], [14.4, -7.65, 'hyd', petalMats.hydrangea],
-      [15.4, -7.50, 'rose', petalMats.blush],      [16.3, -7.35, 'spire', petalMats.foxglove],
-      [20.2, -6.95, 'spire', petalMats.delphDeep], [21.3, -6.82, 'rose', petalMats.crimson],
-      [22.6, -6.70, 'hyd', petalMats.cream],       [24.0, -6.55, 'spire', petalMats.delphBlue],
-      [25.3, -6.45, 'rose', petalMats.apricot],    [26.7, -6.38, 'spire', petalMats.foxglove]
-    ];
-    for (const [px, pz, kind, pm] of northSpots) {
-      if (!pointInPolyXZ(px, pz, gPts)) continue;
-      if (kind === 'spire') addFlowerSpire(px, pz, pm, 1.20);
-      else if (kind === 'hyd') addHydrangea(px, pz, pm);
-      else addRoseBush(px, pz, pm, 1.04);
-      addLavenderBush(px, pz + 0.42, 0.85);
-    }
-
-    // Plantings inside the South yard brick wall (roses, lavender, marigolds & geraniums) — skip the entrance gap
-    const southSpots = [
-      [11.4, -3.72], [13.0, -3.55], [14.8, -3.40], [16.8, -3.22],
-      [18.8, -3.05], [20.6, -3.02], [22.6, -3.40], [24.8, -3.82], [26.8, -4.18]
-    ];
-    southSpots.forEach(([sx0, sz0], i) => {
-      const sx = sx0 + yx, sz = sz0 + yz;
-      if (!pointInPolyXZ(sx, sz, gPts)) return;
-      if (Math.hypot(sx - eMid[0], sz - eMid[1]) < 1.55) return;
-      if (i % 2 === 0) {
-        addRoseBush(sx, sz, [petalMats.crimson, petalMats.blush, petalMats.apricot, petalMats.cream][i % 4], 0.94);
-      } else {
-        addLavenderBush(sx, sz, 0.90);
-        const mgY = brewGroundY(sx, sz);
-        for (let m = 0; m < 4; m++) {
-          const fl = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.052, 0),
-            m % 2 === 0 ? petalMats.marigold : petalMats.geranium
-          );
-          fl.position.set(sx + (gRand() - 0.5) * 0.34, mgY + 0.34 + gRand() * 0.12, sz + (gRand() - 0.5) * 0.28);
-          fg.add(fl);
-        }
-      }
-    });
-
-    // Front flower border right under the Manager's Residence South 1st-Floor Balcony
-    for (const [bx, bz, pm] of [
-      [2.2, -3.75, petalMats.crimson],
-      [3.8, -3.55, petalMats.hydrangea],
-      [5.4, -3.45, petalMats.blush],
-      [7.2, -4.10, petalMats.apricot]
-    ]) {
-      if (pointInPolyXZ(bx, bz, gPts)) {
-        if (pm === petalMats.hydrangea) addHydrangea(bx, bz, pm);
-        else addRoseBush(bx, bz, pm, 0.96);
+      const flowers = Math.floor(length/.38);
+      for (let i = 0; i < flowers; i++) {
+        const [bx,bz] = along((i+.35+.3*gRand())/flowers, .16+depth*(.32+.39*gRand()));
+        const type = [1,1,4,5,5,2,3,0,0,4][i%10];
+        plants.bush(bx, brewGroundY(bx,bz)+.176, bz, .7 + gRand()*.42, type);
       }
     }
+
+    const atX = (a,b,x) => [x,a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])];
+    const [west, middle, east] = [P.bottlingRearW.pts, P.bottlingRearM.pts, P.bottlingRearE.pts];
+    border(west[1], atX(west[1],west[0],16.8+yx), .69, 1);
+    border(atX(middle[1],middle[0],20.88+yx), middle[0], .58, 1);
+    border(east[1], gPts[0], .65, 1);
+    for (let i = 1; i < wallPts.length-1; i++) {
+      const a = wallPts[i], b = wallPts[i+1];
+      for (const [lo,hi] of [[5.6,eMid[0]-1.32], [eMid[0]+1.32,a[0]]]) {
+        const start = Math.max(b[0],lo), end = Math.min(a[0],hi);
+        if (end-start > .7) border(atX(a,b,end), atX(a,b,start), .53, 1);
+      }
+    }
+    for (let i = 0; i < 10; i++) {
+      const a = i * Math.PI / 5;
+      plants.groundcover(roseCx + Math.cos(a+.28)*.74, roseY+.25, roseCz + Math.sin(a+.28)*.74);
+      plants.bush(roseCx + Math.cos(a)*.57, roseY+.235, roseCz + Math.sin(a)*.57,
+        .67 + .23*gRand(), [0,1,2,0,3][i%5]);
+    }
+    for (let x = 1; x < 5.4; x += .55) {
+      const [,z] = atX(gPts[9],gPts[10],x);
+      if (pointInPolyXZ(x,z+.39,gPts)) plants.bush(x,brewGroundY(x,z)+.09,z+.39,.78,1);
+    }
+
 
     // Climbing Roses on Timber Trellis against the tilted Manager's Residence East Wall!
     {
@@ -1652,54 +1557,63 @@ export function buildBreweryComplex(mats, colliders) {
         post.position.set(i * (tLen * 0.11), 1.25, 0);
         trel.add(post);
       }
-      for (let i = 0; i < 14; i++) {
-        const rx = (gRand() - 0.5) * tLen * 0.72;
-        const ry = 0.45 + gRand() * 1.85;
-        const card = new THREE.Mesh(sprigPlane, leafMats[3 + (i % 2)]);
-        const s = 0.48 + gRand() * 0.22;
-        card.scale.set(s, s, 1);
-        card.position.set(rx, ry, 0.08 + gRand() * 0.10);
-        trel.add(card);
-        if (i % 2 === 0) {
-          const bloom = new THREE.Mesh(
-            new THREE.DodecahedronGeometry(0.068, 0),
-            i % 4 === 0 ? petalMats.crimson : petalMats.blush
-          );
-          bloom.position.set(rx, ry + 0.06, 0.16);
-          trel.add(bloom);
+      for (let i = 0; i < 8; i++) {
+        let last;
+        for (let j = 0; j < 15; j++) {
+          const u = (i-3.5)*tLen*.094 + .09*Math.sin(j*.65+i);
+          const y = .23 + j*.14;
+          const x = trX + u*tDx/tLen + nx*.11, z = trZ + u*tDz/tLen + nz*.11;
+          if (!last) last = [x,.08,z];
+          plants.stalk(last[0], trel.position.y+last[1], last[2], x-last[0], y-last[1], z-last[2]);
+          last = [x,y,z];
+          for (let k = 0; k < 6; k++) {
+            plants.leaf(x, trel.position.y+y, z, k*2.4+j, .12+gRand()*.1,
+              gRand()*.26-.09, .055, plants.green, .55+gRand()*.7);
+          }
+          if (gRand() < .28) plants.flower(x+nx*.045, trel.position.y+y, z+nz*.045,
+            .075, plants.palette[i%2], true);
         }
       }
       fg.add(trel);
     }
+    fg.add(plants.mesh());
 
-    // Central Circular Rose Island Bed around Sundial
-    for (let i = 0; i < 4; i++) {
-      const a = (i / 4) * Math.PI * 2 + 0.4;
-      const pm = [petalMats.crimson, petalMats.cream, petalMats.blush, petalMats.apricot][i];
-      addRoseBush(roseCx + Math.cos(a) * 0.52, roseCz + Math.sin(a) * 0.52, pm, 0.78);
-    }
-
-    // 6. Edwardian Oak & Wrought-Iron Garden Bench facing the Sundial (seated on terrain!)
+    // Slatted oak and iron bench against the bottling range, facing the sundial.
     {
       const gBench = new THREE.Group();
-      const seat = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.06, 0.44), mats.woodOak);
-      seat.position.y = 0.45;
-      gBench.add(seat);
-      const back = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.38, 0.055), mats.woodOak);
-      back.position.set(0, 0.74, -0.20);
-      back.rotation.x = -0.18;
-      gBench.add(back);
-      for (const lx of [-0.60, 0.60]) {
-        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.45, 0.40), mats.ironDark);
-        leg.position.set(lx, 0.225, 0);
-        gBench.add(leg);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.05, 0.42), mats.ironDark);
-        arm.position.set(lx, 0.64, -0.02);
-        gBench.add(arm);
+      for (let i = 0; i < 5; i++) {
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(1.48,.038,.079), mats.woodOak);
+        seat.position.set(0,.45,(i-2)*.089);
+        gBench.add(seat);
       }
-      const bnx = 18.1 + yx, bnz = -6.95 + yz;
+      for (let i = 0; i < 4; i++) {
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(1.48,.085,.032), mats.woodOak);
+        slat.position.set(0,.564+i*.102,-.202-i*.018);
+        slat.rotation.x = -.18;
+        gBench.add(slat);
+      }
+      for (const lx of [-.61,.61]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(.052,.055,.46), mats.ironDark);
+        rail.position.set(lx,.41,0);
+        gBench.add(rail);
+        for (const side of [-1,1]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(.048,.44,.058), mats.ironDark);
+          leg.position.set(lx,.196,side*.17);
+          leg.rotation.x = -side*.19;
+          gBench.add(leg);
+        }
+        const armPath = new THREE.CatmullRomCurve3([
+          [lx,.405,.15], [lx,.618,.14], [lx,.648,-.17], [lx,.57,-.22]
+        ].map(p => new THREE.Vector3(...p)));
+        gBench.add(new THREE.Mesh(new THREE.TubeGeometry(armPath,14,.018,6), mats.ironDark));
+        const support = new THREE.Mesh(new THREE.BoxGeometry(.05,.53,.04), mats.ironDark);
+        support.rotation.x = -.18;
+        support.position.set(lx,.66,-.254);
+        gBench.add(support);
+      }
+      const bnx = 18.1 + yx, bnz = -5.97 + yz;
       gBench.position.set(bnx, brewGroundY(bnx, bnz) + 0.09, bnz);
-      gBench.rotation.y = -0.08;
+      gBench.rotation.y = -0.15;
       fg.add(gBench);
     }
 

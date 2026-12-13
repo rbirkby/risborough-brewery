@@ -535,6 +535,45 @@ export const OSM_MARKET_REAR_POLYS = {
 // Surrounding Market Square, Duke Street, High Street & Church End Buildings
 // West, North-West & South Market Square buildings mapped 1:1 to exact modern OSM positions, sizes & angles;
 // East side (Lion Brewery, frontCottages, High St East, Duke St East) preserved untouched for 1914 Brewery!
+// Allow another 3.2 m bay for the second brick cottage in the Church Street
+// photograph. Shift the centre along the frontage to keep the east gable fixed.
+const libraryExtension = 3.2;
+const libraryAngle = 0.3151;
+
+// OSM corners ordered front left, rear left, rear right, front right.
+// The two gables face slightly different directions across the alley.
+function churchEndHouse(polyWorld) {
+  const [[x, z], [bx, bz], [ox, oz], [rx, rz]] = polyWorld;
+  return {
+    polyWorld, x: (x + ox) / 2, z: (z + oz) / 2,
+    rotY: Math.atan2(z - rz, rx - x),
+    w: Math.hypot(rx - x, rz - z), d: Math.hypot(bx - x, bz - z)
+  };
+}
+
+const timothyEast = churchEndHouse([ // OSM 576907970
+  [-77.890, 39.696], [-88.143, 48.212], [-91.646, 43.993], [-81.393, 35.477]
+]);
+const churchEndTudor = churchEndHouse([ // OSM 576907969
+  [-85.089, 37.614], [-89.985, 40.575], [-94.398, 33.284], [-89.502, 30.323]
+]);
+const vineOutline = [ // OSM 186237884, including the recessed entrance bay
+  [-74.311, 40.063], [-59.678, 38.850], [-59.892, 36.278],
+  [-58.782, 36.189], [-59.306, 29.888], [-75.042, 31.191]
+];
+
+// Stop the cobbles level with the rear of the shorter house.
+const [shopX, shopZ] = timothyEast.polyWorld[3];
+const [endX, endZ] = churchEndTudor.polyWorld[1];
+const backX = -Math.sin(timothyEast.rotY), backZ = -Math.cos(timothyEast.rotY);
+const alleyDepth = (endX - shopX) * backX + (endZ - shopZ) * backZ;
+// Bring the forecourt up to the back edge of the Church Street kerb.
+const forecourtCorner = [-86.89, 34.64];
+export const CHURCH_END_ALLEY = [
+  [shopX, shopZ], [shopX + backX * alleyDepth, shopZ + backZ * alleyDepth],
+  [endX, endZ], churchEndTudor.polyWorld[0], forecourtCorner, [-81.35, 34.45]
+];
+
 export const SQUARE_BUILDINGS = {
   // NW Market Square frontage (Duke St corner SW to Church Street) — exact live OSM footprints & angles!
   bank: { x: -1.940, z: -20.594, rotY: 0.7665, w: 12.406, d: 6.440 },
@@ -542,9 +581,13 @@ export const SQUARE_BUILDINGS = {
   tudor: { x: -19.173, z: -5.559, rotY: 0.6998, w: 13.395, d: 6.980 },
   ivy: { x: -23.322, z: 8.426, rotY: 0.7652, w: 14.207, d: 5.534 },
   radhuniGable: { x: -29.560, z: 14.751, rotY: 0.5544, w: 5.118, d: 6.934 },
-  radhuniCott: { x: -38.902, z: 16.955, rotY: 0.3151, w: 15.803, d: 9.550 },
-  // Creeper-clad whitewashed front-gabled cottage facing straight back ENE up Church Street at the bend (exact OSM 186237884!)
-  churchEndGable: { x: -67.360, z: 35.018, rotY: 1.6530, w: 8.901, d: 14.683 },
+  radhuniCott: {
+    x: -38.902 - Math.cos(libraryAngle) * libraryExtension / 2,
+    z: 16.955 + Math.sin(libraryAngle) * libraryExtension / 2,
+    rotY: libraryAngle, w: 15.803 + libraryExtension, d: 9.550, extension: libraryExtension
+  },
+  timothyEast, churchEndTudor,
+  churchEndGable: { polyWorld: vineOutline, x: -67.360, z: 35.018, rotY: 1.6530, w: 8.901, d: 14.683 },
 
   // East frontage of Market Square / High Street (frontCottages set back 2.2m from High St along 439A NW side wall, BR still touching 439A!)
   frontCottages: { x: 22.072, z: 1.063, rotY: -1.18, w: 9.12, d: 5.28 },
@@ -605,9 +648,7 @@ export const SQUARE_BUILDINGS = {
     // Church Street South — 2.5-story weathered red-brick corner house & timber yard gates (OSM 202206947 east corner block!)
     { x: -37.683, z: 34.146, rotY: -2.8016, w: 8.650, d: 9.186, h: 6.4, isRender: false, hasAwning: false, isChurchStBrickCorner: true, label: 'CE-S' },
     // Church Street South — continuing west cottage range flush with CE-S (OSM 202206947 west front range!)
-    { x: -50.245, z: 36.718, rotY: -2.8016, w: 16.752, d: 5.657, h: 5.2, isRender: false, hasAwning: false, label: 'CE-S-West' },
-    // Continuing Church End cottage SW of Church End Gable (OSM 576907970) — rotated 80° clockwise to face NE down Church Street
-    { x: -84.768, z: 41.844, rotY: 2.4384, w: 13.328, d: 5.484, h: 5.0, isRender: false, hasAwning: false, label: 'CE-S2' }
+    { x: -50.245, z: 36.718, rotY: -2.8016, w: 16.752, d: 5.657, h: 5.2, isRender: false, hasAwning: false, label: 'CE-S-West' }
   ]
 };
 
@@ -755,13 +796,18 @@ export const PAVEMENT_RIBBONS = [
     radii: [8.0, 8.0, 8.0, 8.0, 6.0]
   },
   {
+    name: 'VineHouseWrap',
+    width: 1.10,
+    pts: [vineOutline[3], vineOutline[4], vineOutline[5]],
+    radii: [1.35]
+  },
+  {
     name: 'ChurchStSFar',
     width: 1.25,
     pts: [
-      [-74.77, 34.29],  // Meet the rear wall of the Church End gable cottage
-      [-95.00, 35.10]   // Return to the grass verge at the limit of the model
+      [-74.79, 34.29], forecourtCorner, churchEndTudor.polyWorld[3]
     ],
-    radii: []
+    radii: [1.4]
   }
 ];
 

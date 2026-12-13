@@ -154,7 +154,7 @@
       <div class="section-title">View Presets</div>
       <div class="btn-grid">
         <button id="btn-square" class="active">Market Square</button>
-        <button id="btn-full">Full 1914 Site</button>
+        <button id="btn-full">Full c. 1905 Site</button>
         <button id="btn-brewery">Lion Brewery</button>
         <button id="btn-church">Church St &amp; Malt</button>
       </div>
@@ -169,7 +169,7 @@
         <label><input type="checkbox" id="chk-3d" checked /> <span class="swatch" style="background:rgba(232,93,63,0.72);border:1.5px solid #b91c1c"></span> 3D Town &amp; Square Buildings</label>
       </div>
       <div class="row">
-        <label><input type="checkbox" id="chk-brewery" checked /> <span class="swatch" style="background:rgba(217,119,6,0.72);border:1.5px solid #92400e"></span> 1914 Lion Brewery / Stables / Malt</label>
+        <label><input type="checkbox" id="chk-brewery" checked /> <span class="swatch" style="background:rgba(217,119,6,0.72);border:1.5px solid #92400e"></span> c. 1905 Lion Brewery / Stables / Malt</label>
       </div>
       <div class="row">
         <label><input type="checkbox" id="chk-osm" checked /> <span class="swatch" style="background:rgba(37,99,235,0.45);border:1.5px solid #1d4ed8"></span> OpenStreetMap Today (Buildings)</label>
@@ -203,14 +203,14 @@
     <div class="section">
       <div class="section-title">Color Key</div>
       <div class="legend" id="legend-normal">
-        <div class="legend-item"><span class="swatch" style="background:rgba(232,93,63,0.75);border:1.5px solid #b91c1c"></span> 3D Market Square / Town (1914)</div>
+        <div class="legend-item"><span class="swatch" style="background:rgba(232,93,63,0.75);border:1.5px solid #b91c1c"></span> 3D Market Square / Town (c. 1905)</div>
         <div class="legend-item"><span class="swatch" style="background:rgba(217,119,6,0.75);border:1.5px solid #92400e"></span> 3D Brewery / Stables / Malthouse</div>
         <div class="legend-item"><span class="swatch" style="background:rgba(37,99,235,0.48);border:1.5px solid #1d4ed8"></span> OpenStreetMap Buildings Today</div>
         <div class="legend-item"><span class="swatch" style="background:rgba(124,58,150,0.72);border:1.5px solid #4c1d95"></span> Overlapping Footprint (Blended)</div>
       </div>
       <div class="legend" id="legend-diff" style="display:none">
         <div class="legend-item"><span class="swatch" style="background:#10b981;border:1.5px solid #047857"></span> Exact Overlap (3D matches OSM)</div>
-        <div class="legend-item"><span class="swatch" style="background:#ef4444;border:1.5px solid #991b1b"></span> 3D Only (1914 / overhang vs OSM)</div>
+        <div class="legend-item"><span class="swatch" style="background:#ef4444;border:1.5px solid #991b1b"></span> 3D Only (c. 1905 / overhang vs OSM)</div>
         <div class="legend-item"><span class="swatch" style="background:#3b82f6;border:1.5px solid #1e40af"></span> OSM Today Only (missing / modern)</div>
       </div>
     </div>
@@ -275,6 +275,7 @@
       MALTHOUSE_LAYOUT,
       SQUARE_BUILDINGS,
       OSM_MARKET_REAR_POLYS,
+      CHURCH_END_ALLEY,
       ROAD_POLYGONS_PX,
       PAVEMENT_RIBBONS,
       breweryLocalToWorld,
@@ -395,12 +396,11 @@
         secondary.push({ name: 'W. M. Harris Rear Stable Shed', category: 'town', pts: shedPts });
       }
 
-      // 5. The Old Vicarage, Radhuni Gable, Radhuni Cottages, Church End Gable
+      // 5. The Old Vicarage, Church St Gable House, The Old Library, Vine House, Brewery Front Cottages & Plot 451
       const namedSingle = [
         ['ivy', 'The Old Vicarage'],
-        ['radhuniGable', 'Radhuni Gable House'],
-        ['radhuniCott', 'Church St Cottages (Radhuni)'],
-        ['churchEndGable', 'Church End Gable Cottage'],
+        ['radhuniGable', 'Church St Gable House (Old Library East)'],
+        ['radhuniCott', 'The Old Library (Church St Cottages)'],
         ['frontCottages', 'Brewery Front Cottages (Plot 440)'],
         ['plot451', 'Plot 451 Brick Range']
       ];
@@ -409,23 +409,60 @@
         town.push({ name: label, category: 'town', pts: rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
       }
 
+      // 5a. The Old Library — external tapered west chimney breast & compact plinth
+      {
+        const b = SQUARE_BUILDINGS.radhuniCott;
+        const hw = b.w / 2;
+        const chimPts = [
+          [-hw - 0.96, 1.72], [-hw, 1.72], [-hw, 3.60], [-hw - 0.96, 3.60]
+        ].map(([lx, lz]) => localToWorld(b.x, b.z, b.rotY, lx, lz));
+        secondary.push({ name: 'The Old Library — External West Chimney', category: 'town', pts: chimPts });
+      }
+
+      // Church Street houses and the passage between the two western gables.
+      const { churchEndGable, timothyEast, churchEndTudor } = SQUARE_BUILDINGS;
+      town.push(
+        { name: 'Vine House', category: 'town', pts: churchEndGable.polyWorld },
+        { name: 'Timothy East Ltd ("The Garden Shop")', category: 'town', pts: timothyEast.polyWorld },
+        { name: 'Church End Half-Timbered Tudor Cottage', category: 'town', pts: churchEndTudor.polyWorld }
+      );
+      secondary.push({ name: 'Church End Cobbled Alleyway', category: 'town', pts: CHURCH_END_ALLEY });
+      const porchPts = [[3.77, 0], [5.27, 0], [5.27, 0.92], [3.77, 0.92]].map(([x, z]) =>
+        localToWorld(churchEndTudor.x, churchEndTudor.z, churchEndTudor.rotY,
+          x - churchEndTudor.w / 2, z + churchEndTudor.d / 2));
+      secondary.push({ name: 'Tudor Cottage Entrance Porch', category: 'town', pts: porchPts });
+
+      // 5c. Attached shallower 2-storey slate-roofed rear yard building behind Brewery Front Cottages!
+      {
+        const b = SQUARE_BUILDINGS.frontCottages;
+        const rearW = 8.28, rearD = 2.65, rearCx = -0.40, overlap = 0.16;
+        const zFront = -b.d / 2 + overlap;
+        const zBack = -b.d / 2 - rearD + overlap;
+        const rearPts = [
+          [rearCx - rearW / 2, zBack],
+          [rearCx + rearW / 2, zBack],
+          [rearCx + rearW / 2, zFront],
+          [rearCx - rearW / 2, zFront]
+        ].map(([lx, lz]) => localToWorld(b.x, b.z, b.rotY, lx, lz));
+        town.push({ name: 'Brewery Cottage Rear Yard Building (2-Storey Slate)', category: 'town', pts: rearPts });
+      }
+
       // 6. OSM Rear Wings in 3D reconstruction
       const rearLabels = {
         struttRear: 'Post Office Rear Wing (Strutt & Parker)',
         stratfordsRear: 'The Gables Rear Wing',
         oldVicarageRear1: 'Old Vicarage Rear Wing 1',
         oldVicarageRear2: 'Old Vicarage Rear Wing 2',
-        radhuniWestRear: 'Radhuni Rear West Wing',
-        radhuniEastRear: 'Radhuni Rear East Wing',
+        radhuniWestRear: 'Old Library Rear West Wing',
+        radhuniEastRear: 'Old Library Rear East Wing',
         dukeEastRear0: 'Duke St East #1 Rear Wing',
         dukeWestRear2: 'Duke St West #3 Rear Wing',
         dukeWestRear3: 'Duke St West #4 Rear Wing',
-        churchEndGableFront: 'Church End Gable (Front Bay)',
         cesRearMid: 'Church St South Rear Mid Wing',
         cesRearSouth: 'Church St South Rear Wing',
         townFarmRear: 'Town Farm Rear Wing',
-        whiteleafRearMid: 'Whiteleaf Cross Rear Mid Wing',
-        whiteleafRearEast: 'Whiteleaf Cross Rear East Wing',
+        whiteleafRearMid: 'Whiteleaf Rear Mid Wing',
+        whiteleafRearEast: 'Whiteleaf Rear East Wing',
         jnpRearBay: '1 Market Sq (544) Rear Bay',
         highStWestRear1: 'High St West Rear Wing 1',
         highStWestRear2: 'High St West Rear Wing 2',
@@ -444,13 +481,12 @@
       // 7. High St East, Duke St West & East, South Market Square & Church St South
       const southLabels = {
         FishChips: 'Princes Fish & Chips',
-        Whiteleaf: 'The Whiteleaf Cross',
+        Whiteleaf: 'Whiteleaf House & Grocer Shop',
         TownFarm: 'Town Farm',
         '544': 'High St West Corner (544)',
         '555': 'High St West Terrace (555)',
-        'CE-S': 'Church St South Corner',
-        'CE-S-West': 'Church St South Cottages',
-        'CE-S2': 'Church End Cottage SW'
+        'CE-S': 'Church St South Twin Gables',
+        'CE-S-West': 'Church St South Carriageway Cottages'
       };
       for (const s of SQUARE_BUILDINGS.southAndChurchEnd) {
         town.push({
@@ -477,9 +513,9 @@
         town.push({ name: 'Duke St 3 Cottages (2–6 Duke St)', category: 'town', pts: SQUARE_BUILDINGS.dukeEastCottages.polyWorld });
       }
 
-      // 8. 1914 Lion Brewery (Lot One — 1899 Survey Polygons)
+      // 8. c. 1905 Lion Brewery (Lot One — 1899 Survey Polygons)
       const brewNames = {
-        residence: "Manager's Residence (1914)",
+        residence: "Manager's Residence (c. 1905)",
         residenceWing: 'Residence Kitchen Wing',
         bottlingRearW: 'Bottling Store W',
         bottlingRearM: 'Bottling Store M',
@@ -545,7 +581,25 @@
         secondary.push({ name: 'Curved Garden Wall', category: 'brewery', pts: [...outer, ...inner.reverse()] });
       }
 
-      // 9. 1914 Stables Yard (Lot Two — 1899 Survey Polygons)
+      // Tall 60-ft square tapered brick brewery chimney bonded onto outer SE wall of Boiler Shed!
+      {
+        const bA = BREWERY_PLAN_POLYS.boilerShed.pts[0];
+        const bB = BREWERY_PLAN_POLYS.boilerShed.pts[1];
+        const bwDx = bB[0] - bA[0], bwDz = bB[1] - bA[1];
+        const bwLen = Math.hypot(bwDx, bwDz) || 1;
+        const bwNx = bwDz / bwLen, bwNz = -bwDx / bwLen;
+        const chimX = bA[0] + bwDx * 0.165 + bwNx * 1.02;
+        const chimZ = bA[1] + bwDz * 0.165 + bwNz * 1.02;
+        const tx = bwDx / bwLen, tz = bwDz / bwLen;
+        const hs = 1.19; // 2.38m square plinth
+        const chimPts = [[-hs, -hs], [hs, -hs], [hs, hs], [-hs, hs]].map(([u, v]) => {
+          const p = breweryLocalToWorld(chimX + u * tx + v * bwNx, chimZ + u * tz + v * bwNz);
+          return [p.x, p.z];
+        });
+        brewery.push({ name: 'Lion Brewery Tall Square Chimney (60 ft)', category: 'brewery', pts: chimPts });
+      }
+
+      // 9. c. 1905 Stables Yard (Lot Two — 1899 Survey Polygons)
       const stablesNames = {
         stables: 'Brewery Stables (Lot 2)',
         cartShed: 'Cart Shed',
@@ -565,11 +619,30 @@
         });
       }
 
-      // 10. 1914 Malthouse & Circular Malt Kiln (Plot 443)
+      // 10. c. 1905 Malthouse, Covered Passageway & Circular Malt Kiln (Plot 443)
       {
         const m = MALTHOUSE_LAYOUT;
         brewery.push({ name: 'Malthouse Hall (Plot 443)', category: 'brewery', pts: rectPoly(m.x, m.z, m.rotY, m.hallW, m.hallL) });
         brewery.push({ name: 'Malthouse East Wing', category: 'brewery', pts: rectPoly(m.wing.x, m.wing.z, m.wing.rotY, m.wing.w, m.wing.d) });
+        // Covered passageway joining the Malthouse hall roof directly to the Circular Malt Kiln!
+        const cm = Math.cos(m.rotY), sm = Math.sin(m.rotY);
+        const kdx = m.kilnWorld.x - m.x, kdz = m.kilnWorld.z - m.z;
+        const kx = kdx * cm - kdz * sm;
+        const kz = kdx * sm + kdz * cm;
+        const p0 = [-2.4, -12.5];
+        const pdx = kx - p0[0], pdz = kz - p0[1];
+        const totDist = Math.hypot(pdx, pdz) || 1;
+        const ux = pdx / totDist, uz = pdz / totDist;
+        const passLen = totDist - 1.0;
+        const p1 = [p0[0] + ux * passLen, p0[1] + uz * passLen];
+        const nx = -uz * 1.60, nz = ux * 1.60; // passW = 3.20m
+        const passPts = [
+          [p0[0] - nx, p0[1] - nz],
+          [p1[0] - nx, p1[1] - nz],
+          [p1[0] + nx, p1[1] + nz],
+          [p0[0] + nx, p0[1] + nz]
+        ].map(([lx, lz]) => localToWorld(m.x, m.z, m.rotY, lx, lz));
+        brewery.push({ name: 'Malthouse–Kiln Covered Passageway', category: 'brewery', pts: passPts });
         brewery.push({ name: 'Circular Malt Kiln', category: 'brewery', pts: circlePoly(m.kilnWorld.x, m.kilnWorld.z, m.kilnR) });
       }
 
@@ -735,10 +808,22 @@
           tracePoly(ctx, poly);
           ctx.fill();
         }
-        ctx.strokeStyle = 'rgba(180, 83, 9, 0.55)';
-        ctx.lineWidth = Math.max(1.5, 0.35 * view.scale);
+        // Render width-accurate curved pavement bands (including VineHouseWrap!)
         for (const rib of PAVEMENT_RIBBONS) {
-          tracePolyline(ctx, rib.pts);
+          const pts = rib.pts;
+          if (!pts || pts.length < 2) continue;
+          const curb = pts.map((p, i) => {
+            const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
+            const tx = p1[0] - p0[0], tz = p1[1] - p0[1];
+            const l = Math.hypot(tx, tz) || 1;
+            const wHere = (rib.widths && rib.widths[i] != null) ? rib.widths[i] : (rib.width || 1.5);
+            return [p[0] + (-tz / l) * wHere, p[1] + (tx / l) * wHere];
+          });
+          ctx.fillStyle = ui.diffMode ? 'rgba(245, 158, 11, 0.25)' : 'rgba(180, 83, 9, 0.28)';
+          ctx.strokeStyle = 'rgba(180, 83, 9, 0.72)';
+          ctx.lineWidth = Math.max(1.2, 0.18 * view.scale);
+          tracePoly(ctx, [...pts, ...curb.slice().reverse()]);
+          ctx.fill();
           ctx.stroke();
         }
         ctx.restore();
@@ -1043,7 +1128,7 @@
             source: '3d',
             category: b.category,
             name: b.name,
-            meta: `${b.category === 'brewery' ? '1914 Lion Brewery / Malthouse' : '3D Market Square / Town'} • ${b.area.toFixed(1)} m²`,
+            meta: `${b.category === 'brewery' ? 'c. 1905 Lion Brewery / Malthouse' : '3D Market Square / Town'} • ${b.area.toFixed(1)} m²`,
             pts: b.pts
           });
         }

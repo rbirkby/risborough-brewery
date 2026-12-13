@@ -249,11 +249,14 @@ function drawMinimap() {
   drawRectWorld(SQUARE_BUILDINGS.ivy.x, SQUARE_BUILDINGS.ivy.z, SQUARE_BUILDINGS.ivy.w, SQUARE_BUILDINGS.ivy.d, SQUARE_BUILDINGS.ivy.rotY, '#7b6f5b');
   drawRectWorld(SQUARE_BUILDINGS.radhuniGable.x, SQUARE_BUILDINGS.radhuniGable.z, SQUARE_BUILDINGS.radhuniGable.w, SQUARE_BUILDINGS.radhuniGable.d, SQUARE_BUILDINGS.radhuniGable.rotY, '#7b6f5b');
   drawRectWorld(SQUARE_BUILDINGS.radhuniCott.x, SQUARE_BUILDINGS.radhuniCott.z, SQUARE_BUILDINGS.radhuniCott.w, SQUARE_BUILDINGS.radhuniCott.d, SQUARE_BUILDINGS.radhuniCott.rotY, '#7b6f5b');
-  drawRectWorld(SQUARE_BUILDINGS.churchEndGable.x, SQUARE_BUILDINGS.churchEndGable.z, SQUARE_BUILDINGS.churchEndGable.w, SQUARE_BUILDINGS.churchEndGable.d, SQUARE_BUILDINGS.churchEndGable.rotY, '#7b6f5b');
-  for (const wing of Object.values(OSM_MARKET_REAR_POLYS)) {
+  const { churchEndGable, timothyEast, churchEndTudor } = SQUARE_BUILDINGS;
+  for (const pts of [
+    churchEndGable.polyWorld, timothyEast.polyWorld, churchEndTudor.polyWorld,
+    ...Object.values(OSM_MARKET_REAR_POLYS).map(wing => wing.pts)
+  ]) {
     mmCtx.fillStyle = '#736555';
     mmCtx.beginPath();
-    wing.pts.forEach(([wx, wz], idx) => {
+    pts.forEach(([wx, wz], idx) => {
       const [mx, my] = worldToMap(wx, wz);
       if (idx === 0) mmCtx.moveTo(mx, my);
       else mmCtx.lineTo(mx, my);

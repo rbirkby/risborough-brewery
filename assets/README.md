@@ -10,7 +10,8 @@ The surface scans and sky panoramas below are adaptations of [Poly Haven assets 
 | [Brick Wall 001](https://polyhaven.com/a/brick_wall_001) | Rob Tuytel, Dimitrios Savva | Chimneys |
 | [Clay Roof Tiles](https://polyhaven.com/a/clay_roof_tiles) | Amal Kumar | Clay roofs |
 | [Roof Slates 02](https://polyhaven.com/a/roof_slates_02) | Rob Tuytel | Slate roofs |
-| [Gravel Road](https://polyhaven.com/a/gravel_road) | Amal Kumar | Square and compacted earth |
+| [Grass Ground](https://polyhaven.com/a/grass_ground) | Charlotte Baglioni | Manager’s garden lawn |
+| [Gravel Road](https://polyhaven.com/a/gravel_road) | Amal Kumar | Square, compacted earth, garden paths and loam |
 | [Cobblestone Floor 05](https://polyhaven.com/a/cobblestone_floor_05) | Rob Tuytel | Cobbled yards and raised pavements |
 | [Weathered Brown Planks](https://polyhaven.com/a/weathered_brown_planks) | Dimitrios Savva, Rico Cilliers | Oak and dark timber |
 | [Grey Plaster 02](https://polyhaven.com/a/grey_plaster_02) | Rob Tuytel | Rendered walls and kerbstone surface detail |

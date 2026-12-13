@@ -7,6 +7,7 @@ import { TERRAIN_META, getTerrainHeight } from './terrainData.js';
 // Scale the scans against those UVs so the brickwork stays at architectural scale.
 const scans = {
   brickRed:         ['brick_wall_006',        .71, .61, .56],
+  brickBuff:        ['brick_wall_006',        .71, .74, 1],
   brickLimewash:    ['brick_wall_006',        .71, .61, 1],
   brickBrewery:     ['brick_wall_09',        1.10, .94, .69, '#ffcab4'],
   brickWarm:        ['factory_brick',        1.60, 1.43, 1.15],
@@ -14,6 +15,10 @@ const scans = {
   clayTile:         ['clay_roof_tiles',       .53, .47, .86],
   breweryClayTile:  ['clay_roof_tiles',       .53, .47, .69],
   slateTile:        ['roof_slates_02',        .79, .68, .26, '#cadfff'],
+  gardenLawn:       ['grass_ground',         .76, .76, 1.22, '#a6ffb6'],
+  gardenGravel:     ['gravel_road',          1.1, 2.2, 1.45, '#fff5de'],
+  gardenLoam:       ['gravel_road',          1.4, .5, .32, '#bc8964'],
+  gardenStone:      ['grey_plaster_02',       .32, .32, 1.45],
   marketGround:     ['gravel_road',          1.68, 1.68, .76, '#d7e5ff'],
   cobble:           ['cobblestone_floor_05', 1.70, 1.70, .83],
   footpath:         ['cobblestone_floor_05', 1.75, 1.75, .94, '#dce9ff'],
@@ -23,9 +28,9 @@ const scans = {
   creamRender:      ['grey_plaster_02',       1, 1, 1.75]
 };
 
-const normalStrength = { cobble: 1.32, footpath: 1.22, kerb: .87, brickLimewash: .6 };
+const normalStrength = { gardenLawn: .78, gardenGravel: 1.35, cobble: 1.32, footpath: 1.22, kerb: .87, brickLimewash: .6 };
 const roughnessScale = { cobble: .84, footpath: .88 };
-const closeUps = new Set(['brick_wall_006', 'brick_wall_09', 'cobblestone_floor_05', 'gravel_road']);
+const closeUps = new Set(['brick_wall_006', 'brick_wall_09', 'cobblestone_floor_05', 'gravel_road', 'grass_ground']);
 const assets = new URL('../assets/', import.meta.url);
 
 // Variants of a scan share one GPU image, even when their UV transforms differ.
@@ -141,7 +146,12 @@ function shadeSurface(shader, uniforms) {
       #ifdef SITE_SCAN
         vec3 surface = texture2D(normalMap, vNormalMapUv).rgb;
         roughnessFactor = clamp(surface.b * roughnessFactor, .25, 1.);
-        #ifdef SITE_LIMEWASH
+        #ifdef SITE_BUFF
+          // Keep the scan's mortar and weathering, tinted as yellow stock brick.
+          vec3 brick = diffuseColor.rgb / diffuse;
+          float value = dot(brick, vec3(.2126, .7152, .0722));
+          diffuseColor.rgb = diffuse * (.065 + 1.32 * value + .22 * brick);
+        #elif defined(SITE_LIMEWASH)
           // Preserve the pale mineral finish and the relief of the underlying courses.
           float value = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
           diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * (.62 + .95 * value), .86);
@@ -301,6 +311,7 @@ export function createSurfaces(scene, mats, skyAccess, wet) {
       [mat.map, mat.normalMap] = maps;
       mat.bumpMap = mat.roughnessMap = null;
       if (key === 'brickLimewash') mat.defines.SITE_LIMEWASH = 1;
+      if (key === 'brickBuff') mat.defines.SITE_BUFF = 1;
       mat.normalScale.setScalar(normalStrength[key] ?? 1.06);
       mat.roughness = roughnessScale[key] ?? 1;
       mat.color.copy(color).multiplyScalar(gain);
