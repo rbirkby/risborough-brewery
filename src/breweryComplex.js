@@ -1633,14 +1633,20 @@ export function buildBreweryComplex(mats, colliders) {
   }));
   {
     const cwYard = P.caskWashing.pts;
-    const tx = (cwYard[2][0] + cwYard[3][0]) / 2;
-    const tz = (cwYard[2][1] + cwYard[3][1]) / 2 - 0.72;
+    const e0 = cwYard[2], e1 = cwYard[3];
+    const edx = e1[0] - e0[0], edz = e1[1] - e0[1];
+    const elen = Math.hypot(edx, edz) || 1;
+    const enx = edz / elen, enz = -edx / elen;
+    // Tuck cleanly to the east/Boiler Shed side of the double doorway (t = 0.85) so the door opens unobstructed!
+    const tx = e0[0] + edx * 0.85 + enx * 0.50;
+    const tz = e0[1] + edz * 0.85 + enz * 0.50;
     const gTank = new THREE.Mesh(
       new THREE.BoxGeometry(1.15, 0.92, 0.85),
       new THREE.MeshStandardMaterial({ color: '#78838a', roughness: .64, metalness: .65,
         map: mats.stone.map, bumpMap: mats.stone.bumpMap, bumpScale: .006 })
     );
     gTank.position.set(tx, brewGroundY(tx, tz) + 0.46, tz);
+    gTank.rotation.y = Math.atan2(enx, enz);
     // Rolled edges, angle irons and rivets on the galvanised cask-washing tank.
     const fitting = (geo, x, y, z) => {
       const part = new THREE.Mesh(geo, mats.ironDark);

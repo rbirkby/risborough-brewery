@@ -7989,8 +7989,10 @@ export function buildMalthouseAndSquare(mats, colliders) {
       arcS.splice(i, 0, s);
       return i;
     };
-    const first = insertTangent(Math.min(getWidthAt(0), totalArc * 0.4));
-    const last = insertTangent(totalArc - Math.min(getWidthAt(totalArc), totalArc * 0.4));
+    const startRet = ribbon.startReturn ?? getWidthAt(0);
+    const endRet = ribbon.endReturn ?? getWidthAt(totalArc);
+    const first = insertTangent(Math.min(startRet, totalArc * 0.4));
+    const last = insertTangent(totalArc - Math.min(endRet, totalArc * 0.4));
     const n = backPts.length;
 
     // Average the tangent over a width-dependent span so the kerb doesn't
@@ -8054,6 +8056,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     addReturn(first, 0);
     const firstStraight = rows.length;
     for (let i = first; i <= last; i++) addRow(i);
+    const lastStraight = rows.length - 1;
     addReturn(last, n - 1);
     // Anchor the joints to the original straight run, then continue them
     // around both curves by the distance travelled along the outer edge.
@@ -8106,6 +8109,46 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const topMesh = new THREE.Mesh(topGeo, mats.pavementRibbon);
     topMesh.receiveShadow = true;
     group.add(topMesh);
+
+    // Optional flush cobbled inside-corner pocket fills (closes any concave wall-corner triangle behind a wide kerb fillet!)
+    if (ribbon.insideCornerFills) {
+      for (const corner of ribbon.insideCornerFills) {
+        const [cx, cz] = corner.pt;
+        const maxR = corner.radius ?? 3.2;
+        const arcIdxs = [];
+        for (let i = first; i <= last; i++) {
+          if (Math.hypot(backs[i].x - cx, backs[i].z - cz) <= maxR) arcIdxs.push(i);
+        }
+        if (arcIdxs.length >= 2) {
+          // Gently slope up from the fillet arc's exact backTopY into the building corner vertex!
+          const avgArcY = arcIdxs.reduce((acc, idx) => acc + backs[idx].y, 0) / arcIdxs.length;
+          const cornerY = Math.max(getTerrainHeight(cx, cz) + H_curb + 0.08, avgArcY + 0.025);
+          const fPos = [cx, cornerY, cz];
+          const fUvs = [cx / pavementRepeat, cz / pavementRepeat];
+          const fIdx = [];
+          for (let k = 0; k < arcIdxs.length; k++) {
+            const p = backs[arcIdxs[k]];
+            fPos.push(p.x, p.y, p.z);
+            fUvs.push(p.x / pavementRepeat, p.z / pavementRepeat);
+            if (k > 0) {
+              // Ensure upward (+Y) normal for triangle (0, k, k+1)
+              const a = backs[arcIdxs[k - 1]], b = backs[arcIdxs[k]];
+              const crossY = (a.z - cz) * (b.x - cx) - (a.x - cx) * (b.z - cz);
+              if (crossY >= 0) fIdx.push(0, k, k + 1);
+              else fIdx.push(0, k + 1, k);
+            }
+          }
+          const fillGeo = new THREE.BufferGeometry();
+          fillGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
+          fillGeo.setAttribute('uv', new THREE.Float32BufferAttribute(fUvs, 2));
+          fillGeo.setIndex(fIdx);
+          fillGeo.computeVertexNormals();
+          const fillMesh = new THREE.Mesh(fillGeo, mats.pavementRibbon);
+          fillMesh.receiveShadow = true;
+          group.add(fillMesh);
+        }
+      }
+    }
 
     // The kerb shares the last row's edge. Small bevels catch glancing light
     // on the lip, with a continuous texture from the crown to the road.
@@ -8173,6 +8216,10 @@ export function buildMalthouseAndSquare(mats, colliders) {
     // 40cm wide small-stone-sett roadside gutter with true recessed shallow concave dish profile for rain run-off!
     // Outer edge (s = 0.40m) sits at 0.000m — 100% FLUSH with the cambered road surface (which starts right at s = 0.40m!).
     const outerGutterPts = [];
+    const jStart = ribbon.skipStartGutter ? firstStraight : 0;
+    const jEnd = ribbon.skipEndGutter ? lastStraight : rows.length - 1;
+    let gutterStartNorm = [0, 1];
+    let gutterEndNorm = [0, 1];
     {
       const gPos = [];
       const gUvs = [];
@@ -8191,15 +8238,17 @@ export function buildMalthouseAndSquare(mats, colliders) {
       const nDish = dishProfile.length;
       const rowNorms = [];
       for (let j = 0; j < rows.length; j++) {
-        const pPrev = rows[Math.max(0, j - 1)].outer;
-        const pNext = rows[Math.min(rows.length - 1, j + 1)].outer;
+        const pPrev = rows[Math.max(jStart, j - 1)].outer;
+        const pNext = rows[Math.min(jEnd, j + 1)].outer;
         const tx = pNext.x - pPrev.x, tz = pNext.z - pPrev.z;
         const tl = Math.hypot(tx, tz) || 1;
         rowNorms.push([-tz / tl, tx / tl]);
       }
+      gutterStartNorm = rowNorms[jStart];
+      gutterEndNorm = rowNorms[jEnd];
 
       // Record kerb segments (with outward road normal) so mainRoads camber rises cleanly from s = 0.40m!
-      for (let j = 0; j < rows.length - 1; j++) {
+      for (let j = jStart; j < jEnd; j++) {
         const a = rows[j].outer, b = rows[j + 1].outer;
         const dx = b.x - a.x, dz = b.z - a.z;
         const l = Math.hypot(dx, dz);
@@ -8212,10 +8261,12 @@ export function buildMalthouseAndSquare(mats, colliders) {
       }
 
       // Build smooth concave dish surface & record exact s = 0.40m outer edge for the flush road polygon!
-      for (let j = 0; j < rows.length; j++) {
+      for (let j = jStart; j <= jEnd; j++) {
         const row = rows[j];
         const [nx, nz] = rowNorms[j];
-        const fade = Math.min(1, row.across / 0.25); // tapers dish cleanly as kerb return meets building wall
+        const fade = (ribbon.skipStartGutter && j === jStart) || (ribbon.skipEndGutter && j === jEnd)
+          ? 1.0
+          : Math.min(1, row.across / 0.25); // tapers dish cleanly as kerb return meets building wall
         const u = row.run / gutterRepeat;
         for (let k = 0; k < nDish; k++) {
           const [sRaw, dyRaw] = dishProfile[k];
@@ -8228,9 +8279,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
           gUvs.push(u, (sRaw - 0.20) / gutterRepeat);
           if (k === nDish - 1) outerGutterPts.push([wx, wz]);
         }
-        if (j > 0) {
-          const base0 = (j - 1) * nDish;
-          const base1 = j * nDish;
+        if (j > jStart) {
+          const base0 = (j - jStart - 1) * nDish;
+          const base1 = (j - jStart) * nDish;
           for (let k = 0; k < nDish - 1; k++) {
             const a0 = base0 + k, a1 = base0 + k + 1;
             const b0 = base1 + k, b1 = base1 + k + 1;
@@ -8241,10 +8292,12 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
       // Tiny hidden 3cm under-lip tab tucked strictly beneath the flush road edge (prevents any 1px raster seam!)
       const skirtStart = gPos.length / 3;
-      for (let j = 0; j < rows.length; j++) {
+      for (let j = jStart; j <= jEnd; j++) {
         const row = rows[j];
         const [nx, nz] = rowNorms[j];
-        const fade = Math.min(1, row.across / 0.25);
+        const fade = (ribbon.skipStartGutter && j === jStart) || (ribbon.skipEndGutter && j === jEnd)
+          ? 1.0
+          : Math.min(1, row.across / 0.25);
         const u = row.run / gutterRepeat;
         const sTop = 0.400 * (0.25 + 0.75 * fade);
         const sBot = 0.435 * (0.25 + 0.75 * fade);
@@ -8254,9 +8307,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
         gUvs.push(u, 0.20 / gutterRepeat);
         gPos.push(x1, getTerrainHeight(x1, z1) - 0.008, z1);
         gUvs.push(u, 0.23 / gutterRepeat);
-        if (j > 0) {
-          const a0 = skirtStart + (j - 1) * 2, a1 = a0 + 1;
-          const b0 = skirtStart + j * 2, b1 = b0 + 1;
+        if (j > jStart) {
+          const a0 = skirtStart + (j - jStart - 1) * 2, a1 = a0 + 1;
+          const b0 = skirtStart + (j - jStart) * 2, b1 = b0 + 1;
           gIdx.push(a0, a1, b1, a0, b1, b0);
         }
       }
@@ -8272,14 +8325,163 @@ export function buildMalthouseAndSquare(mats, colliders) {
     }
 
     group.userData.outerGutterPts = outerGutterPts;
+    group.userData.gutterStartRow = rows[jStart];
+    group.userData.gutterEndRow = rows[jEnd];
+    group.userData.gutterStartNorm = gutterStartNorm;
+    group.userData.gutterEndNorm = gutterEndNorm;
     return group;
   };
 
   const gutterByRibbon = new Map();
+  const ribbonGroups = new Map();
   for (const ribbon of PAVEMENT_RIBBONS) {
     const ribGroup = createCurvedPavementRibbon(ribbon);
     gutterByRibbon.set(ribbon.name, ribGroup.userData.outerGutterPts);
+    ribbonGroups.set(ribbon.name, ribGroup);
     root.add(ribGroup);
+  }
+
+  // Town Farm Cart Entrance: continuous flush 40cm stone-sett gutter bridge across the entrance mouth +
+  // lowered cobbled cartway apron running smoothly from road/gutter level right through the Town Farm gates!
+  const townFarmGutterOuterPts = [];
+  {
+    const tfRib = ribbonGroups.get('HighStW_to_SouthSquare_to_TownFarm');
+    const ceRib = ribbonGroups.get('ChurchStS_Cottages_to_VineHouse');
+    if (tfRib && ceRib) {
+      const aRow = tfRib.userData.gutterEndRow;
+      const bRow = ceRib.userData.gutterStartRow;
+      const aNorm = tfRib.userData.gutterEndNorm;
+      const bNorm = ceRib.userData.gutterStartNorm;
+
+      // 1. Continuous 40cm dished stone-sett gutter bridge across the ~3.5m Town Farm entrance mouth (no kerb!)
+      const dishProfile = [
+        [-0.015,  0.004],
+        [ 0.060, -0.010],
+        [ 0.140, -0.020],
+        [ 0.200, -0.024],
+        [ 0.260, -0.020],
+        [ 0.340, -0.010],
+        [ 0.400,  0.000]
+      ];
+      const nDish = dishProfile.length;
+      const steps = 8;
+      const gPos = [];
+      const gUvs = [];
+      const gIdx = [];
+      const spanLen = Math.hypot(bRow.outer.x - aRow.outer.x, bRow.outer.z - aRow.outer.z);
+      const bridgeInnerPts = [];
+
+      for (let sIdx = 0; sIdx <= steps; sIdx++) {
+        const t = sIdx / steps;
+        const ox = aRow.outer.x + (bRow.outer.x - aRow.outer.x) * t;
+        const oz = aRow.outer.z + (bRow.outer.z - aRow.outer.z) * t;
+        let nx = aNorm[0] + (bNorm[0] - aNorm[0]) * t;
+        let nz = aNorm[1] + (bNorm[1] - aNorm[1]) * t;
+        const nl = Math.hypot(nx, nz) || 1;
+        nx /= nl; nz /= nl;
+        const u = (aRow.run + spanLen * t) / gutterRepeat;
+        bridgeInnerPts.push([ox, oz]);
+
+        for (let k = 0; k < nDish; k++) {
+          const [sRaw, dyRaw] = dishProfile[k];
+          const wx = ox + nx * sRaw;
+          const wz = oz + nz * sRaw;
+          const wy = getTerrainHeight(wx, wz) + dyRaw;
+          gPos.push(wx, wy, wz);
+          gUvs.push(u, (sRaw - 0.20) / gutterRepeat);
+          if (k === nDish - 1) townFarmGutterOuterPts.push([wx, wz]);
+        }
+        if (sIdx > 0) {
+          const base0 = (sIdx - 1) * nDish;
+          const base1 = sIdx * nDish;
+          for (let k = 0; k < nDish - 1; k++) {
+            const a0 = base0 + k, a1 = base0 + k + 1;
+            const b0 = base1 + k, b1 = base1 + k + 1;
+            gIdx.push(a0, a1, b1, a0, b1, b0);
+          }
+          const prev = bridgeInnerPts[sIdx - 1];
+          const dx = ox - prev[0], dz = oz - prev[1];
+          const dl = Math.hypot(dx, dz) || 1;
+          allKerbSegs.push({
+            ax: prev[0], az: prev[1], bx: ox, bz: oz,
+            nx: -dz / dl, nz: dx / dl, endFade: 1.0
+          });
+        }
+      }
+
+      // 3cm under-lip tab tucked beneath the flush road edge
+      const skirtStart = gPos.length / 3;
+      for (let sIdx = 0; sIdx <= steps; sIdx++) {
+        const t = sIdx / steps;
+        const ox = aRow.outer.x + (bRow.outer.x - aRow.outer.x) * t;
+        const oz = aRow.outer.z + (bRow.outer.z - aRow.outer.z) * t;
+        let nx = aNorm[0] + (bNorm[0] - aNorm[0]) * t;
+        let nz = aNorm[1] + (bNorm[1] - aNorm[1]) * t;
+        const nl = Math.hypot(nx, nz) || 1;
+        nx /= nl; nz /= nl;
+        const u = (aRow.run + spanLen * t) / gutterRepeat;
+        const x0 = ox + nx * 0.400, z0 = oz + nz * 0.400;
+        const x1 = ox + nx * 0.435, z1 = oz + nz * 0.435;
+        gPos.push(x0, getTerrainHeight(x0, z0), z0);
+        gUvs.push(u, 0.20 / gutterRepeat);
+        gPos.push(x1, getTerrainHeight(x1, z1) - 0.008, z1);
+        gUvs.push(u, 0.23 / gutterRepeat);
+        if (sIdx > 0) {
+          const a0 = skirtStart + (sIdx - 1) * 2, a1 = a0 + 1;
+          const b0 = skirtStart + sIdx * 2, b1 = b0 + 1;
+          gIdx.push(a0, a1, b1, a0, b1, b0);
+        }
+      }
+
+      const bridgeGutterGeo = new THREE.BufferGeometry();
+      bridgeGutterGeo.setAttribute('position', new THREE.Float32BufferAttribute(gPos, 3));
+      bridgeGutterGeo.setAttribute('uv', new THREE.Float32BufferAttribute(gUvs, 2));
+      bridgeGutterGeo.setIndex(gIdx);
+      bridgeGutterGeo.computeVertexNormals();
+      const bridgeGutterMesh = new THREE.Mesh(bridgeGutterGeo, mats.roadGutter);
+      bridgeGutterMesh.receiveShadow = true;
+      root.add(bridgeGutterMesh);
+
+      // 2. Lowered, flush cobbled cartway apron running smoothly from the gutter lip between the two
+      //    curved kerb returns, right through the Town Farm gates and ~7.5m into Town Farm yard!
+      //    Tucks strictly behind the kerb returns beneath the flanking raised pavements so zero gap appears.
+      const eastTuck = [aRow.outer.x - aNorm[0] * 0.55 + 0.55, aRow.outer.z - aNorm[1] * 0.55];
+      const westTuck = [bRow.outer.x - bNorm[0] * 0.55 - 0.55, bRow.outer.z - bNorm[1] * 0.55];
+      const cartwayPts = [
+        eastTuck,
+        [aRow.outer.x, aRow.outer.z],
+        [bRow.outer.x, bRow.outer.z],
+        westTuck,
+        [-35.40, 28.50], // tucks cleanly behind CE-S east wall / right gatepost
+        [-32.25, 36.85], // along CE-S east wall deep into Town Farm yard
+        [-29.95, 36.15], // across Town Farm yard behind the twin gates
+        [-31.65, 28.05]  // along Town Farm west wall / left gatepost
+      ];
+      const cartShape = new THREE.Shape(cartwayPts.map(([x, z]) => new THREE.Vector2(x, -z)));
+      const mouthMidX = (aRow.outer.x + bRow.outer.x) * 0.5;
+      const mouthMidZ = (aRow.outer.z + bRow.outer.z) * 0.5;
+      const inNx = -(aNorm[0] + bNorm[0]) * 0.5;
+      const inNz = -(aNorm[1] + bNorm[1]) * 0.5;
+      const inLen = Math.hypot(inNx, inNz) || 1;
+      const cartGeo = subdivideAndDrapeShapeGeo(
+        cartShape,
+        (wx, wz) => {
+          // 100% flush with the gutter inner lip (+0.004m) at the street mouth, rising gently to +0.016m inside the yard
+          const depthIn = Math.max(0, ((wx - mouthMidX) * inNx + (wz - mouthMidZ) * inNz) / inLen);
+          const lift = 0.004 + Math.min(1, depthIn / 3.5) * 0.012;
+          return getTerrainHeight(wx, wz) + lift;
+        },
+        0.55,
+        1 / pavementRepeat
+      );
+      const cartMat = mats.pavementRibbon.clone();
+      cartMat.polygonOffset = true;
+      cartMat.polygonOffsetFactor = -2;
+      cartMat.polygonOffsetUnits = -2;
+      const cartMesh = new THREE.Mesh(cartGeo, cartMat);
+      cartMesh.receiveShadow = true;
+      root.add(cartMesh);
+    }
   }
 
   // Unpaved Edwardian Country Dirt Roads with subtle parabolic road camber (+9.5cm crown draining cleanly
@@ -8313,8 +8515,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
       [-12.5, -8.7], [-22.9, 0.8], [-16.3, 5.9], [-27.3, 16.6],
       [-47.7, 23.5], [-68.6, 24.5], [-85.9, 24.7], [-112.0, 25.5],
       [-112.0, 32.4], [-91.5, 31.4], [-89.50, 30.32], [-86.89, 34.64], [-81.35, 34.45], [-74.79, 34.29],
-      ...(gutterByRibbon.get('VineHouseWrap') || []).slice().reverse(),
-      ...(gutterByRibbon.get('HighStW_to_SouthSquare_to_ChurchStS') || []).slice().reverse(),
+      ...(gutterByRibbon.get('ChurchStS_Cottages_to_VineHouse') || []).slice().reverse(),
+      ...townFarmGutterOuterPts.slice().reverse(),
+      ...(gutterByRibbon.get('HighStW_to_SouthSquare_to_TownFarm') || []).slice().reverse(),
       [35.2, 52.0], [54.1, 40.8],
       ...(gutterByRibbon.get('LionArchSouth_to_HighStE') || []).slice().reverse(),
       ...(gutterByRibbon.get('DukeStE_to_LionArchNorth') || []).slice().reverse(),

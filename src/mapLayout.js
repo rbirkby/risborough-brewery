@@ -752,9 +752,8 @@ export const SIDEWALKS = [
   ...SQUARE_BUILDINGS.dukeWest.map((b) => makeFrontPavement(b, 1.85, 0.0, 0.8)),
   ...SQUARE_BUILDINGS.dukeEast.map((b) => makeFrontPavement(b, 1.85, 0.0, 0.8)),
   // South Market Square, High Street West & Church Street South
-  // (wide on the Square / High St West; narrow ~1.25m on Church St toward the Malthouse so the road stays cart-passable)
   ...SQUARE_BUILDINGS.southAndChurchEnd.map((b) =>
-    makeFrontPavement(b, b.label && b.label.startsWith('CE-') ? 1.25 : (b.label === 'TownFarm' ? 2.95 : 4.30), 0.0, 0.9)
+    makeFrontPavement(b, b.label && b.label.startsWith('CE-') ? 1.95 : (b.label === 'TownFarm' ? 2.60 : 4.30), 0.0, 0.9)
   )
 ];
 
@@ -804,27 +803,39 @@ export const PAVEMENT_RIBBONS = [
     radii: [1.6, 4.8, 4.5, 4.5]
   },
   {
-    name: 'HighStW_to_SouthSquare_to_ChurchStS',
+    name: 'HighStW_to_SouthSquare_to_TownFarm',
     width: 4.40,
-    // Keep Square / High St West promenade; pinch Church Street South to ~1.25m so carts still clear
-    widths: [3.60, 4.20, 4.60, 4.60, 4.30, 1.55, 1.25],
+    // Broad Square / High St West promenade tapering smoothly to Town Farm's west gatepost (curbs return cleanly for cart entrance!)
+    widths: [3.60, 4.20, 4.60, 4.60, 4.30, 2.25],
     pts: [
       [26.92, 39.70],   // High Street West 555 SE end (exact OSM 311833860)
       [13.31, 26.71],   // High Street West 555 / 544 bend (exact OSM corner)
       [2.01, 23.32],    // Broad sweeping curve from High St West 544 into South Market Square!
       [-6.65, 22.98],   // Fish & Chips / Whiteleaf seam
       [-19.84, 24.58],  // Whiteleaf / Town Farm seam
-      [-33.40, 28.18],  // Smooth Town Farm -> Church Street South transition
-      [-59.09, 36.85]   // Church Street South CE-S-West far west end
+      [-31.90, 27.94]   // Town Farm west corner (left gatepost of Town Farm cart entrance)
     ],
-    radii: [8.0, 8.0, 8.0, 8.0, 6.0]
+    radii: [8.0, 8.0, 8.0, 8.0],
+    endReturn: 0.85,
+    skipEndGutter: true
   },
   {
-    name: 'VineHouseWrap',
-    width: 1.10,
+    name: 'ChurchStS_Cottages_to_VineHouse',
+    width: 1.90,
+    // Continuous cobbled pavement (~2.05m -> 1.65m along CE-S & CE-S-West) curving seamlessly into Vine House's wrap-around pavement!
     // Historically the raised pavement ends cleanly at the west end of Vine House (no pavement around Timothy East or Church End Tudor!)
-    pts: [vineOutline[3], vineOutline[4], vineOutline[5]],
-    radii: [1.35]
+    widths: [2.05, 2.00, 1.65, 1.15, 1.10],
+    pts: [
+      [-35.01, 28.26],  // CE-S east corner (right gatepost of Town Farm cart entrance)
+      [-43.29, 31.26],  // CE-S / CE-S-West seam
+      vineOutline[3],   // CE-S-West / Vine House inside corner (sweeps smoothly into Vine House!)
+      vineOutline[4],   // Vine House NE corner
+      vineOutline[5]    // Vine House NW corner (pavement ends cleanly before Timothy East!)
+    ],
+    radii: [4.0, 2.8, 1.35],
+    startReturn: 0.85,
+    skipStartGutter: true,
+    insideCornerFills: [{ pt: vineOutline[3], radius: 3.15 }]
   }
 ];
 
