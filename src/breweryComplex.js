@@ -33,7 +33,66 @@ import {
 } from './mapLayout.js';
 import { getTerrainHeight } from './terrainData.js';
 
-// Authentic Oak Beer Cask / Barrel
+// Cached procedural 3D Cast Brass Beer Barrel Collar ("◆ T PARSONS ◆ PRINCES RISBOROUGH")
+// Shared geometries across every brewery barrel for zero per-barrel geometry allocation overhead!
+const BRASS_COLLAR_CACHE = new Map();
+function getBrassCollarGeos(rOut = 0.052) {
+  const key = rOut.toFixed(4);
+  if (BRASS_COLLAR_CACHE.has(key)) return BRASS_COLLAR_CACHE.get(key);
+  const rIn = rOut * 0.613;
+  const h = rOut * 0.25;
+  // Smooth bevelled cast-brass annular flange profile (LatheGeometry around +Y)
+  const profile = [
+    new THREE.Vector2(rOut, 0.0),
+    new THREE.Vector2(rOut, h * 0.45),
+    new THREE.Vector2(rOut * 0.965, h * 0.84),
+    new THREE.Vector2(rOut * 0.905, h),
+    new THREE.Vector2(rIn * 1.11, h),
+    new THREE.Vector2(rIn * 1.04, h * 0.82),
+    new THREE.Vector2(rIn, h * 0.45),
+    new THREE.Vector2(rIn, -h * 0.55)
+  ];
+  const ringGeo = new THREE.LatheGeometry(profile, 36);
+  // Assign exact planar top-down UVs so the circular cast lettering ("T PARSONS / PRINCES RISBOROUGH")
+  // wraps seamlessly across the crowned brass face and bevelled lips with zero seam!
+  const pos = ringGeo.attributes.position;
+  const uv = ringGeo.attributes.uv;
+  for (let i = 0; i < pos.count; i++) {
+    const px = pos.getX(i);
+    const pz = pos.getZ(i);
+    uv.setXY(i, 0.5 + px / (2 * rOut), 0.5 - pz / (2 * rOut));
+  }
+  uv.needsUpdate = true;
+  ringGeo.computeVertexNormals();
+
+  // Deep recessed dark bore disc inside the collar throat (gives genuine shadowed tap/bung hole depth!)
+  const boreGeo = new THREE.CylinderGeometry(rIn * 0.99, rIn * 0.99, h * 0.35, 24);
+  boreGeo.translate(0, h * 0.08, 0);
+
+  const pair = { ringGeo, boreGeo };
+  BRASS_COLLAR_CACHE.set(key, pair);
+  return pair;
+}
+
+const COLLAR_BORE_MAT = new THREE.MeshStandardMaterial({
+  color: '#16110c',
+  roughness: 0.94,
+  metalness: 0.12
+});
+
+function createBrassBarrelCollar(mats, rOut = 0.052) {
+  const cg = new THREE.Group();
+  const { ringGeo, boreGeo } = getBrassCollarGeos(rOut);
+  const ring = new THREE.Mesh(ringGeo, mats.brassBarrelCollar);
+  ring.castShadow = true;
+  ring.receiveShadow = true;
+  cg.add(ring);
+  const bore = new THREE.Mesh(boreGeo, COLLAR_BORE_MAT);
+  cg.add(bore);
+  return cg;
+}
+
+// Authentic Oak Beer Cask / Barrel (fitted with procedural T. Parsons Princes Risborough brass collars!)
 function createBeerBarrel(mats, { scale = 1.0, lying = false } = {}) {
   const g = new THREE.Group();
   const pts = [
@@ -54,6 +113,19 @@ function createBeerBarrel(mats, { scale = 1.0, lying = false } = {}) {
     hoop.rotation.x = Math.PI / 2;
     hoop.position.y = hy;
     g.add(hoop);
+  }
+
+  // 1. Brass Bung-Hole (Shive) Bush Collar mounted flush on the oak bilge stave (+Z, ~7.0cm / 2.75" OD)
+  if (mats.brassBarrelCollar) {
+    const bilgeCollar = createBrassBarrelCollar(mats, 0.035);
+    bilgeCollar.position.set(0, 0, 0.315);
+    bilgeCollar.rotation.x = Math.PI / 2;
+    g.add(bilgeCollar);
+
+    // 2. Brass Tap-Hole (Keystone) Collar set into the upper/front barrel head (~5.4cm / 2.1" OD, near chime)
+    const headCollar = createBrassBarrelCollar(mats, 0.027);
+    headCollar.position.set(0, 0.439, 0.145);
+    g.add(headCollar);
   }
 
   g.scale.setScalar(scale);
@@ -2025,6 +2097,7 @@ export function buildBreweryComplex(mats, colliders) {
       b.position.x = bx;
       b.position.y += brewGroundY(bx, bz) + 0.04;
       b.position.z = bz;
+      b.rotation.y = yRotY;
       root.add(b);
     }
   }
@@ -2239,6 +2312,7 @@ export function buildBreweryComplex(mats, colliders) {
       b.position.x = pt.x;
       b.position.y += brewGroundY(pt.x, pt.z) + 0.04;
       b.position.z = pt.z;
+      b.rotation.y = pt.rotY;
       root.add(b);
     }
   }
@@ -3115,6 +3189,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
         b.position.x = bx;
         b.position.y += stGroundY(bx, bz) + 0.04;
         b.position.z = bz;
+        b.rotation.y = -Math.PI / 2;
         root.add(b);
       }
     }

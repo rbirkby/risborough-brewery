@@ -3712,6 +3712,204 @@ export function createMaterialLibrary() {
       }),
       roughness: 0.55,
       metalness: 0.05
-    })
+    }),
+    // Authentic Lion Brewery Cast Brass Beer Barrel Tap/Bung Collar ("◆ T PARSONS ◆ PRINCES RISBOROUGH")
+    // Procedural albedo, bump & roughness maps matching the surviving brass barrel bush from the brewery!
+    brassBarrelCollar: (() => {
+      const S = 512;
+      const cx = S / 2, cy = S / 2;
+      const rOut = 248;
+      const rIn = 152;
+      const rMid = (rOut + rIn) * 0.5; // 200px text midline
+      const rand = seededRand(19057);
+
+      const cAlb = createCanvas(S, S);
+      const ctxA = cAlb.getContext('2d');
+      const cBmp = createCanvas(S, S);
+      const ctxB = cBmp.getContext('2d');
+      const cRgh = createCanvas(S, S);
+      const ctxR = cRgh.getContext('2d');
+
+      // 1. Base aged cast brass radial shading (pale champagne-gold crown, dark tarnished inner bore & bevel edge)
+      const radAlb = ctxA.createRadialGradient(cx, cy, rIn - 10, cx, cy, rOut + 4);
+      radAlb.addColorStop(0.00, '#14100b');
+      radAlb.addColorStop(0.06, '#231c12');
+      radAlb.addColorStop(0.14, '#7d6e46');
+      radAlb.addColorStop(0.24, '#cfc294');
+      radAlb.addColorStop(0.54, '#ddd2a8');
+      radAlb.addColorStop(0.82, '#c5b788');
+      radAlb.addColorStop(0.94, '#6e603b');
+      radAlb.addColorStop(1.00, '#2a2216');
+      ctxA.fillStyle = radAlb;
+      ctxA.fillRect(0, 0, S, S);
+
+      const radBmp = ctxB.createRadialGradient(cx, cy, rIn - 10, cx, cy, rOut + 4);
+      radBmp.addColorStop(0.00, '#101010');
+      radBmp.addColorStop(0.10, '#383838');
+      radBmp.addColorStop(0.22, '#bcbcbc');
+      radBmp.addColorStop(0.54, '#d6d6d6');
+      radBmp.addColorStop(0.84, '#b8b8b8');
+      radBmp.addColorStop(0.95, '#606060');
+      radBmp.addColorStop(1.00, '#282828');
+      ctxB.fillStyle = radBmp;
+      ctxB.fillRect(0, 0, S, S);
+
+      const radRgh = ctxR.createRadialGradient(cx, cy, rIn - 10, cx, cy, rOut + 4);
+      radRgh.addColorStop(0.00, '#e6e6e6');
+      radRgh.addColorStop(0.12, '#b8b8b8');
+      radRgh.addColorStop(0.24, '#5a5a5a');
+      radRgh.addColorStop(0.55, '#464646');
+      radRgh.addColorStop(0.85, '#626262');
+      radRgh.addColorStop(1.00, '#c0c0c0');
+      ctxR.fillStyle = radRgh;
+      ctxR.fillRect(0, 0, S, S);
+
+      // 2. Organic cast brass mottling, wear scratches & tiny foundry pits (just like the surviving brass bush!)
+      for (let i = 0; i < 650; i++) {
+        const ang = rand() * Math.PI * 2;
+        const rad = rIn + 8 + rand() * (rOut - rIn - 16);
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        const sz = 1.2 + rand() * 5.2;
+        const dark = rand() < 0.55;
+        ctxA.fillStyle = dark
+          ? `rgba(62, 50, 28, ${(0.08 + rand() * 0.18).toFixed(2)})`
+          : `rgba(245, 238, 206, ${(0.08 + rand() * 0.16).toFixed(2)})`;
+        ctxA.beginPath();
+        ctxA.arc(px, py, sz, 0, Math.PI * 2);
+        ctxA.fill();
+
+        ctxB.fillStyle = dark
+          ? `rgba(45, 45, 45, ${(0.12 + rand() * 0.22).toFixed(2)})`
+          : `rgba(240, 240, 240, ${(0.08 + rand() * 0.14).toFixed(2)})`;
+        ctxB.beginPath();
+        ctxB.arc(px, py, sz * 0.85, 0, Math.PI * 2);
+        ctxB.fill();
+
+        ctxR.fillStyle = dark ? 'rgba(165, 165, 165, 0.20)' : 'rgba(55, 55, 55, 0.16)';
+        ctxR.beginPath();
+        ctxR.arc(px, py, sz, 0, Math.PI * 2);
+        ctxR.fill();
+      }
+      // Fine hammer & cooper's tool scuffs across the brass face
+      for (let i = 0; i < 120; i++) {
+        const ang = rand() * Math.PI * 2;
+        const rad = rIn + 14 + rand() * (rOut - rIn - 28);
+        const px = cx + Math.cos(ang) * rad;
+        const py = cy + Math.sin(ang) * rad;
+        const len = 6 + rand() * 18;
+        const dir = rand() * Math.PI * 2;
+        const x2 = px + Math.cos(dir) * len;
+        const y2 = py + Math.sin(dir) * len;
+        ctxA.strokeStyle = rand() < 0.5 ? 'rgba(248, 242, 215, 0.22)' : 'rgba(54, 42, 22, 0.22)';
+        ctxA.lineWidth = 0.8 + rand() * 1.4;
+        ctxA.beginPath(); ctxA.moveTo(px, py); ctxA.lineTo(x2, y2); ctxA.stroke();
+        ctxB.strokeStyle = 'rgba(75, 75, 75, 0.24)';
+        ctxB.lineWidth = 1.0;
+        ctxB.beginPath(); ctxB.moveTo(px, py); ctxB.lineTo(x2, y2); ctxB.stroke();
+      }
+
+      // 3. Deeply stamped/cast circular lettering ("◆ T PARSONS ◆" on top, "PRINCES RISBOROUGH" along bottom)
+      const drawArcText = (ctx, text, startDeg, endDeg, isBottom, { fill, stroke, lineWidth, font }) => {
+        ctx.save();
+        ctx.font = font;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        const chars = [...text];
+        // Weight narrow letters slightly less so kerning matches authentic hand-punched brass lettering
+        const weights = chars.map((ch) => (ch === 'I' ? 0.58 : ch === ' ' ? 0.72 : ch === 'T' ? 0.90 : 1.0));
+        const totalW = weights.reduce((a, b) => a + b, 0);
+        const startRad = (startDeg * Math.PI) / 180;
+        const endRad = (endDeg * Math.PI) / 180;
+        let acc = 0;
+        for (let i = 0; i < chars.length; i++) {
+          const mid = (acc + weights[i] * 0.5) / totalW;
+          acc += weights[i];
+          const ch = chars[i];
+          if (ch === ' ') continue;
+          const a = startRad + (endRad - startRad) * mid;
+          const x = cx + Math.cos(a) * rMid;
+          const y = cy + Math.sin(a) * rMid;
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(isBottom ? a - Math.PI / 2 : a + Math.PI / 2);
+          ctx.scale(0.92, 1.06);
+          if (stroke) {
+            ctx.strokeStyle = stroke;
+            ctx.lineWidth = lineWidth;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(ch, 0, 0);
+          }
+          if (fill) {
+            ctx.fillStyle = fill;
+            ctx.fillText(ch, 0, 0);
+          }
+          ctx.restore();
+        }
+        ctx.restore();
+      };
+
+      const drawDiamond = (ctx, deg, size, fill, stroke, lw = 2) => {
+        const a = (deg * Math.PI) / 180;
+        const x = cx + Math.cos(a) * rMid;
+        const y = cy + Math.sin(a) * rMid;
+        ctx.save();
+        ctx.translate(x, y);
+        ctx.rotate(a + Math.PI / 4);
+        if (stroke) {
+          ctx.strokeStyle = stroke;
+          ctx.lineWidth = lw;
+          ctx.strokeRect(-size / 2, -size / 2, size, size);
+        }
+        if (fill) {
+          ctx.fillStyle = fill;
+          ctx.fillRect(-size / 2, -size / 2, size, size);
+        }
+        ctx.restore();
+      };
+
+      const topFont = '700 50px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+      const botFont = '700 45px "Arial Narrow", "Helvetica Neue", Arial, sans-serif';
+
+      // Subtle bright burnished brass burr around stamped strokes -> then deep dark oxidized patina recess!
+      drawArcText(ctxA, 'T PARSONS', -144, -36, false, { stroke: 'rgba(246, 238, 206, 0.55)', lineWidth: 5, font: topFont });
+      drawArcText(ctxA, 'T PARSONS', -144, -36, false, { fill: '#1c150c', stroke: '#2c2214', lineWidth: 1.4, font: topFont });
+      drawArcText(ctxA, 'PRINCES RISBOROUGH', 173, 7, true, { stroke: 'rgba(246, 238, 206, 0.52)', lineWidth: 4.5, font: botFont });
+      drawArcText(ctxA, 'PRINCES RISBOROUGH', 173, 7, true, { fill: '#1c150c', stroke: '#2c2214', lineWidth: 1.3, font: botFont });
+      for (const deg of [-161, -19]) {
+        drawDiamond(ctxA, deg, 16, '#1c150c', 'rgba(246, 238, 206, 0.55)', 3);
+      }
+
+      // Matching deep recessed bump map + matte roughness inside stamped letters & lozenges
+      drawArcText(ctxB, 'T PARSONS', -144, -36, false, { stroke: '#eeeeee', lineWidth: 5, font: topFont });
+      drawArcText(ctxB, 'T PARSONS', -144, -36, false, { fill: '#121212', font: topFont });
+      drawArcText(ctxB, 'PRINCES RISBOROUGH', 173, 7, true, { stroke: '#eeeeee', lineWidth: 4.5, font: botFont });
+      drawArcText(ctxB, 'PRINCES RISBOROUGH', 173, 7, true, { fill: '#121212', font: botFont });
+      for (const deg of [-161, -19]) {
+        drawDiamond(ctxB, deg, 16, '#121212', '#eeeeee', 3);
+      }
+
+      drawArcText(ctxR, 'T PARSONS', -144, -36, false, { fill: '#e0e0e0', font: topFont });
+      drawArcText(ctxR, 'PRINCES RISBOROUGH', 173, 7, true, { fill: '#e0e0e0', font: botFont });
+      for (const deg of [-161, -19]) {
+        drawDiamond(ctxR, deg, 16, '#e0e0e0', null);
+      }
+
+      const map = configureTex(cAlb, 1, 1, true);
+      const bumpMap = configureTex(cBmp, 1, 1, false);
+      const roughnessMap = configureTex(cRgh, 1, 1, false);
+      map.wrapS = map.wrapT = THREE.ClampToEdgeWrapping;
+      bumpMap.wrapS = bumpMap.wrapT = THREE.ClampToEdgeWrapping;
+      roughnessMap.wrapS = roughnessMap.wrapT = THREE.ClampToEdgeWrapping;
+
+      return new THREE.MeshStandardMaterial({
+        map,
+        bumpMap,
+        bumpScale: 0.012,
+        roughnessMap,
+        roughness: 1.0,
+        metalness: 0.84
+      });
+    })()
   };
 }
