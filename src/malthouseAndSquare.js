@@ -3035,33 +3035,71 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
       yard.add(spareWheel);
     }
 
-    // Carved stone horse watering trough & cast-iron hand pump set neatly against struttRear's brick wall!
+    // Carved hollow bevelled stone horse watering trough & cast-iron yard hand pump (matching the Dray Yard trough!)
     {
       const troughGroup = new THREE.Group();
-      // Placed along OSM struttRear SW wall (7.14,-3.48)->(8.47,-24.42) at t=0.35, inset 0.42m into yard
-      troughGroup.position.set(7.18, 0, -10.85);
-      troughGroup.rotation.y = Math.atan2(20.94, 1.33); // parallel to struttRear SW wall
-      const tOuter = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.62, 0.64), mats.stone);
-      tOuter.position.y = 0.31;
-      troughGroup.add(tOuter);
-      const tWater = new THREE.Mesh(
-        new THREE.BoxGeometry(1.36, 0.04, 0.44),
-        new THREE.MeshStandardMaterial({ color: '#2b474d', roughness: 0.16, metalness: 0.25 })
+      // Placed along OSM struttRear SW wall (7.14,-3.48)->(8.47,-24.42) at t=0.35, inset 0.46m into yard
+      troughGroup.position.set(7.15, 0.01, -10.84);
+      // Local +Z runs parallel along struttRear SW wall; local +X faces into the open W. M. Harris yard
+      troughGroup.rotation.y = Math.atan2(1.33, -20.94);
+
+      const basin = (x, z, r) => {
+        const shape = new THREE.Shape();
+        shape.moveTo(x - r, z);
+        shape.lineTo(-x + r, z).quadraticCurveTo(-x, z, -x, z - r);
+        shape.lineTo(-x, -z + r).quadraticCurveTo(-x, -z, -x + r, -z);
+        shape.lineTo(x - r, -z).quadraticCurveTo(x, -z, x, -z + r);
+        shape.lineTo(x, z - r).quadraticCurveTo(x, z, x - r, z);
+        return shape;
+      };
+      const rim = basin(0.41, 0.66, 0.065);
+      const hollow = basin(0.345, 0.595, 0.09);
+      rim.holes.push(hollow);
+
+      const stoneMat = mats.stone.clone();
+      stoneMat.color.set('#a99e8c');
+      const trough = new THREE.Mesh(new THREE.ExtrudeGeometry(rim, {
+        depth: 0.42, bevelSize: 0.015, bevelThickness: 0.015, bevelSegments: 2, curveSegments: 4
+      }), stoneMat);
+      trough.rotation.x = -Math.PI / 2;
+      trough.position.set(0, 0.01, 0);
+
+      const water = new THREE.Mesh(
+        new THREE.ShapeGeometry(hollow, 4),
+        new THREE.MeshStandardMaterial({
+          color: '#334541', roughness: 0.115, metalness: 0.1,
+          defines: { SITE_WATER: 1 }
+        })
       );
-      tWater.position.y = 0.58;
-      troughGroup.add(tWater);
-      // Cast-iron yard pump standing at one end of the trough
-      const pumpPost = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 1.18, 10), mats.ironDark);
-      pumpPost.position.set(-0.98, 0.59, 0);
-      troughGroup.add(pumpPost);
-      const pumpSpout = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.032, 0.34, 8), mats.ironDark);
-      pumpSpout.rotation.z = -Math.PI / 2 + 0.22;
-      pumpSpout.position.set(-0.82, 0.84, 0);
-      troughGroup.add(pumpSpout);
-      const pumpHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 0.68, 6), mats.ironDark);
-      pumpHandle.rotation.z = 0.52;
-      pumpHandle.position.set(-1.18, 0.92, 0);
-      troughGroup.add(pumpHandle);
+      water.position.z = 0.35;
+      trough.add(water);
+      troughGroup.add(trough);
+
+      // Detailed cast-iron yard hand pump standing cleanly at the south end of the trough, pouring into the basin
+      const pump = new THREE.Group();
+      pump.position.set(0, 0, -0.82);
+      pump.rotation.y = Math.PI / 2; // local -X spout aims along +Z straight over the stone basin!
+      const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.25, 16), mats.ironDark);
+      pCol.position.y = 0.62;
+      pump.add(pCol);
+      for (const [radius, y, height] of [[0.18, 0.04, 0.08], [0.15, 0.13, 0.04], [0.134, 0.92, 0.10], [0.14, 1.23, 0.05]]) {
+        const collar = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, height, 16), mats.ironDark);
+        collar.position.y = y;
+        pump.add(collar);
+      }
+      const spoutPath = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-0.08, 0.92, 0), new THREE.Vector3(-0.35, 0.92, 0),
+        new THREE.Vector3(-0.41, 0.89, 0), new THREE.Vector3(-0.43, 0.80, 0)
+      ]);
+      const spout = new THREE.Mesh(new THREE.TubeGeometry(spoutPath, 12, 0.04, 10), mats.ironDark);
+      pump.add(spout);
+      const handle = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.021, 0.72, 10), mats.ironDark);
+      handle.rotation.z = 0.57;
+      handle.position.set(0.28, 0.86, 0);
+      pump.add(handle);
+      troughGroup.add(pump);
+
+      setShadow(troughGroup, true, true);
       yard.add(troughGroup);
     }
 
