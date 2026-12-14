@@ -2906,54 +2906,103 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
       yard.add(rearWinU);
     }
 
-    // Continuous sunlit Denner Hill cobblestone paving running through the archway straight out into the rear coachyard
-    // between the Post Office rear wing (right/NE) and the real 1897 OS W. M. Harris Cart Sheds & Stables (left/SW)!
+    // Continuous terrain-draped Denner Hill cobblestone paving running through the W. M. Harris archway straight out
+    // into the REAL 1897 OS coachyard on the SW side of the Cart Sheds & Stables (bounded SW by the Old Vicarage garden wall)!
     const house = SQUARE_BUILDINGS.tudor;
+    const cosT = Math.cos(house.rotY), sinT = Math.sin(house.rotY);
+    const toWT = (lx, lz) => [house.x + lx * cosT + lz * sinT, house.z - lx * sinT + lz * cosT];
+    const tudorBaseY = getTerrainHeight(...toWT(0, house.d / 2));
+    const localGroundY = (lx, lz) => {
+      const [wx, wz] = toWT(lx, lz);
+      return getTerrainHeight(wx, wz) - tudorBaseY;
+    };
     const yardEdge = (key, i) => {
       const [x, z] = OSM_MARKET_REAR_POLYS[key].pts[i];
       const dx = x - house.x, dz = z - house.z;
-      const c = Math.cos(house.rotY), s = Math.sin(house.rotY);
-      return [dx * c - dz * s, dx * s + dz * c];
+      return [dx * cosT - dz * sinT, dx * sinT + dz * cosT];
     };
-    const nearPost = yardEdge('struttRear', 3);
-    const farPost = yardEdge('struttRear', 2);
-    const nearCart = yardEdge('harrisCartShed', 0);
-    const farCart = yardEdge('harrisCartShed', 1);
-    const farStable = yardEdge('harrisStables', 1);
-    const rearWallZ = farStable[1];
-    const gateL = farStable[0] + 1.65;
-    const gateR = gateL + 2;
-    const eastEnd = gateR + 1.7;
-    const yardPolyXZ = [
-      [archStart + archW, rearZ], nearPost, farPost,
-      [eastEnd, rearWallZ], farStable, farCart, nearCart,
-      yardEdge('Harris stable return', 2), [0.06, -7.45], [0.06, rearZ]
-    ];
-    const yardShape = new THREE.Shape();
-    yardPolyXZ.forEach(([px, pz], idx) => {
-      if (idx === 0) yardShape.moveTo(px, -pz);
-      else yardShape.lineTo(px, -pz);
-    });
-    yardShape.closePath();
-    const yardCobbleMat = mats.makeTiledMat(mats.sets.cobble, 0.34, 0.34, 0.84, 0.055).clone();
-    yardCobbleMat.color = new THREE.Color('#d8ccb8');
-    yardCobbleMat.polygonOffset = true;
-    yardCobbleMat.polygonOffsetFactor = -4;
-    yardCobbleMat.polygonOffsetUnits = -4;
-    const yardFloor = new THREE.Mesh(new THREE.ShapeGeometry(yardShape), yardCobbleMat);
-    yardFloor.rotation.x = -Math.PI / 2;
-    yardFloor.position.y = 0.022;
-    yardFloor.receiveShadow = true;
-    yard.add(yardFloor);
+
+    // Exact 1897 OS building corners bounding the W. M. Harris coachyard (in tudor-local XZ):
+    const retNE    = yardEdge('Harris stable return', 2); // NE corner of Harris stable return (meets Post Office boundary wall)
+    const retNW    = yardEdge('Harris stable return', 1);
+    const cartSW0  = yardEdge('harrisCartShed', 3);       // Near SE corner of Cart Shed SW (yard-facing) elevation
+    const cartSW1  = yardEdge('harrisCartShed', 2);       // Far NW corner of Cart Shed / SE corner of Stables SW elevation
+    const stabSW1  = yardEdge('harrisStables', 2);        // Far NW corner of Stables SW elevation
+    const padNE    = yardEdge('Harris paddock shed', 2);  // NE corner of far NW paddock shed (opposite Stables NW corner)
+    const padSW    = yardEdge('Harris paddock shed', 1);  // SW corner of far NW paddock shed (meets Old Vicarage garden wall)
+    const stratNW  = yardEdge('stratfordsRear', 3);       // NW rear corner of Stratfords/Tudor wing (meets Old Vicarage garden wall)
+    const stratMid = yardEdge('stratfordsRear', 2);
+    const stratNE  = yardEdge('stratfordsRear', 1);
+
+    // Terrain-draped cobbled yard mesh covering the real SW W. M. Harris coachyard (subdivided so cobbles hug the 0.8m slope cleanly!)
+    {
+      const yPoly = [
+        [archStart + archW, rearZ],
+        retNE, retNW, cartSW0, cartSW1, stabSW1,
+        padNE, padSW, stratNW, stratMid, stratNE,
+        [archStart, rearZ]
+      ];
+      // Point-in-polygon helper for clean subdivided draped grid clipped/projected onto the yard polygon
+      const segs = 28, cols = 12;
+      const zMinY = Math.min(...yPoly.map(p => p[1]));
+      const zMaxY = rearZ;
+      // Helper to find exact [xMin, xMax] inside yPoly at any slice z
+      const sliceX = (z) => {
+        const xs = [];
+        for (let i = 0; i < yPoly.length; i++) {
+          const [x0, z0] = yPoly[i];
+          const [x1, z1] = yPoly[(i + 1) % yPoly.length];
+          if ((z0 <= z && z1 > z) || (z1 <= z && z0 > z)) {
+            xs.push(x0 + (z - z0) * (x1 - x0) / (z1 - z0));
+          }
+        }
+        if (xs.length < 2) return [stratNW[0], cartSW0[0]];
+        xs.sort((a, b) => a - b);
+        return [xs[0], xs[xs.length - 1]];
+      };
+      const pos = [], uvs = [], idx = [];
+      for (let iz = 0; iz <= segs; iz++) {
+        const tz = iz / segs;
+        const z = zMaxY + (zMinY - zMaxY) * tz;
+        const zClamped = Math.max(zMinY + 0.05, Math.min(zMaxY - 0.05, z));
+        const [xL, xR] = sliceX(zClamped);
+        for (let ix = 0; ix <= cols; ix++) {
+          const tx = ix / cols;
+          const x = xL + (xR - xL) * tx;
+          const gy = localGroundY(x, z) + 0.036;
+          pos.push(x, gy, z);
+          uvs.push(x * 0.34, z * 0.34);
+        }
+      }
+      const stride = cols + 1;
+      for (let iz = 0; iz < segs; iz++) {
+        for (let ix = 0; ix < cols; ix++) {
+          const a = iz * stride + ix;
+          const b = a + 1;
+          const c = a + stride;
+          const d = c + 1;
+          idx.push(a, b, d, a, d, c);
+        }
+      }
+      const yardGeo = new THREE.BufferGeometry();
+      yardGeo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+      yardGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+      yardGeo.setIndex(idx);
+      yardGeo.computeVertexNormals();
+
+      const yardCobbleMat = mats.makeTiledMat(mats.sets.cobble, 1, 1, 0.84, 0.055).clone();
+      yardCobbleMat.color = new THREE.Color('#d8ccb8');
+      yardCobbleMat.polygonOffset = true;
+      yardCobbleMat.polygonOffsetFactor = -4;
+      yardCobbleMat.polygonOffsetUnits = -4;
+      const yardFloor = new THREE.Mesh(yardGeo, yardCobbleMat);
+      yardFloor.receiveShadow = true;
+      yard.add(yardFloor);
+    }
 
     // Terrain-draped dry sheltered cobbles inside the covered W. M. Harris horse & trap entrance
     // (draped strictly above real LiDAR terrain so wet marketGround never bleeds through when looking down!)
     {
-      const cfgT = SQUARE_BUILDINGS.tudor;
-      const cosT = Math.cos(cfgT.rotY), sinT = Math.sin(cfgT.rotY);
-      const toWT = (lx, lz) => [cfgT.x + lx * cosT + lz * sinT, cfgT.z - lx * sinT + lz * cosT];
-      const tudorBaseY = getTerrainHeight(...toWT(0, cfgT.d / 2));
-
       const pW = archW + 0.06;
       const pL = d + 0.16;
       const pGeo = new THREE.PlaneGeometry(pW, pL, 4, 12);
@@ -2962,8 +3011,7 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
       for (let i = 0; i < pPos.count; i++) {
         const lx = pPos.getX(i) + archX;
         const lz = pPos.getZ(i) - 0.02;
-        const [wx, wz] = toWT(lx, lz);
-        const localTerrY = getTerrainHeight(wx, wz) - tudorBaseY;
+        const localTerrY = localGroundY(lx, lz);
         pPos.setY(i, Math.max(0.032, localTerrY + 0.045));
       }
       pGeo.computeVertexNormals();
@@ -2977,59 +3025,97 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
       yard.add(passFloor);
     }
 
-    // Helper: weathered warm-brick courtyard boundary wall with limestone coping (deep footing into sloped rear terrain)
-    const addYardWall = (x0, z0, x1, z1, wallH = 2.15, thick = 0.30) => {
-      const len = Math.hypot(x1 - x0, z1 - z0);
-      const ang = Math.atan2(-(z1 - z0), x1 - x0);
-      const skirt = 0.85;
-      const wall = createBrickBox(len, wallH + skirt, thick, mats, 'brickWarm');
-      wall.position.set((x0 + x1) / 2, (wallH - skirt) / 2, (z0 + z1) / 2);
-      wall.rotation.y = ang;
-      wall.userData.isSquareCollider = true;
-      yard.add(wall);
+    // Helper: terrain-following weathered warm-brick garden/yard boundary wall with limestone coping
+    const addYardWall = (x0, z0, x1, z1, wallH = 2.15, thick = 0.30, steps = 1) => {
+      const totalLen = Math.hypot(x1 - x0, z1 - z0);
+      const segCount = Math.max(1, steps);
+      for (let sIdx = 0; sIdx < segCount; sIdx++) {
+        const t0 = sIdx / segCount, t1 = (sIdx + 1) / segCount;
+        const ax = x0 + (x1 - x0) * t0, az = z0 + (z1 - z0) * t0;
+        const bx = x0 + (x1 - x0) * t1, bz = z0 + (z1 - z0) * t1;
+        const len = totalLen / segCount;
+        const ang = Math.atan2(-(bz - az), bx - ax);
+        const mx = (ax + bx) / 2, mz = (az + bz) / 2;
+        const baseY = localGroundY(mx, mz);
+        const skirt = 1.05;
+        const wall = createBrickBox(len + 0.04, wallH + skirt, thick, mats, 'brickWarm');
+        wall.position.set(mx, baseY + (wallH - skirt) / 2, mz);
+        wall.rotation.y = ang;
+        wall.userData.isSquareCollider = true;
+        yard.add(wall);
 
-      const coping = new THREE.Mesh(new THREE.BoxGeometry(len + 0.06, 0.11, thick + 0.08), mats.stone);
-      coping.position.set((x0 + x1) / 2, wallH + 0.055, (z0 + z1) / 2);
-      coping.rotation.y = ang;
-      yard.add(coping);
+        const coping = new THREE.Mesh(new THREE.BoxGeometry(len + 0.08, 0.11, thick + 0.08), mats.stone);
+        coping.position.set(mx, baseY + wallH + 0.055, mz);
+        coping.rotation.y = ang;
+        yard.add(coping);
+      }
     };
 
-    // Short brick courtyard link walls tying W. M. Harris cleanly to the real 1897 OS Cart Sheds (SW) & Post Office Rear Wing (NE),
-    // plus far NW paddock boundary wall with timber yard gate beyond the Stables!
-    addYardWall(0.06, -7.45, ...yardEdge('Harris stable return', 1), 2.15, 0.30);
-    addYardWall(archStart + archW, rearZ, ...nearPost, 2.20, 0.30);
-    addYardWall(...farPost, eastEnd, rearWallZ, 2.15, 0.30);
-    addYardWall(...farStable, gateL, rearWallZ, 2.15, 0.30);
-    addYardWall(gateR, rearWallZ, eastEnd, rearWallZ, 2.15, 0.30);
+    // Exact 1897 OS garden & yard boundary walls:
+    // 1. Long straight SW boundary wall dividing W. M. Harris coachyard from the Old Vicarage rear garden (stratfordsRear NW -> Harris paddock shed SW)
+    addYardWall(stratNW[0], stratNW[1], padSW[0], padSW[1], 2.10, 0.30, 5);
+    // 2. Short NE party wall on the RIGHT as you step out of W. M. Harris entrance (separating W. M. Harris passage from the Post Office yard)
+    addYardWall(archStart + archW, rearZ, retNE[0], retNE[1], 2.20, 0.30, 1);
 
-    // Brick gate piers & plank timber paddock gate at the far NW end of the W. M. Harris Stable Yard
-    for (const px of [gateL - 0.16, gateR + 0.16]) {
-      const pier = createBrickBox(0.42, 2.38 + 0.85, 0.42, mats, 'brickWarm');
-      pier.position.set(px, (2.38 - 0.85) / 2, rearWallZ);
-      pier.userData.isSquareCollider = true;
-      yard.add(pier);
-      const cap = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.12, 0.50), mats.stone);
-      cap.position.set(px, 2.44, rearWallZ);
-      yard.add(cap);
-    }
-    const backGate = new THREE.Mesh(new THREE.BoxGeometry(gateR - gateL - 0.06, 1.92, 0.09), mats.woodOak);
-    backGate.position.set((gateL + gateR) / 2, 0.98, rearWallZ);
-    backGate.userData.isSquareCollider = true;
-    yard.add(backGate);
-    for (const gy of [0.42, 1.56]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(gateR - gateL - 0.22, 0.06, 0.12), mats.ironDark);
-      strap.position.set((gateL + gateR) / 2, gy, rearWallZ);
-      yard.add(strap);
+    // 3. Far NW paddock carriage gate & brick piers closing the 1897 OS opening between Harris paddock shed (NE corner) and harrisStables (NW corner)
+    {
+      const gx0 = padNE[0], gz0 = padNE[1];
+      const gx1 = stabSW1[0], gz1 = stabSW1[1];
+      const gdx = gx1 - gx0, gdz = gz1 - gz0;
+      const gLen = Math.hypot(gdx, gdz);
+      const gAng = Math.atan2(-gdz, gdx);
+      const gMidX = (gx0 + gx1) / 2, gMidZ = (gz0 + gz1) / 2;
+      const gBaseY = localGroundY(gMidX, gMidZ);
+      const gateOpenW = Math.min(2.6, gLen - 0.9);
+      const wingFrac = Math.max(0.05, (gLen - gateOpenW) / (2 * gLen));
+      if (wingFrac > 0.06) {
+        addYardWall(gx0, gz0, gx0 + gdx * wingFrac, gz0 + gdz * wingFrac, 2.10, 0.30, 1);
+        addYardWall(gx1 - gdx * wingFrac, gz1 - gdz * wingFrac, gx1, gz1, 2.10, 0.30, 1);
+      }
+      for (const frac of [wingFrac, 1 - wingFrac]) {
+        const px = gx0 + gdx * frac, pz = gz0 + gdz * frac;
+        const pY = localGroundY(px, pz);
+        const pier = createBrickBox(0.42, 2.38 + 0.95, 0.42, mats, 'brickWarm');
+        pier.position.set(px, pY + (2.38 - 0.95) / 2, pz);
+        pier.rotation.y = gAng;
+        pier.userData.isSquareCollider = true;
+        yard.add(pier);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.12, 0.50), mats.stone);
+        cap.position.set(px, pY + 2.44, pz);
+        cap.rotation.y = gAng;
+        yard.add(cap);
+      }
+      const backGate = new THREE.Mesh(new THREE.BoxGeometry(gateOpenW - 0.16, 1.92, 0.09), mats.woodOak);
+      backGate.position.set(gMidX, gBaseY + 0.98, gMidZ);
+      backGate.rotation.y = gAng;
+      backGate.userData.isSquareCollider = true;
+      yard.add(backGate);
+      for (const gy of [0.42, 1.56]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(gateOpenW - 0.30, 0.06, 0.12), mats.ironDark);
+        strap.position.set(gMidX, gBaseY + gy, gMidZ);
+        strap.rotation.y = gAng;
+        yard.add(strap);
+      }
     }
 
-    // Pair of oak feed/water casks & spare spoked carriage wheel neatly tucked beside the W. M. Harris Cart Shed entrance
-    for (const [bx, bz, bh] of [[6.10, -8.55, 0.82], [5.50, -8.85, 0.72]]) {
+    // Yard-facing (SW) vector along harrisCartShed (cartSW0 -> cartSW1) & harrisStables (cartSW1 -> stabSW1)
+    const cartDx = cartSW1[0] - cartSW0[0], cartDz = cartSW1[1] - cartSW0[1];
+    const cartLen = Math.hypot(cartDx, cartDz) || 1;
+    // Outward SW normal into the open W. M. Harris coachyard (local -X direction!)
+    const cartNx = cartDz / cartLen, cartNz = -cartDx / cartLen;
+    const cartYaw = Math.atan2(cartDx, cartDz);
+
+    // Pair of oak feed/water casks & spare spoked carriage wheel neatly tucked on the SW (W. M. Harris yard) side beside the Cart Shed!
+    for (const [tAlong, outDist, bh] of [[0.03, 0.55, 0.82], [0.08, 0.52, 0.72]]) {
+      const bx = cartSW0[0] + cartDx * tAlong + cartNx * outDist;
+      const bz = cartSW0[1] + cartDz * tAlong + cartNz * outDist;
+      const by = localGroundY(bx, bz);
       const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, bh, 12), mats.woodOak);
-      barrel.position.set(bx, bh / 2, bz);
+      barrel.position.set(bx, by + bh / 2, bz);
       yard.add(barrel);
       for (const hy of [0.16, bh - 0.16]) {
         const hoop = new THREE.Mesh(new THREE.CylinderGeometry(0.248, 0.248, 0.04, 12), mats.ironDark);
-        hoop.position.set(bx, hy, bz);
+        hoop.position.set(bx, by + hy, bz);
         yard.add(hoop);
       }
     }
@@ -3048,21 +3134,29 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
         spoke.rotation.z = ang;
         spareWheel.add(spoke);
       }
-      spareWheel.position.set(nearCart[0] + 0.38, 0.58, nearCart[1] - 0.75);
-      spareWheel.rotation.y = Math.PI / 2 - 0.18;
+      // Leaning cleanly on the SW yard wall right beside the near corner of the Cart Sheds!
+      const wx = cartSW0[0] + cartDx * 0.15 + cartNx * 0.26;
+      const wz = cartSW0[1] + cartDz * 0.15 + cartNz * 0.26;
+      const wy = localGroundY(wx, wz);
+      spareWheel.position.set(wx, wy + 0.57, wz);
+      spareWheel.rotation.order = 'YXZ';
+      spareWheel.rotation.y = Math.atan2(cartNx, cartNz);
       spareWheel.rotation.x = -0.14;
       yard.add(spareWheel);
     }
 
-    // Carved hollow bevelled stone horse watering trough & cast-iron yard hand pump (matching the Dray Yard trough!)
+    // Carved hollow bevelled stone horse watering trough & cast-iron yard hand pump on the SW (W. M. Harris yard) side beside the Stables!
     {
+      const stabDx = stabSW1[0] - cartSW1[0], stabDz = stabSW1[1] - cartSW1[1];
+      const stabLen = Math.hypot(stabDx, stabDz) || 1;
+      const stabNx = stabDz / stabLen, stabNz = -stabDx / stabLen;
       const troughGroup = new THREE.Group();
-      // Offset the pump into the yard from the Post Office wall.
-      const dx = farPost[0] - nearPost[0], dz = farPost[1] - nearPost[1];
-      const inset = 0.58 / Math.hypot(dx, dz);
-      troughGroup.position.set(nearPost[0] + dx * 0.45 + dz * inset, 0.01,
-        nearPost[1] + dz * 0.45 - dx * inset);
-      troughGroup.rotation.y = Math.atan2(dx, dz);
+      // Placed neatly on the cobbled apron right beside the junction of Cart Sheds & Stables on the SW yard side
+      const tx = cartSW1[0] + stabDx * 0.05 + stabNx * 0.72;
+      const tz = cartSW1[1] + stabDz * 0.05 + stabNz * 0.72;
+      const ty = localGroundY(tx, tz);
+      troughGroup.position.set(tx, ty + 0.02, tz);
+      troughGroup.rotation.y = Math.atan2(stabDx, stabDz);
 
       const basin = (x, z, r) => {
         const shape = new THREE.Shape();
@@ -3124,9 +3218,9 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
       yard.add(troughGroup);
     }
 
-    // Leafy sunlit paddock tree beyond the far brick yard gate in Plot 507 (clear of all Cart Shed & Stable roofs!)
+    // Leafy sunlit orchard tree in Plot 562 just beyond the far NW paddock gate of W. M. Harris yard
     const yardTree = createChilternTree(mats, 9.6, 419);
-    yardTree.position.set(14.5, 0, -50.8);
+    yardTree.position.set(1.2, localGroundY(1.2, -57.5), -57.5);
     yard.add(yardTree);
     if (animatedTrees && yardTree.userData.canopy) {
       animatedTrees.push(yardTree);
@@ -8924,13 +9018,13 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
       // Detailed 1905 Yard Facades on the real 1897 OS W. M. Harris Cart Sheds, Stables & Post Office Rear Wing!
       if (key === 'harrisCartShed' || key === 'harrisStables' || key === 'struttRear') {
-        // Outward yard-facing edge:
-        //   harrisCartShed & harrisStables: p0 -> p1 faces NE straight into the W. M. Harris coachyard!
-        //   struttRear: p2 -> p3 faces SW straight into the W. M. Harris coachyard!
-        const [eA, eB] = key === 'struttRear' ? [p2, p3] : [p0, p1];
+        // Outward SW yard-facing edge (p2 -> p3):
+        //   harrisCartShed & harrisStables: p2 -> p3 faces SW straight into the wide W. M. Harris coachyard!
+        //   struttRear: p2 -> p3 faces SW into the Post Office rear alley!
+        const [eA, eB] = [p2, p3];
         const edx = eB[0] - eA[0], edz = eB[1] - eA[1];
         const elen = Math.hypot(edx, edz) || 1;
-        const enx = -edz / elen, enz = edx / elen; // outward normal into W. M. Harris coachyard for signedAreaXZ < 0 polygon!
+        const enx = -edz / elen, enz = edx / elen; // outward SW normal for signedAreaXZ < 0 polygon!
         const eRotY = Math.atan2(enx, enz);
         const facePt = (t, out = 0.02) => [eA[0] + edx * t + enx * out, eA[1] + edz * t + enz * out];
 
@@ -8947,8 +9041,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
           beam.rotation.y = eRotY;
           wingGroup.add(beam);
 
-          // Deep shadowed dark cart bay interiors (non-emissive!) + sturdy oak support posts & diagonal knee braces
-          const darkBayMat = new THREE.MeshStandardMaterial({ color: '#171310', roughness: 0.96, metalness: 0.0 });
+          // Deep shadowed dark cart bay interiors (warm dark weathered timber shadow, non-emissive!) + sturdy oak support posts & diagonal knee braces
+          const darkBayMat = new THREE.MeshStandardMaterial({ color: '#2b231c', roughness: 0.96, metalness: 0.0 });
           for (let bIdx = 0; bIdx < bays; bIdx++) {
             const tMid = (0.6 + (bIdx + 0.5) * bayW) / elen;
             const [cx, cz] = facePt(tMid, 0.02);
@@ -8999,8 +9093,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
             const bayG = new THREE.Group();
             bayG.position.set(dx, 0, dz);
             bayG.rotation.y = eRotY;
-            // Dark recessed stable doorway interior
-            const recess = new THREE.Mesh(new THREE.BoxGeometry(1.16, 2.12, 0.06), mats.windowInteriorBacking);
+            // Dark non-emissive recessed stable doorway interior
+            const stableDarkMat = new THREE.MeshStandardMaterial({ color: '#171310', roughness: 0.96, metalness: 0.0 });
+            const recess = new THREE.Mesh(new THREE.BoxGeometry(1.16, 2.12, 0.06), stableDarkMat);
             recess.position.set(0, 1.06, -0.01);
             bayG.add(recess);
             // Stone lintel & timber jambs
@@ -9316,8 +9411,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
   const treePxCoords = [
     // North skyline behind Duke Street East & West gardens (clear of Duke Street road!)
     [380, -52, 14.0, 7], [525, -55, 14.0, 38], [508, -48, 13.0, 69],
-    // Plot 507 & 508 gardens NW of Market Square & behind Malthouse
-    [255, 85, 13.5, 100], [295, 140, 12.5, 131], [160, 120, 14.5, 162], [115, 70, 14.0, 193],
+    // Plot 562 orchard & Old Vicarage garden NW of Market Square (clear of W. M. Harris cobbled coachyard!)
+    [205, 50, 13.5, 100], [220, 155, 12.5, 131], [160, 120, 14.5, 162], [115, 70, 14.0, 193],
     // West and south of the Malthouse and Church End
     [55, 255, 14.5, 224], [52, 320, 13.0, 255], [190, 460, 13.5, 286], [360, 445, 14.0, 317],
     // High Street East burgage gardens (439, 436, 434) + majestic skyline tree framing distant High Street!

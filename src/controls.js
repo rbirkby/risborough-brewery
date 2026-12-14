@@ -5,6 +5,8 @@ import {
   brewerySeLocalToWorld,
   stablesLocalToWorld,
   BREWERY_LAYOUT,
+  BREWERY_PLAN_POLYS,
+  STABLES_PLAN_POLYS,
   BREWERY_YARD_SHIFT,
   LION_ARCH_LOCAL,
   maltLocalToWorld
@@ -241,6 +243,32 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     return total > 0 ? atIdx / total : 0;
   };
 
+  // The two gates are offset across Back Lane. Work from their surveyed
+  // jambs in each site's own coordinates (the brewery polygons already
+  // include the yard shift). Share these points on the way back.
+  const north = BREWERY_PLAN_POLYS.beerStore.pts[0];
+  const south = BREWERY_PLAN_POLYS.fermenting.pts[3];
+  const gateX = (north[0] + south[0]) / 2;
+  const gateZ = (north[1] + south[1]) / 2;
+  const stableZ = (STABLES_PLAN_POLYS.mensRoom.pts[1][1] +
+    STABLES_PLAN_POLYS.yard.curvedWallPts.at(-1)[1]) / 2;
+  const yardPassage = [
+    LION_APPROACH_POS,
+    vArch(0, 1.75, 0),
+    vArch(5.5, 1.75, 0),
+    vYard(14, 1.75, 0.3),
+    vBrew(23.5, 1.75, 0.95),
+    vBrew(30.5, 1.75, 1.05), // Between the loaded dray and the brewhouse
+    vBrew(39.5, 1.75, 0.6),
+    vBrew(49, 1.75, 1.1),
+    vBrew(gateX - 9, 1.75, gateZ - 0.55),
+    vBrew(gateX - 3, 1.75, gateZ - 0.22),
+    vBrew(gateX, 1.75, gateZ),
+    vStables(-3, 1.75, stableZ),
+    vStables(3.8, 1.75, stableZ),
+    STABLE_CENTER_POS
+  ];
+
   // ONE unified C2-continuous outbound path: Aerial -> Descent -> Market House (W. M. Harris side) -> Lion Arch -> Brewery Yard -> Back Lane -> Stable Yard!
   const outboundPosPts = [
     AERIAL_POS,                               // 0: Aerial overview
@@ -248,23 +276,10 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     new THREE.Vector3(-10.5, 13.0, 14.0),     // 2: Low descent into Market Square
     MS_START_POS,                             // 3: Ground arrival SW of Market House
     new THREE.Vector3(-11.8, 1.75, -1.0),     // 4: Between Market House & Stratfords
-    new THREE.Vector3(-10.2, 1.75, -5.6),     // 5: Passing W. M. Harris entrance & horse trap
-    new THREE.Vector3(-6.2, 1.75, -10.2),     // 6: Passing Princes Risborough Post Office
+    new THREE.Vector3(-9.8, 1.75, -5.3),     // 5: Passing W. M. Harris entrance & horse trap
+    new THREE.Vector3(-5.9, 1.75, -9.8),     // 6: Passing Princes Risborough Post Office
     new THREE.Vector3(1.5, 1.75, -11.6),      // 7: Rounding NE side of Market House
-    LION_APPROACH_POS,                        // 8: Facing Lion Brewery Archway (centered on rotated arch axis)
-    vArch(0.0, 1.75, 0.0),                    // 9: Passing dead-center through Lion Arch
-    vArch(5.5, 1.75, 0.0),                    // 10: Emerging into cobbled archway apron
-    vYard(14.0, 1.75, 0.3),                   // 11: Past Flower Garden
-    vYard(23.5, 1.75, -1.5),                  // 12: Brewery Yard
-    vYard(30.5, 1.75, -3.1),                  // 13: Passing north of Brewery Dray Cart
-    vYard(39.5, 1.75, -2.1),                  // 14: Passing Copper Room & Brewhouse
-    vYard(49.0, 1.75, -1.5),                  // 15: Past 4-story Brewhouse Tower
-    vYard(60.0, 1.75, -1.0),                  // 16: Past Offices & Mash Tun
-    vYard(69.5, 1.75, -0.25),                 // 17: Approaching Back Lane passage (gates open!)
-    vYard(75.2, 1.75, -0.11),                 // 18: Exiting Brewery Back Lane gates dead-center
-    vStables(-4.2, 1.75, 12.75),              // 19: Crossing Back Lane aligned perpendicularly to Stable Gates
-    vStables(3.8, 1.75, 12.75),               // 20: Stepping cleanly through Stable Yard gates
-    STABLE_CENTER_POS                         // 21: Center of Stable Yard
+    ...yardPassage
   ];
   const outboundLookPts = [
     AERIAL_LOOK,
@@ -282,9 +297,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     vYard(36.0, 3.2, -0.2),
     vYard(44.0, 4.0, -0.2),
     vYard(52.0, 4.2, -0.5),
-    vYard(62.0, 3.0, -0.5),
-    vYard(72.0, 2.2, -0.2),
-    vStables(-0.3, 1.8, 12.75),               // Watching Stable Yard gates swing open!
+    vBrew(gateX, 3.0, gateZ),
+    vStables(-3, 2.2, stableZ),
+    vStables(-0.3, 1.8, stableZ),               // Watching Stable Yard gates swing open!
     vStables(3.5, 1.9, 12.6),
     vStables(8.5, 2.0, 11.2),
     vStables(11.2, 2.0, 4.0),
@@ -306,20 +321,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   // ONE unified C2-continuous return path: Stable Yard -> Stable Gates -> Back Lane -> Brewery Yard ->
   // Lion Arch -> Market Square -> Sweeping look down Church Street (Old Vicarage climbers on the right!) -> Smooth Aerial Rise!
   const returnPosPts = [
-    STABLE_CENTER_POS,                        // 0: Departing Stable Yard
-    vStables(3.8, 1.75, 12.75),               // 1: Exiting Stable Yard gates dead-center
-    vStables(-4.2, 1.75, 12.75),              // 2: Back Lane
-    vYard(75.2, 1.75, -0.11),                 // 3: Re-entering Brewery Back Lane passage dead-center
-    vYard(69.5, 1.75, -0.25),                 // 4: Inside Brewery Yard (gates close gently!)
-    vYard(60.0, 1.75, -1.0),                  // 5
-    vYard(49.0, 1.75, -1.5),                  // 6
-    vYard(39.5, 1.75, -2.1),                  // 7
-    vYard(30.5, 1.75, -3.1),                  // 8
-    vYard(23.5, 1.75, -1.5),                  // 9
-    vYard(14.0, 1.75, 0.3),                   // 10
-    vArch(5.5, 1.75, 0.0),                    // 11: Approaching Lion Arch from yard
-    vArch(0.0, 1.75, 0.0),                    // 12: Exiting Lion Arch dead-center
-    LION_APPROACH_POS,                        // 13: Emerging back into Market Square
+    ...yardPassage.slice().reverse(),
     new THREE.Vector3(8.4, 1.80, 3.8),        // 14: Sweeping cleanly past Market House's SE side
     new THREE.Vector3(2.2, 1.85, 11.4),       // 15: Entering south side of Market Square
     new THREE.Vector3(-5.8, 1.88, 14.2),      // 16: Framing Church Street with The Old Vicarage climbers on the right!
@@ -330,8 +332,8 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   ];
   const returnLookPts = [
     STABLE_EXIT_LOOK,
-    vYard(76.0, 2.0, -0.15),
-    vYard(68.0, 2.2, -0.3),
+    vBrew(gateX, 2.0, gateZ),
+    vBrew(gateX - 4, 2.2, gateZ),
     vYard(58.0, 2.5, -0.8),
     vYard(48.0, 2.8, -1.2),
     vYard(40.0, 3.0, -1.2),
@@ -446,7 +448,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(true, false);
   }
 
-  function startGrandTour(instant = false) {
+  function startGrandTour() {
     mode = 'tour';
     if (document.pointerLockElement === domElement) {
       document.exitPointerLock();
@@ -467,23 +469,11 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     if (tourCallbacks.setStableGatesOpen) tourCallbacks.setStableGatesOpen(false, true);
     if (tourCallbacks.onDynamicAltitude) tourCallbacks.onDynamicAltitude(true);
 
-    const endQuat = new THREE.Quaternion().setFromRotationMatrix(
-      new THREE.Matrix4().lookAt(AERIAL_POS, AERIAL_LOOK, new THREE.Vector3(0, 1, 0))
-    );
-    if (instant) {
-      camera.position.copy(AERIAL_POS);
-      camera.quaternion.copy(endQuat);
-      transition = null;
-    } else {
-      transition = {
-        t: 0,
-        duration: 0.95,
-        startPos: camera.position.clone(),
-        endPos: AERIAL_POS.clone(),
-        startQuat: camera.quaternion.clone(),
-        endQuat
-      };
-    }
+    // A straight flight from an arbitrary walking position can cut through
+    // a roof. Start at the aerial shot even when launched from the menu.
+    transition = null;
+    camera.position.copy(AERIAL_POS);
+    camera.lookAt(AERIAL_LOOK);
   }
 
   // Input state
@@ -516,6 +506,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   function goToViewpoint(id, instant = false) {
     const vp = VIEWPOINTS.find((v) => v.id === id) || VIEWPOINTS[0];
+    if (vp.mode === 'tour') instant = true;
     targetFov = vp.fov || 50;
     if (instant && Math.abs(camera.fov - targetFov) > 0.01) {
       camera.fov = targetFov;
@@ -523,7 +514,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     }
 
     if (vp.mode === 'tour') {
-      startGrandTour(instant);
+      startGrandTour();
       if (onViewChange) onViewChange(vp, instant);
       tourState.lastCaption = TOUR_STAGES[0].caption;
       tourCallbacks.onTourStatus?.(tourState.lastCaption);
