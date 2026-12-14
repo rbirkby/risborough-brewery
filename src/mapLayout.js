@@ -851,10 +851,10 @@ export const SQUARE_BUILDINGS = {
     // South Market Square — Town Farm (OSM 199258318 front block + T-stem rear wing!)
     { x: -25.003, z: 29.354, rotY: -2.8697, w: 12.521, d: 6.426, h: 5.6, isRender: false, hasAwning: false, label: 'TownFarm',
       doorX: -1.48, stepWidth: 1.68 },
-    // Angled High Street West corner shop — 1 Market Sq / JNP (OSM 186237871 exact chamfered trapezoid + rear bay!)
+    // Belmont House — 1 Market Square (OSM 186237871 exact chamfered trapezoid + rear bay!)
     {
       x: 6.883, z: 27.611, rotY: 2.8507, w: 11.798, d: 5.424, h: 5.7, isRender: false, hasAwning: true, label: '544',
-      doorX: -3.55,
+      doorXs: [-4.65, 0, 5.10],
       polyWorld: [[1.831, 28.742], [9.065, 30.924], [13.312, 26.705], [2.010, 23.321]]
     },
     // Continuing High Street West stepped terrace (OSM 311833852 + 311833846 + 311833860 front range + deep rear wings!)

@@ -1153,7 +1153,7 @@ function createDiamondLatticeWindowTex(emissive = false) {
 }
 
 // 10. Georgian/Victorian Sash Window Glass (with soft curtain / interior hint)
-function createSashWindowTex(emissive = false) {
+function createSashWindowTex(emissive = false, glazingBars = true) {
   const W = 256, H = 384;
   const c = createCanvas(W, H);
   const ctx = c.getContext('2d');
@@ -1180,6 +1180,8 @@ function createSashWindowTex(emissive = false) {
     ctx.beginPath();
     ctx.moveTo(W, 0); ctx.lineTo(W - 68, 0); ctx.quadraticCurveTo(W - 40, H * 0.48, W - 22, H); ctx.lineTo(W, H); ctx.closePath(); ctx.fill();
   }
+
+  if (!glazingBars) return configureTex(c, 1, 1, true);
 
   // White painted glazing bars (6-over-6 look)
   const barCol = emissive ? '#2c241c' : '#e4dfd2';
@@ -2688,6 +2690,10 @@ export function createMaterialLibrary() {
     depthWrite: false
   });
 
+  const windowGlassPlain = windowGlassSash.clone();
+  windowGlassPlain.map = createSashWindowTex(false, false);
+  windowGlassPlain.emissiveMap = createSashWindowTex(true, false);
+
   const windowGlassDiamond = new THREE.MeshStandardMaterial({
     map: diamondGlassMap,
     color: new THREE.Color('#c2d8e8'),
@@ -3256,6 +3262,7 @@ export function createMaterialLibrary() {
     }),
 
     windowGlassSash,
+    windowGlassPlain,
     windowGlassDiamond,
     windowInteriorBacking,
     windowCurtainBacking,

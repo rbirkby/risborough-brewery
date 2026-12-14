@@ -220,7 +220,7 @@ function shadeSurface(shader, uniforms) {
           #ifdef SITE_MARKET_WALK
           {
             // Metres along the promenade and in from the kerb. Follow the
-            // courses round No. 1 Market Square, ending by the hedge.
+            // courses round No. 1 Market Square, ending near the corner.
             vec2 path = vUv * SITE_MARKET_WALK;
             float run = path.x;
             float inset = -path.y;
@@ -233,7 +233,8 @@ function shadeSurface(shader, uniforms) {
             // Keep a 1.44 m strip of setts through both gravel margins
             // at the corner shop and the neighbouring terrace entrance.
             vec3 point = vec3(site.xz, 1.);
-            float entry = min(abs(dot(point, SHOP_ENTRY)), abs(dot(point, TERRACE_ENTRY)));
+            vec3 doors = abs(vec3(dot(point, SHOP_AXIS)) - SHOP_DOORS);
+            float entry = min(min(doors.x, doors.y), min(doors.z, abs(dot(point, TERRACE_ENTRY))));
             margin *= smoothstep(.72 - fringe, .72 + fringe, entry + .045 * wear);
             // The Town Farm walk narrows towards the cart entrance. Leave
             // a full strip of granite from the kerb to the front steps.

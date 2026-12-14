@@ -290,6 +290,7 @@ export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPo
       skyUniforms.uSunColor.value.copy(targetPreset.sunGlow);
       alignSun();
       mats.windowGlassSash.emissiveIntensity = targetPreset.windowEmissive;
+      mats.windowGlassPlain.emissiveIntensity = mats.windowGlassSash.emissiveIntensity;
       mats.windowGlassDiamond.emissiveIntensity = targetPreset.windowEmissive * 1.15;
       mats.lampGlowMat.emissiveIntensity = targetPreset.lampIntensity * 0.65 + 0.5;
       for (const gl of gasLights) gl.intensity = targetPreset.lampIntensity;
@@ -336,6 +337,7 @@ export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPo
 
     // Warm window glow & Victorian gas street lamp flicker!
     mats.windowGlassSash.emissiveIntensity += (targetPreset.windowEmissive - mats.windowGlassSash.emissiveIntensity) * k;
+    mats.windowGlassPlain.emissiveIntensity = mats.windowGlassSash.emissiveIntensity;
     mats.windowGlassDiamond.emissiveIntensity += (targetPreset.windowEmissive * 1.15 - mats.windowGlassDiamond.emissiveIntensity) * k;
     mats.lampGlowMat.emissiveIntensity += ((targetPreset.lampIntensity * 0.65 + 0.5) - mats.lampGlowMat.emissiveIntensity) * k;
 
@@ -394,7 +396,7 @@ function varyWindows(scene, mats) {
   scene.updateMatrixWorld();
   scene.traverseVisible(obj => {
     const original = obj.material;
-    if (original !== mats.windowGlassSash && original !== mats.windowGlassDiamond) return;
+    if (original !== mats.windowGlassSash && original !== mats.windowGlassPlain && original !== mats.windowGlassDiamond) return;
     const { x, y, z } = new THREE.Vector3().setFromMatrixPosition(obj.matrixWorld);
     const seed = Math.sin(Math.floor(x / 3) * 12.9 + Math.floor(z / 3) * 17 + Math.floor(y / 3) * 8.13) * 7343;
     const level = Math.floor((seed - Math.floor(seed)) * 5);

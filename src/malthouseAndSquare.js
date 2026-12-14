@@ -5896,8 +5896,8 @@ function buildHighStEast436(w, d, mats) {
   return g;
 }
 
-// 5D. HIGH STREET WEST RIGHT-FOREGROUND CORNER SHOP & HOUSE (Ref 544 — exact right foreground of High Street photo!)
-function buildHighStWestCorner544({ w, d, doorX }, mats, polyLocal = null) {
+// 5D. Belmont House, 1 Market Square (Ref 544)
+function buildBelmontHouse({ w, d, doorXs }, mats, polyLocal = null) {
   const g = new THREE.Group();
   const h = 5.65;
 
@@ -5931,52 +5931,144 @@ function buildHighStWestCorner544({ w, d, doorX }, mats, polyLocal = null) {
     g.add(roof);
   }
 
-  const chim = createChimneyStack({ w: 1.05, d: 0.72, h: 2.25, pots: 2, mats });
-  chim.position.set(-w / 2 + 1.1, h + 1.95, 0.1);
+  const chim = createChimneyStack({ w: 0.78, d: 0.68, h: 1.54, pots: 2, mats });
+  chim.position.set(w / 2 - 1.18, h + 1.66, 0);
   g.add(chim);
 
-  // Upper floor: crisp white 6-over-6 Georgian sash windows
-  for (const wx of [-3.6, -0.4, 3.2]) {
-    const uw = createWindow({ w: 1.22, h: 1.68, style: 'sash', mats });
-    uw.position.set(wx, 4.10, d / 2 + 0.02);
-    g.add(uw);
+  // Dimensions below are measured outwards from the Market Square wall.
+  const front = new THREE.Group();
+  front.position.z = d / 2;
+  g.add(front);
+  const paint = mats.whitePaint;
+  const glass = new THREE.MeshStandardMaterial({ color: 0x313435, roughness: 0.19, metalness: 0.24 });
+  function place(mesh, x, y, z) {
+    mesh.position.set(x, y, z);
+    front.add(mesh);
+    return mesh;
+  }
+  function box(x, y, z, width, height, depth, mat = paint) {
+    return place(new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat), x, y, z);
   }
 
-  // Continuous sloping lean-to slate canopy hood above the ground-floor corner shopfront (local -X..+X)
-  const hoodW = 7.4, hoodD = 0.85, hoodX = -1.6;
-  const hoodSlope = new THREE.Mesh(
-    new THREE.BoxGeometry(hoodW, 0.12, Math.hypot(hoodD, 0.42)),
-    mats.slateRoof
-  );
-  hoodSlope.position.set(hoodX, 2.76, d / 2 + hoodD * 0.48);
-  hoodSlope.rotation.x = Math.atan2(0.42, hoodD);
-  g.add(hoodSlope);
-
-  // Projecting square white-framed multi-pane corner shop bay window + recessed shop door
-  const bayW = 2.35, bayD = 0.48;
-  const bayPlinth = createBrickBox(bayW + 0.12, 0.78, bayD + 0.06, mats, 'brickBrewery');
-  bayPlinth.position.set(-0.4, 0.39, d / 2 + bayD / 2);
-  g.add(bayPlinth);
-  const bayWin = createWindow({ w: bayW, h: 1.65, style: 'sash', lights: 3, mats, hasArchLintel: false });
-  bayWin.position.set(-0.4, 1.60, d / 2 + bayD + 0.02);
-  g.add(bayWin);
+  place(createBrickBox(w, 0.52, 0.06, mats), 0, 0.26, 0);
+  place(createBrickBox(w, 0.12, 0.10, mats), 0, 3.62, 0);
   for (const side of [-1, 1]) {
-    const sideW = createWindow({ w: bayD, h: 1.65, style: 'sash', lights: 1, mats, hasArchLintel: false });
-    sideW.position.set(-0.4 + side * (bayW / 2), 1.60, d / 2 + bayD / 2);
-    sideW.rotation.y = side * Math.PI / 2;
-    g.add(sideW);
+    place(createBrickBox(0.25, h, 0.07, mats), side * (w / 2 - 0.13), h / 2, 0);
   }
-  const shopDoor = createDoor({ w: 1.08, h: 2.25, mats, doorMat: mats.woodDark });
-  shopDoor.position.set(doorX, 0, d / 2 + 0.03);
-  g.add(shopDoor);
 
-  // Ground window on Market-Square (+X) half behind the tall clipped dark privet corner hedge!
-  const cornerWin = createWindow({ w: 1.32, h: 1.52, style: 'sash', mats });
-  cornerWin.position.set(3.2, 1.62, d / 2 + 0.02);
-  g.add(cornerWin);
-  const cornerHedge = buildClippedPrivetHedge(3.85, 1.38, 0.78, mats, 544);
-  cornerHedge.position.set(3.65, 0, d / 2 + 0.85);
-  g.add(cornerHedge);
+  // A continuous fret-cut board just below the slate drip edge.
+  const fascia = new THREE.Shape();
+  fascia.moveTo(0, 0);
+  fascia.lineTo(0, -0.1);
+  const count = Math.round(w / 0.19);
+  for (let i = 0; i < count; i++) {
+    fascia.quadraticCurveTo((i + 0.5) * w / count, -0.26, (i + 1) * w / count, -0.1);
+  }
+  fascia.lineTo(w, 0);
+  fascia.closePath();
+  place(new THREE.Mesh(new THREE.ExtrudeGeometry(fascia, { depth: 0.035, bevelEnabled: false, curveSegments: 6 }), paint),
+    -w / 2, h - 0.06, 0.18);
+
+  function sash(x, y, z, width, height) {
+    const backing = box(x, y, z, width, height, 0.04, mats.windowCurtainBacking);
+    backing.userData.isWindowBacking = true;
+    const pane = place(new THREE.Mesh(new THREE.PlaneGeometry(width, height), mats.windowGlassPlain), x, y, z + 0.036);
+    markDetailNoShadow(pane);
+    for (const side of [-1, 1]) {
+      box(x + side * (width / 2 - 0.036), y, z + 0.04, 0.072, height, 0.105);
+      box(x, y + side * (height / 2 - 0.04), z + 0.04, width, 0.08, 0.11);
+    }
+    box(x, y, z + 0.05, width, 0.045, 0.075);
+  }
+  for (const x of [-2.42, -0.06, 2.56, 4.5]) {
+    sash(x, 4.48, 0.046, 1.03, 1.62);
+    box(x, 3.65, 0.12, 1.17, 0.08, 0.29);
+    for (const y of [3.75, 3.91]) box(x, y, 0.23, 1.06, 0.025, 0.025);
+    for (const dx of [-0.48, 0, 0.48]) {
+      box(x + dx, 3.82, 0.23, 0.035, 0.28, 0.035);
+      place(new THREE.Mesh(new THREE.OctahedronGeometry(0.045), paint), x + dx, 3.98, 0.23).scale.y = 1.6;
+    }
+  }
+
+  // The pavement falls from about +0.36 m on the left to +0.18 m
+  // at the main entrance. Both open onto the same floor inside.
+  const threshold = 0.47;
+  const doorHeight = 1.93;
+  const spring = threshold + doorHeight + 0.08;
+
+  // Keep the soffit above the fanlight and the ridge below the sills.
+  const hoodY = spring + 0.72;
+  const trimHeight = hoodY - 0.14 - 2.81;
+  // Glazed returns and paired sash fronts beneath one hipped slate hood.
+  for (const x of [-2.38, 2.73]) {
+    box(x, 2.81 + trimHeight / 2, 0.28, 2.36, trimHeight, 0.56);
+    const base = place(createBrickBox(2.32, 0.82, 0.52, mats), x, 0.41, 0.25);
+    base.userData.isSquareCollider = true;
+    box(x, 0.84, 0.29, 2.46, 0.08, 0.61);
+    for (const side of [-1, 1]) {
+      sash(x + side * 0.575, 1.84, 0.49, 1.15, 1.94);
+      const edge = x + side * 1.12;
+      box(edge, 1.84, 0.23, 0.056, 1.94, 0.46, glass);
+      box(edge, 1.84, 0.23, 0.08, 0.045, 0.46);
+      box(edge, 1.84, 0.05, 0.09, 1.94, 0.1);
+    }
+  }
+  place(createHipRoof({ width: 7.84, depth: 1.56, pitchHeight: 3.58 - hoodY, overhang: 0, mats }), 0.175, hoodY, -0.02);
+
+  const [left, centre, right] = doorXs;
+  const archBrick = new THREE.MeshStandardMaterial({ color: 0x954931, roughness: 0.92 });
+  function fanlight(x, y, r, brick) {
+    const half = Math.PI;
+    place(new THREE.Mesh(new THREE.CircleGeometry(r, 32, 0, half), glass), x, y, 0.07);
+    place(new THREE.Mesh(new THREE.RingGeometry(r, r + 0.085, 32, 1, 0, half), paint), x, y, 0.16);
+    for (let i = -2; i <= 2; i++) {
+      const dx = i * r / 3;
+      const length = Math.sqrt(r * r - dx * dx);
+      box(x + dx, y + length / 2, 0.09, 0.014, length, 0.02, mats.ironDark);
+    }
+    if (brick) {
+      const angle = half / 21;
+      for (let i = 0; i < 21; i++) {
+        const face = new THREE.RingGeometry(r + 0.085, r + 0.30, 3, 1, i * angle, angle - 0.009);
+        place(new THREE.Mesh(face, archBrick), x, y, 0.052);
+      }
+    }
+  }
+  // The right-hand passage has its own lower entrance at street level.
+  for (const [x, width, base, height] of [[left, 0.94, threshold, doorHeight], [right, 0.74, 0, 2.12]]) {
+    box(x, base + height / 2, 0.055, width, height, 0.075);
+    const jamb = height + 0.08;
+    for (const side of [-1, 1]) box(x + side * (width / 2 + 0.042), base + jamb / 2, 0.09, 0.085, jamb, 0.14);
+    box(x, base + height + 0.04, 0.09, width, 0.08, 0.14);
+    fanlight(x, base + jamb, width / 2, true);
+    box(x - width * 0.39, base + 1.03, 0.12, 0.045, 0.11, 0.06, mats.ironDark);
+  }
+  box(left, threshold + 1.285, 0.098, 0.69, 1.04, 0.025, glass);
+  for (const dx of [-0.19, 0.19]) box(left + dx, threshold + 0.385, 0.11, 0.29, 0.51, 0.04);
+  const landing = 0.31;
+  box(left, threshold / 2, 0.26, 1.34, threshold, 0.52, mats.stone);
+  box(centre, landing / 2, 0.42, 1.68, landing, 0.84, mats.stone);
+  box(centre, (landing + threshold) / 2, 0.26, 1.41, threshold - landing, 0.52, mats.stone);
+  place(createDoor({ w: 0.9, h: doorHeight, mats, hasStep: false }), centre, threshold, 0.01);
+  fanlight(centre, spring, 0.45, false);
+
+  const plaque = document.createElement('canvas');
+  plaque.width = 384;
+  plaque.height = 288;
+  const ctx = plaque.getContext('2d');
+  ctx.fillStyle = '#142335';
+  ctx.beginPath();
+  ctx.roundRect(0, 0, 384, 288, 28);
+  ctx.fill();
+  ctx.fillStyle = '#fff6dd';
+  ctx.textAlign = 'center';
+  ctx.font = 'bold 61px Georgia, serif';
+  ctx.fillText('BELMONT', 192, 125, 344);
+  ctx.fillText('HOUSE', 192, 204);
+  const map = new THREE.CanvasTexture(plaque);
+  map.colorSpace = THREE.SRGBColorSpace;
+  place(new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.54),
+    new THREE.MeshStandardMaterial({ map, alphaTest: 0.5 })), 1.24, 4.81, 0.045);
 
   setShadow(g, true, true);
   return g;
@@ -8084,7 +8176,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
         return `vec3(${x}, ${z}, ${-b.x * x - b.z * z - offset})`;
       };
       const shop = frontage('544'), terrace = frontage('555'), farm = frontage('TownFarm');
-      paving.defines.SHOP_ENTRY = axis(shop, shop.doorX);
+      paving.defines.SHOP_AXIS = axis(shop);
+      paving.defines.SHOP_DOORS = `vec3(${shop.doorXs.join(', ')})`;
       // Only the last terrace doorway falls within the loose-stone margins.
       paving.defines.TERRACE_ENTRY = axis(terrace, terrace.bayX(terrace.doorBays.at(-1)));
       paving.defines.FARM_AXIS = axis(farm);
@@ -8975,7 +9068,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
   for (const ss of SQUARE_BUILDINGS.southAndChurchEnd) {
     const polyLocal = ss.polyWorld ? worldPolyToLocal(ss.polyWorld, ss.x, ss.z, ss.rotY) : null;
     const th = ss.label === '544'
-      ? buildHighStWestCorner544(ss, mats, polyLocal)
+      ? buildBelmontHouse(ss, mats, polyLocal)
       : ss.label === '555'
         ? buildHighStWestTerrace555(ss, mats)
         : ss.label === 'Whiteleaf'
