@@ -4,6 +4,7 @@ import * as THREE from 'three';
 export class ColliderRegistry {
   constructor() {
     this.boxes = [];
+    this.convex = [];
   }
 
   addOBB(cx, cz, halfW, halfD, rotY = 0, label = '') {
@@ -46,11 +47,38 @@ export class ColliderRegistry {
     this.addOBB(worldPos.x, worldPos.z, halfW, halfD, rotY, label);
   }
 
-  // Resolve horizontal movement for a player circle of radius r against all OBBs
+  // Outward unit normals for a convex footprint, clockwise on the XZ plan.
+  addConvex(points) {
+    this.convex.push(points.map(({ x, z }, i) => {
+      const next = points[(i + 1) % points.length];
+      const dx = next.x - x, dz = next.z - z;
+      const length = Math.hypot(dx, dz);
+      return { x, z, nx: dz / length, nz: -dx / length };
+    }));
+  }
+
+  // Resolve horizontal movement for a player circle of radius r.
   resolve(x, z, r = 0.42) {
     let nx = x;
     let nz = z;
     for (let pass = 0; pass < 3; pass++) {
+      for (const edges of this.convex) {
+        // A point beyond any offset wall is clear. Otherwise push the
+        // walker out along the nearest wall, including at an oblique join.
+        let nearest, depth = Infinity;
+        for (const edge of edges) {
+          const gap = (nx - edge.x) * edge.nx + (nz - edge.z) * edge.nz;
+          if (gap >= r) { nearest = null; break; }
+          if (r - gap < depth) {
+            nearest = edge;
+            depth = r - gap;
+          }
+        }
+        if (nearest) {
+          nx += depth * nearest.nx;
+          nz += depth * nearest.nz;
+        }
+      }
       for (const b of this.boxes) {
         const dx = nx - b.cx;
         const dz = nz - b.cz;

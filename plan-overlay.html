@@ -172,7 +172,10 @@
         <label><input type="checkbox" id="chk-brewery" checked /> <span class="swatch" style="background:rgba(217,119,6,0.72);border:1.5px solid #92400e"></span> c. 1905 Lion Brewery / Stables / Malt</label>
       </div>
       <div class="row">
-        <label><input type="checkbox" id="chk-osm" checked /> <span class="swatch" style="background:rgba(37,99,235,0.45);border:1.5px solid #1d4ed8"></span> OpenStreetMap Today (Buildings)</label>
+        <label><input type="checkbox" id="chk-os1897" checked /> <span class="swatch" style="background:#e8e2d5;border:1.5px solid #57534e"></span> 1897 OS 25-inch Map</label>
+      </div>
+      <div class="row">
+        <label><input type="checkbox" id="chk-osm" /> <span class="swatch" style="background:rgba(37,99,235,0.45);border:1.5px solid #1d4ed8"></span> OpenStreetMap Today (Buildings)</label>
       </div>
       <div class="row">
         <label><input type="checkbox" id="chk-osm-roads" checked /> OSM Roads &amp; Street Names</label>
@@ -191,8 +194,12 @@
     <div class="section">
       <div class="section-title">Layer Opacity</div>
       <div class="slider-block">
-        <div class="slider-header"><span>3D Reconstruction Opacity</span><span class="slider-val" id="val-op3d">65%</span></div>
-        <input type="range" id="rng-op3d" min="0" max="100" value="65" />
+        <div class="slider-header"><span>1897 OS Map Opacity</span><span class="slider-val" id="val-op1897">90%</span></div>
+        <input type="range" id="rng-op1897" min="0" max="100" value="90" />
+      </div>
+      <div class="slider-block">
+        <div class="slider-header"><span>3D Reconstruction Opacity</span><span class="slider-val" id="val-op3d">55%</span></div>
+        <input type="range" id="rng-op3d" min="0" max="100" value="55" />
       </div>
       <div class="slider-block">
         <div class="slider-header"><span>OSM Today Opacity</span><span class="slider-val" id="val-oposm">55%</span></div>
@@ -273,6 +280,9 @@
       BREWERY_PLAN_POLYS,
       STABLES_PLAN_POLYS,
       MALTHOUSE_LAYOUT,
+      CHURCH_END_WELL,
+      os1897ToWorld,
+      maltLocalToWorld,
       SQUARE_BUILDINGS,
       OSM_MARKET_REAR_POLYS,
       CHURCH_END_ALLEY,
@@ -305,15 +315,6 @@
         localToWorld(cx, cz, rotY,  hw,  hd),
         localToWorld(cx, cz, rotY, -hw,  hd)
       ];
-    }
-
-    function circlePoly(cx, cz, r, segs = 28) {
-      const pts = [];
-      for (let i = 0; i < segs; i++) {
-        const a = (i / segs) * Math.PI * 2;
-        pts.push([cx + Math.cos(a) * r, cz + Math.sin(a) * r]);
-      }
-      return pts;
     }
 
     function polyArea(pts) {
@@ -385,15 +386,10 @@
         town.push({ name: 'Post Office (24 Market Sq)', category: 'town', pts: rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
       }
 
-      // 4. Twin-Gabled Tudor House + W. M. Harris Trap Entrance + Rear Stable Shed
+      // 4. Twin-Gabled Tudor House + W. M. Harris Trap Entrance (real 1897 OS Cart Sheds & Stables are in OSM_MARKET_REAR_POLYS!)
       {
         const b = SQUARE_BUILDINGS.tudor;
         town.push({ name: 'The Gables & W. M. Harris', category: 'town', pts: rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
-        // W. M. Harris rear stable/harness shed inside the open back yard
-        const shedPts = [
-          [-2.04, -16.45], [0.68, -16.45], [0.68, -10.25], [-2.04, -10.25]
-        ].map(([lx, lz]) => localToWorld(b.x, b.z, b.rotY, lx, lz));
-        secondary.push({ name: 'W. M. Harris Rear Stable Shed', category: 'town', pts: shedPts });
       }
 
       // 5. The Old Vicarage, Church St Gable House, The Old Library, Vine House, Brewery Front Cottages & Plot 451
@@ -414,7 +410,7 @@
         const b = SQUARE_BUILDINGS.radhuniCott;
         const hw = b.w / 2;
         const chimPts = [
-          [-hw - 0.96, 1.72], [-hw, 1.72], [-hw, 3.60], [-hw - 0.96, 3.60]
+          [-hw - 0.82, -0.30], [-hw, -0.30], [-hw, 1.88], [-hw - 0.82, 1.88]
         ].map(([lx, lz]) => localToWorld(b.x, b.z, b.rotY, lx, lz));
         secondary.push({ name: 'The Old Library — External West Chimney', category: 'town', pts: chimPts });
       }
@@ -422,7 +418,8 @@
       // Church Street houses and the passage between the two western gables.
       const { churchEndGable, timothyEast, churchEndTudor } = SQUARE_BUILDINGS;
       town.push(
-        { name: 'Vine House', category: 'town', pts: churchEndGable.polyWorld },
+        { name: 'Vine House', category: 'town', pts: churchEndGable.vineHouse },
+        { name: 'Church End Gable Cottage', category: 'town', pts: churchEndGable.gableHouse },
         { name: 'Timothy East Ltd ("The Garden Shop")', category: 'town', pts: timothyEast.polyWorld },
         { name: 'Church End Half-Timbered Tudor Cottage', category: 'town', pts: churchEndTudor.polyWorld }
       );
@@ -447,9 +444,13 @@
         town.push({ name: 'Brewery Cottage Rear Yard Building (2-Storey Slate)', category: 'town', pts: rearPts });
       }
 
-      // 6. OSM Rear Wings in 3D reconstruction
+      // 6. 1897 OS Rear Wings & W. M. Harris Stables / Cart Sheds in 3D reconstruction
       const rearLabels = {
-        struttRear: 'Post Office Rear Wing (Strutt & Parker)',
+        struttRear: 'Post Office Rear Wing (1897 OS)',
+        postOfficeNorthRear: 'Post Office / Commercial Hotel NE Rear Wing',
+        harrisCartShed: 'W. M. Harris Cart Sheds (1897 OS)',
+        harrisStables: 'W. M. Harris Stables (1897 OS)',
+        harrisNorthShed: 'W. M. Harris NW Outbuilding',
         stratfordsRear: 'The Gables Rear Wing',
         oldVicarageRear1: 'Old Vicarage Rear Wing 1',
         oldVicarageRear2: 'Old Vicarage Rear Wing 2',
@@ -623,27 +624,15 @@
       {
         const m = MALTHOUSE_LAYOUT;
         brewery.push({ name: 'Malthouse Hall (Plot 443)', category: 'brewery', pts: rectPoly(m.x, m.z, m.rotY, m.hallW, m.hallL) });
-        brewery.push({ name: 'Malthouse East Wing', category: 'brewery', pts: rectPoly(m.wing.x, m.wing.z, m.wing.rotY, m.wing.w, m.wing.d) });
-        // Covered passageway joining the Malthouse hall roof directly to the Circular Malt Kiln!
-        const cm = Math.cos(m.rotY), sm = Math.sin(m.rotY);
-        const kdx = m.kilnWorld.x - m.x, kdz = m.kilnWorld.z - m.z;
-        const kx = kdx * cm - kdz * sm;
-        const kz = kdx * sm + kdz * cm;
-        const p0 = [-2.4, -12.5];
-        const pdx = kx - p0[0], pdz = kz - p0[1];
-        const totDist = Math.hypot(pdx, pdz) || 1;
-        const ux = pdx / totDist, uz = pdz / totDist;
-        const passLen = totDist - 1.0;
-        const p1 = [p0[0] + ux * passLen, p0[1] + uz * passLen];
-        const nx = -uz * 1.60, nz = ux * 1.60; // passW = 3.20m
-        const passPts = [
-          [p0[0] - nx, p0[1] - nz],
-          [p1[0] - nx, p1[1] - nz],
-          [p1[0] + nx, p1[1] + nz],
-          [p0[0] + nx, p0[1] + nz]
-        ].map(([lx, lz]) => localToWorld(m.x, m.z, m.rotY, lx, lz));
-        brewery.push({ name: 'Malthouse–Kiln Covered Passageway', category: 'brewery', pts: passPts });
-        brewery.push({ name: 'Circular Malt Kiln', category: 'brewery', pts: circlePoly(m.kilnWorld.x, m.kilnWorld.z, m.kilnR) });
+        const project = ([lx, lz]) => {
+          const { x, z } = maltLocalToWorld(lx, lz);
+          return [x, z];
+        };
+        brewery.push({ name: 'Malthouse East Wing', category: 'brewery', pts: m.wing.map(project) });
+        brewery.push({ name: 'Malthouse–Kiln Link', category: 'brewery', pts: m.linkOutline.map(project) });
+        secondary.push({ name: 'Malthouse bicycle shed', category: 'brewery', pts: m.cycleShed.map(project) });
+        brewery.push({ name: 'Circular Malt Kiln', category: 'brewery', pts: m.kiln.map(project) });
+        secondary.push({ name: 'Church End well (1897 OS)', category: 'town', pts: CHURCH_END_WELL.outline });
       }
 
       // Precompute centroids & areas
@@ -666,11 +655,17 @@
     const model3D = build3DFootprints();
     let osmData = { meta: {}, buildings: [], highways: [] };
 
+    // 1897 OS 25-inch Map background image registered via os1897ToWorld (1238x702 parent crop -> 1024x580 asset)
+    const os1897Img = new Image();
+    let os1897Ready = false;
+    os1897Img.onload = () => { os1897Ready = true; render(); };
+    os1897Img.src = './assets/os-map-1897.jpg';
+
     // View camera state (world X right, world Z down = South, true North UP!)
     const view = {
-      cx: -6.0,
-      cz: -2.0,
-      scale: 9.5 // pixels per meter
+      cx: 8.0,
+      cz: -14.0,
+      scale: 5.8 // pixels per meter (shows full 1897 OS map: Malthouse to Back Lane & Stables!)
     };
 
     // Alignment fine-tuning of OSM layer around Market House anchor
@@ -678,14 +673,16 @@
 
     const ui = {
       diffMode: false,
+      showOs1897: true,
       show3dTown: true,
       show3dBrewery: true,
-      showOsm: true,
-      showOsmRoads: true,
-      show3dRoads: false,
+      showOsm: false,
+      showOsmRoads: false,
+      show3dRoads: true,
       showLabels: true,
       showGrid: true,
-      op3d: 0.65,
+      op1897: 0.90,
+      op3d: 0.55,
       opOsm: 0.55,
       measureMode: false
     };
@@ -742,25 +739,28 @@
     }
 
     function drawGrid(W, H) {
-      const step = view.scale > 5 ? 10 : 20;
+      const step = view.scale > 9 ? 5 : (view.scale > 5 ? 10 : 20);
       const [xMin, zMin] = screenToWorld(0, 0);
       const [xMax, zMax] = screenToWorld(W, H);
       const x0 = Math.floor(xMin / step) * step;
       const z0 = Math.floor(zMin / step) * step;
 
       ctx.save();
-      ctx.strokeStyle = 'rgba(100, 116, 139, 0.16)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.24)';
       ctx.lineWidth = 1;
-      ctx.font = '10px -apple-system, sans-serif';
-      ctx.fillStyle = 'rgba(100, 116, 139, 0.62)';
+      ctx.font = 'bold 10px -apple-system, sans-serif';
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.78)';
 
+      const hideChrome = new URLSearchParams(window.location.search).get('chrome') === '0';
+      const padL = hideChrome ? 26 : 335;
+      const padR = hideChrome ? 26 : 310;
       for (let x = x0; x <= xMax; x += step) {
         const [sx] = worldToScreen(x, 0);
         ctx.beginPath();
         ctx.moveTo(sx, 0);
         ctx.lineTo(sx, H);
         ctx.stroke();
-        if (sx > 335 && sx < W - 310) ctx.fillText(`${x}m`, sx + 3, 14);
+        if (sx > padL && sx < W - padR) ctx.fillText(`${x}m`, sx + 3, 14);
       }
       for (let z = z0; z <= zMax; z += step) {
         const [, sy] = worldToScreen(0, z);
@@ -768,6 +768,7 @@
         ctx.moveTo(0, sy);
         ctx.lineTo(W, sy);
         ctx.stroke();
+        if (sy > 20 && sy < H - 14) ctx.fillText(`z=${z}`, hideChrome ? 4 : 335, sy - 3);
       }
       ctx.restore();
     }
@@ -798,6 +799,24 @@
       ctx.fillStyle = ui.diffMode ? '#141923' : '#f4f1ea';
       ctx.fillRect(0, 0, W, H);
 
+      // 1897 OS 25-inch Map underlay (exact affine transform from os1897ToWorld!)
+      if (ui.showOs1897 && os1897Ready && !ui.diffMode) {
+        ctx.save();
+        ctx.globalAlpha = ui.op1897;
+        // Project the same three crop corners used by the footprint survey.
+        const project = (u, v) => {
+          const { x, z } = os1897ToWorld(u, v);
+          return worldToScreen(x, z);
+        };
+        const [ox, oy] = project(0, 0);
+        const [rx, ry] = project(1238, 0);
+        const [bx, by] = project(0, 702);
+        const { naturalWidth: w, naturalHeight: h } = os1897Img;
+        ctx.transform((rx - ox) / w, (ry - oy) / w, (bx - ox) / h, (by - oy) / h, ox, oy);
+        ctx.drawImage(os1897Img, 0, 0);
+        ctx.restore();
+      }
+
       if (ui.showGrid) drawGrid(W, H);
 
       // 3D roads & pavements (optional)
@@ -813,6 +832,7 @@
           const pts = rib.pts;
           if (!pts || pts.length < 2) continue;
           const curb = pts.map((p, i) => {
+            if (rib.kerbs?.has(p)) return rib.kerbs.get(p);
             const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
             const tx = p1[0] - p0[0], tz = p1[1] - p0[1];
             const l = Math.hypot(tx, tz) || 1;
@@ -1057,7 +1077,8 @@
           'George & Dragon (74 High St)': 'George & Dragon',
           'Duke St 3 Cottages (2–6 Duke St)': 'Duke St 3 Cottages',
           'Church St Cottages (Radhuni)': 'Radhuni Cottages',
-          'Church End Gable Cottage': 'Church End Gable'
+          'Vine House': 'Vine House',
+          'Church End Gable Cottage': view.scale >= 9 ? 'Gable Cottage' : view.scale >= 6 ? 'Gable' : null
         };
         for (const b of active3dPolys) {
           const lbl = shortNames[b.name];
@@ -1265,6 +1286,7 @@
       document.getElementById('legend-normal').style.display = on ? 'none' : 'flex';
       document.getElementById('legend-diff').style.display = on ? 'flex' : 'none';
     });
+    bindChk('chk-os1897', 'showOs1897');
     bindChk('chk-3d', 'show3dTown');
     bindChk('chk-brewery', 'show3dBrewery');
     bindChk('chk-osm', 'showOsm');
@@ -1272,6 +1294,15 @@
     bindChk('chk-3d-roads', 'show3dRoads');
     bindChk('chk-labels', 'showLabels');
     bindChk('chk-grid', 'showGrid');
+
+    document.getElementById('chk-osm-roads').checked = false;
+    document.getElementById('chk-3d-roads').checked = true;
+
+    document.getElementById('rng-op1897').addEventListener('input', (e) => {
+      ui.op1897 = Number(e.target.value) / 100;
+      document.getElementById('val-op1897').textContent = `${e.target.value}%`;
+      render();
+    });
 
     document.getElementById('rng-op3d').addEventListener('input', (e) => {
       ui.op3d = Number(e.target.value) / 100;
@@ -1334,6 +1365,22 @@
     });
 
     window.addEventListener('resize', render);
+
+    // Optional URL params (?cx=..&cz=..&scale=..&chrome=0&labels=0&roads=1) for direct survey inspection
+    {
+      const qp = new URLSearchParams(window.location.search);
+      if (qp.has('cx')) view.cx = Number(qp.get('cx'));
+      if (qp.has('cz')) view.cz = Number(qp.get('cz'));
+      if (qp.has('scale')) view.scale = Number(qp.get('scale'));
+      if (qp.get('labels') === '0') ui.showLabels = false;
+      if (qp.get('roads') === '0') ui.show3dRoads = false;
+      if (qp.get('chrome') === '0') {
+        for (const id of ['sidebar', 'inspector', 'bottom-bar']) {
+          const el = document.getElementById(id);
+          if (el) el.style.display = 'none';
+        }
+      }
+    }
 
     // Load live-extracted OpenStreetMap today data and render immediately
     fetch('./src/osmTodayData.json')

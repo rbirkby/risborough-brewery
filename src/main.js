@@ -18,6 +18,8 @@ import {
   stablesLocalToWorld,
   polyCentroid,
   MALTHOUSE_LAYOUT,
+  CHURCH_END_WELL,
+  maltLocalToWorld,
   SQUARE_BUILDINGS,
   OSM_MARKET_REAR_POLYS,
   ROAD_POLYGONS_PX,
@@ -346,10 +348,11 @@ function drawMinimap() {
   drawRectWorld(SQUARE_BUILDINGS.radhuniCott.x, SQUARE_BUILDINGS.radhuniCott.z, SQUARE_BUILDINGS.radhuniCott.w, SQUARE_BUILDINGS.radhuniCott.d, SQUARE_BUILDINGS.radhuniCott.rotY, '#7b6f5b');
   const { churchEndGable, timothyEast, churchEndTudor } = SQUARE_BUILDINGS;
   for (const pts of [
-    churchEndGable.polyWorld, timothyEast.polyWorld, churchEndTudor.polyWorld,
+    churchEndGable.vineHouse, churchEndGable.gableHouse, timothyEast.polyWorld, churchEndTudor.polyWorld,
+    CHURCH_END_WELL.outline,
     ...Object.values(OSM_MARKET_REAR_POLYS).map(wing => wing.pts)
   ]) {
-    mmCtx.fillStyle = '#736555';
+    mmCtx.fillStyle = pts === churchEndGable.vineHouse ? '#7b6f5b' : '#736555';
     mmCtx.beginPath();
     pts.forEach(([wx, wz], idx) => {
       const [mx, my] = worldToMap(wx, wz);
@@ -372,16 +375,6 @@ function drawMinimap() {
     drawRectWorld(b.x, b.z, b.w, b.d, b.rotY, '#6e5e4d');
   }
 
-  // Malthouse (443) + SE Wing + Circular Kiln
-  drawRectWorld(MALTHOUSE_LAYOUT.x, MALTHOUSE_LAYOUT.z, MALTHOUSE_LAYOUT.hallW, MALTHOUSE_LAYOUT.hallL, MALTHOUSE_LAYOUT.rotY, '#b86c4b');
-  drawRectWorld(MALTHOUSE_LAYOUT.wing.x, MALTHOUSE_LAYOUT.wing.z, MALTHOUSE_LAYOUT.wing.w, MALTHOUSE_LAYOUT.wing.d, MALTHOUSE_LAYOUT.wing.rotY, '#a66346');
-  const [kx, ky] = worldToMap(MALTHOUSE_LAYOUT.kilnWorld.x, MALTHOUSE_LAYOUT.kilnWorld.z);
-  mmCtx.fillStyle = '#e09a6c';
-  mmCtx.beginPath();
-  mmCtx.arc(kx, ky, MALTHOUSE_LAYOUT.kilnR * mToMini, 0, Math.PI * 2);
-  mmCtx.fill();
-
-  // Brewery Complex & Lot Two — exact 1:1 non-rectangular polygons from the 1899 Peyer & Miles Survey Plan!
   const drawLocalPoly = (pts, toWorldFn, color) => {
     mmCtx.fillStyle = color;
     mmCtx.beginPath();
@@ -394,6 +387,15 @@ function drawMinimap() {
     mmCtx.closePath();
     mmCtx.fill();
   };
+
+  // Malthouse (443) + SE Wing + Circular Kiln
+  drawRectWorld(MALTHOUSE_LAYOUT.x, MALTHOUSE_LAYOUT.z, MALTHOUSE_LAYOUT.hallW, MALTHOUSE_LAYOUT.hallL, MALTHOUSE_LAYOUT.rotY, '#b86c4b');
+  drawLocalPoly(MALTHOUSE_LAYOUT.wing, maltLocalToWorld, '#a66346');
+  drawLocalPoly(MALTHOUSE_LAYOUT.cycleShed, maltLocalToWorld, '#78644d');
+  drawLocalPoly(MALTHOUSE_LAYOUT.linkOutline, maltLocalToWorld, '#b86c4b');
+  drawLocalPoly(MALTHOUSE_LAYOUT.kiln, maltLocalToWorld, '#e09a6c');
+
+  // Brewery Complex & Lot Two — exact 1:1 non-rectangular polygons from the 1899 Peyer & Miles Survey Plan!
   const nwToW = (lx, lz) => archToWorld(lx, 0, lz);
   const P = BREWERY_PLAN_POLYS;
   drawLocalPoly(P.garden.pts, nwToW, 'rgba(95, 156, 72, 0.78)');

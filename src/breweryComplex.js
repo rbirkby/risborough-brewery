@@ -93,7 +93,7 @@ function createBrassBarrelCollar(mats, rOut = 0.052) {
 }
 
 // Authentic Oak Beer Cask / Barrel (fitted with procedural T. Parsons Princes Risborough brass collars!)
-function createBeerBarrel(mats, { scale = 1.0, lying = false } = {}) {
+export function createBeerBarrel(mats, { scale = 1.0, lying = false } = {}) {
   const g = new THREE.Group();
   const pts = [
     new THREE.Vector2(0.01, -0.44),
@@ -370,9 +370,11 @@ export function buildBreweryComplex(mats, colliders) {
   cobbleMat.polygonOffset = true;
   cobbleMat.polygonOffsetFactor = -4;
   cobbleMat.polygonOffsetUnits = -4;
-  const yardCx = 37.6 + BREWERY_YARD_SHIFT.x;
-  const yardCz = 0.4 + BREWERY_YARD_SHIFT.z;
-  const mainYardGeo = createTerrainPlaneGeometry(75.5, 17.5, 48, 16, (lx, lz) => {
+  const yardEndX = P.beerStore.pts[0][0];
+  const yardSpanX = Math.max(50, yardEndX - 1.0);
+  const yardCx = yardSpanX * 0.5;
+  const yardCz = -0.4 + BREWERY_YARD_SHIFT.z;
+  const mainYardGeo = createTerrainPlaneGeometry(yardSpanX, 18.0, 48, 16, (lx, lz) => {
     const y = brewGroundY(lx, lz);
     // Keep cobbles depressed cleanly underneath the Walled Flower Garden so lawn always wins on sloped terrain!
     return pointInPolyXZ(lx, lz, P.garden.pts) ? y - 0.22 : y + 0.042;
@@ -479,9 +481,9 @@ export function buildBreweryComplex(mats, colliders) {
   }
 
   // Central drainage grates running down the yard toward Back Lane
-  for (let gx = 6; gx < 73; gx += 10) {
-    const grx = gx + BREWERY_YARD_SHIFT.x;
-    const grz = -0.35 + BREWERY_YARD_SHIFT.z;
+  for (let gx = 6; gx < yardEndX - 2.0; gx += 10) {
+    const grx = gx;
+    const grz = -1.2 - 0.03 * gx;
     const grate = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.02, 0.45), mats.ironDark);
     grate.position.set(grx, brewGroundY(grx, grz) + 0.056, grz);
     root.add(grate);
@@ -2319,8 +2321,8 @@ export function buildBreweryComplex(mats, colliders) {
 
   // Horse-drawn Brewery Dray Cart #1 parked neatly in the cobblestone yard (seated on real sloped yard)
   const dray1 = createBreweryDrayCart(mats);
-  const d1x = 30.0 + BREWERY_YARD_SHIFT.x;
-  const d1z = -0.5 + BREWERY_YARD_SHIFT.z;
+  const d1x = 29.5;
+  const d1z = -1.6;
   dray1.position.set(d1x, brewGroundY(d1x, d1z) + 0.04, d1z);
   dray1.rotation.y = 0.05;
   root.add(dray1);
@@ -2516,8 +2518,9 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       y0[1] + yuz * s - ynz * inset
     ];
 
-    // Build ground-floor yard brick piers BETWEEN the 4 REAL open stable doorway cutouts!
-    const doorDists = [3.1, 7.35, 11.6, 15.85];
+    // Build ground-floor yard brick piers BETWEEN the 4 REAL open stable doorway cutouts (scaled cleanly to ylen)!
+    const doorDists = [0.165, 0.39, 0.62, 0.85].map((t) => t * ylen);
+    const stDepth = Math.hypot(stPts[2][0] - stPts[1][0], stPts[2][1] - stPts[1][1]);
     let curS = 0;
     for (const dCenter of doorDists) {
       const segEnd = dCenter - dw / 2;
@@ -2542,19 +2545,20 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       innerStallG.position.set(y0[0], 0, y0[1]);
       innerStallG.rotation.y = yRotY;
 
-      const strawFloor = new THREE.Mesh(new THREE.BoxGeometry(ylen - 0.5, 0.08, 6.1), stallFloorMat);
-      strawFloor.position.set(ylen / 2, 0.04, -3.35);
+      const innerD = Math.max(4.4, stDepth - 0.7);
+      const strawFloor = new THREE.Mesh(new THREE.BoxGeometry(ylen - 0.5, 0.08, innerD), stallFloorMat);
+      strawFloor.position.set(ylen / 2, 0.04, -innerD / 2 - 0.28);
       strawFloor.receiveShadow = true;
       innerStallG.add(strawFloor);
 
-      const loftCeiling = new THREE.Mesh(new THREE.BoxGeometry(ylen - 0.5, 0.16, 6.2), mats.woodDark);
-      loftCeiling.position.set(ylen / 2, 2.65, -3.35);
+      const loftCeiling = new THREE.Mesh(new THREE.BoxGeometry(ylen - 0.5, 0.16, innerD + 0.1), mats.woodDark);
+      loftCeiling.position.set(ylen / 2, 2.65, -innerD / 2 - 0.28);
       innerStallG.add(loftCeiling);
 
       // Dark oak wooden stall partition walls dividing the stalls inside!
-      for (const partX of [1.1, 5.2, 9.45, 13.7, 17.8]) {
-        const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.20, 4.2), mats.woodDark);
-        partWall.position.set(partX, 1.10, -2.35);
+      for (const frac of [0.055, 0.278, 0.505, 0.735, 0.945]) {
+        const partWall = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.20, Math.min(4.2, innerD - 0.5)), mats.woodDark);
+        partWall.position.set(frac * ylen, 1.10, -Math.min(4.2, innerD - 0.5) / 2 - 0.25);
         innerStallG.add(partWall);
       }
       stG.add(innerStallG);
@@ -2891,7 +2895,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       stG.add(bayG);
 
       if (i < 3) {
-        const tw = (dist + 2.12) / ylen;
+        const tw = ((dist + doorDists[i + 1]) * 0.5) / ylen;
         const wx = y0[0] + ydx * tw + ynx * 0.02;
         const wz = y0[1] + ydz * tw + ynz * 0.02;
         const latWin = createWindow({ w: 1.22, h: 1.12, style: 'diamond', lights: 2, mats });
@@ -2916,7 +2920,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
 
     // Projecting Hay & Straw Loft Timber Staging + Iron Sack Hoist at bay 2!
     {
-      const stageT = 11.6 / ylen;
+      const stageT = doorDists[2] / ylen;
       const stageG = new THREE.Group();
       stageG.position.set(y0[0] + ydx * stageT, 0, y0[1] + ydz * stageT);
       stageG.rotation.y = yRotY;
@@ -3244,7 +3248,8 @@ export function buildStablesAcrossBackLane(mats, colliders) {
   {
     const blN = S.mensRoom.pts[1]; // exact Back Lane NE curb at SE corner of Men's Room
     const blS = S.yard.curvedWallPts[S.yard.curvedWallPts.length - 1]; // exact Back Lane NE curb at SE end of curved wall
-    const gateZ0 = 10.0, gateZ1 = 15.5;
+    const blMidZ = (blN[1] + blS[1]) * 0.5;
+    const gateZ0 = blMidZ - 2.6, gateZ1 = blMidZ + 2.6;
     const xAtZ = (z) => blN[0] + (blS[0] - blN[0]) * ((z - blN[1]) / ((blS[1] - blN[1]) || 1));
     const pG0 = [xAtZ(gateZ0), gateZ0];
     const pG1 = [xAtZ(gateZ1), gateZ1];
@@ -3292,7 +3297,7 @@ export function buildStablesAcrossBackLane(mats, colliders) {
 
   // 10. Cast-Iron Yard Hand Water Pump & Stone Horse Trough outside Stables (n) seated on real yard ground!
   const pump = new THREE.Group();
-  pump.position.set(11.2, stGroundY(11.2, 1.8) + 0.04, 1.8);
+  pump.position.set(8.6, stGroundY(8.6, 1.8) + 0.04, 1.8);
   const pCol = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 1.25, 16), mats.ironDark);
   pCol.position.y = 0.62;
   pump.add(pCol);

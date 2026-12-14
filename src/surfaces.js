@@ -147,6 +147,11 @@ const weatherShader = /* glsl */`
 function shadeSurface(shader, uniforms) {
   Object.assign(shader.uniforms, uniforms);
   shader.fragmentShader = weatherShader + /* glsl */`
+    #ifdef SITE_MARKET_WALK
+      uniform sampler2D looseStone;
+      uniform sampler2D looseRelief;
+      uniform bool looseScan;
+    #endif
     #ifdef SITE_AO
       uniform highp sampler3D skyAccess;
       uniform vec3 gridOrigin, gridSize;
@@ -156,6 +161,9 @@ function shadeSurface(shader, uniforms) {
     .replace('#include <roughnessmap_fragment>', /* glsl */`
       #include <roughnessmap_fragment>
       vec3 site = cameraPosition - vViewPosition * mat3(viewMatrix);
+      #ifdef SITE_MARKET_WALK
+        float gravelCoverage;
+      #endif
       #ifdef SITE_SCAN
         vec3 surface = texture2D(normalMap, vNormalMapUv).rgb;
         roughnessFactor = clamp(surface.b * roughnessFactor, .25, 1.);
@@ -167,7 +175,15 @@ function shadeSurface(shader, uniforms) {
         #elif defined(SITE_LIMEWASH)
           // Preserve the pale mineral finish and the relief of the underlying courses.
           float value = dot(diffuseColor.rgb, vec3(.2126, .7152, .0722));
-          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * (.62 + .95 * value), .86);
+          float wash = .86;
+          #ifdef SITE_WORN_WASH
+            // The wash has flaked off the lower brickwork at Vine House.
+            // Follow the scanned brick faces beneath larger patches of wear.
+            float washHeight = site.y - groundHeight(site.xz);
+            float wear = .63 * siteNoise(vMapUv * 7.) + .37 * siteNoise(vMapUv * 29.);
+            wash *= smoothstep(.35, .68, .28 * washHeight + wear - .20 + .48 * value);
+          #endif
+          diffuseColor.rgb = mix(diffuseColor.rgb, diffuse * (.62 + .95 * value), wash);
           roughnessFactor = max(.75, roughnessFactor);
         #endif
       #endif
@@ -200,6 +216,68 @@ function shadeSurface(shader, uniforms) {
             diffuseColor.rgb *= 1. + vec3(.50, .44, .38) * grain;
             float slope = length(2. * surface.rg - 1.);
             wet *= 1. - .55 * smoothstep(.09, .42, slope);
+          #endif
+          #ifdef SITE_MARKET_WALK
+          {
+            // Metres along the promenade and in from the kerb. Follow the
+            // courses round No. 1 Market Square, ending by the hedge.
+            vec2 path = vUv * SITE_MARKET_WALK;
+            float run = path.x;
+            float inset = -path.y;
+            float wear = siteNoise(path * 24.) - .5;
+            float fringe = .04 + min(.12, fwidth(inset));
+            float edge = abs(inset - 1.92) + .055 * wear;
+            float margin = smoothstep(.80 - fringe, .80 + fringe, edge);
+            float endDist = min(run - 12.7, 30.1 - run) + .14 * wear;
+            float corner = smoothstep(-.12, .12, endDist);
+            // Keep a 1.44 m strip of setts through both gravel margins
+            // at the corner shop and the neighbouring terrace entrance.
+            vec3 point = vec3(site.xz, 1.);
+            float entry = min(abs(dot(point, SHOP_ENTRY)), abs(dot(point, TERRACE_ENTRY)));
+            margin *= smoothstep(.72 - fringe, .72 + fringe, entry + .045 * wear);
+            // The Town Farm walk narrows towards the cart entrance. Leave
+            // a full strip of granite from the kerb to the front steps.
+            float farmX = dot(point, FARM_AXIS);
+            float farm = 1. - smoothstep(-.09, .09, abs(farmX) - .5 * FARM_WIDTH + .08 * wear);
+            float t = clamp(.5 + farmX / FARM_WIDTH, 0., 1.);
+            float centre = .5 * mix(FARM_PAVING.x, FARM_PAVING.y, t);
+            float width = min(.80, centre * .60);
+            float side = abs(inset - centre) + .055 * wear;
+            float crossing = abs(farmX - FARM_DOOR) - .5 * FARM_STEP + .045 * wear;
+            float farmMargin = smoothstep(width - fringe, width + fringe, side)
+              * smoothstep(-fringe, fringe, crossing);
+            gravelCoverage = corner * margin + farm * farmMargin;
+            vec2 gritUv = path / 1.25;
+            vec3 grit = texture2D(looseStone, gritUv).rgb;
+            vec3 relief = texture2D(looseRelief, gritUv).rgb;
+            float tone = dot(grit, vec3(.30, .58, .12));
+            vec3 aggregate = mix(grit, vec3(tone), .88) * vec3(1.02, 1., .98);
+            aggregate *= (.82 + .27 * siteNoise(site.xz * 2.7) + .38 * wear);
+            if (!looseScan) aggregate *= .36;
+            // Small broken flints in the fines. Fade individual highlights
+            // when a chip becomes too small to resolve from the moving camera.
+            vec2 chips = path * vec2(27., 31.);
+            chips.x += .47 * floor(chips.y);
+            vec2 cell = floor(chips);
+            vec2 p = fract(chips) - .5;
+            float mineral = siteHash(cell);
+            p += .32 * (vec2(siteHash(cell + 22.), siteHash(cell - 17.)) - .5);
+            float radius = .13 + .22 * siteHash(cell + 9.);
+            float dist = max(length(p), abs(p.x + p.y * (mineral - .5)) * 1.23);
+            float aa = min(.45, length(fwidth(path)) * 15.);
+            float chip = (1. - smoothstep(radius - aa, radius + aa + .035, dist))
+              * (1. - smoothstep(.15, .45, aa));
+            aggregate *= 1. + chip * (mineral * 1.65 - .56);
+            vec3 granite = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(.30,.58,.12))), .52);
+            diffuseColor.rgb = mix(diffuseColor.rgb, granite * vec3(1.26,1.32,1.38), max(corner, farm));
+            diffuseColor.rgb = mix(diffuseColor.rgb, aggregate, gravelCoverage);
+            #ifdef SITE_SCAN
+              vec2 gritNormal = looseScan ? relief.rg : vec2(.5);
+              surface.rg = mix(surface.rg, gritNormal + p * chip * .48, gravelCoverage);
+            #endif
+            roughnessFactor = mix(roughnessFactor, .94, gravelCoverage);
+            wet *= 1. - .73 * gravelCoverage;
+          }
           #endif
         #endif
         #ifdef SITE_GUTTER
@@ -254,6 +332,10 @@ function shadeSurface(shader, uniforms) {
         normal = normalize(tbn * mapNormal);
       #else
         #include <normal_fragment_maps>
+        #ifdef SITE_MARKET_WALK
+          // Suppress sett joints in the margins before the scans arrive.
+          normal = normalize(mix(normal, nonPerturbedNormal, gravelCoverage));
+        #endif
       #endif
       vec3 outward = nonPerturbedNormal * mat3(viewMatrix);
       #ifdef SITE_MASONRY
@@ -301,6 +383,9 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
   const hasSkyAO = Boolean(skyAccess || reserveSkyAO);
   let placeholderSky = !skyAccess && reserveSkyAO ? createPlaceholderSkyAccess() : null;
   const uniforms = {
+    looseStone: { value: mats.gardenGravel.map },
+    looseRelief: { value: mats.gardenGravel.bumpMap },
+    looseScan: { value: false },
     groundMap: { value: terrainMap() }, rain: { value: wet ? 1 : 0 },
     skyAccess: { value: skyAccess || placeholderSky }, gridOrigin: { value: SKY_GRID.origin }, gridSize: { value: SKY_GRID.size }
   };
@@ -330,6 +415,12 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
   }
 
   function apply(pack) {
+    const gravel = pack.get('gravel_road');
+    if (gravel) {
+      uniforms.looseStone.value = gravel[0];
+      uniforms.looseRelief.value = gravel[1];
+      uniforms.looseScan.value = true;
+    }
     for (const { mat, base, key, color } of slots) {
       const [id, x, y, gain, tint] = scans[key];
       const textures = pack.get(id);

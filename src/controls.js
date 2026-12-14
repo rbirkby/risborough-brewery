@@ -7,7 +7,7 @@ import {
   BREWERY_LAYOUT,
   BREWERY_YARD_SHIFT,
   LION_ARCH_LOCAL,
-  MALTHOUSE_LAYOUT
+  maltLocalToWorld
 } from './mapLayout.js';
 import { getTerrainHeight } from './terrainData.js';
 
@@ -47,13 +47,8 @@ const vStables = (nx, y, nz) => {
 
 // Malthouse hall local helper (X = width across gable, Z = length along ridge toward +Z entrance gable)
 const vMalt = (lx, y, lz) => {
-  const c = Math.cos(MALTHOUSE_LAYOUT.rotY);
-  const s = Math.sin(MALTHOUSE_LAYOUT.rotY);
-  return new THREE.Vector3(
-    MALTHOUSE_LAYOUT.x + lx * c + lz * s,
-    y,
-    MALTHOUSE_LAYOUT.z - lx * s + lz * c
-  );
+  const p = maltLocalToWorld(lx, lz);
+  return new THREE.Vector3(p.x, y, p.z);
 };
 
 // Curated Historic & Postcard Viewpoints aligned to the 1910s OS Map, 1914 Survey & Edwardian Postcards!
