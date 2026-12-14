@@ -630,6 +630,9 @@
         };
         brewery.push({ name: 'Malthouse East Wing', category: 'brewery', pts: m.wing.map(project) });
         brewery.push({ name: 'Malthouse–Kiln Link', category: 'brewery', pts: m.linkOutline.map(project) });
+        const hw = m.hoist.width / 2, front = m.hallL / 2;
+        secondary.push({ name: 'Malthouse sack hoist', category: 'brewery',
+          pts: [[-hw, front], [hw, front], [hw, front + m.hoist.depth], [-hw, front + m.hoist.depth]].map(project) });
         secondary.push({ name: 'Malthouse bicycle shed', category: 'brewery', pts: m.cycleShed.map(project) });
         brewery.push({ name: 'Circular Malt Kiln', category: 'brewery', pts: m.kiln.map(project) });
         secondary.push({ name: 'Church End well (1897 OS)', category: 'town', pts: CHURCH_END_WELL.outline });
@@ -1008,6 +1011,19 @@
           ctx.fill();
           ctx.stroke();
         }
+        ctx.restore();
+      }
+
+      // Open fence line, excluded from building area totals.
+      if (ui.show3dBrewery) {
+        ctx.save();
+        tracePolyline(ctx, MALTHOUSE_LAYOUT.yardFence.map(([x, z]) => {
+          const p = maltLocalToWorld(x, z);
+          return [p.x, p.z];
+        }));
+        ctx.strokeStyle = '#78522b';
+        ctx.lineWidth = 2.3;
+        ctx.stroke();
         ctx.restore();
       }
 

@@ -32,6 +32,8 @@ import {
   CHURCH_END_ALLEY,
   EASTS_YARD,
   ROAD_POLYGONS_PX,
+  CHURCH_STREET_EDGE,
+  CHURCH_STREET_SOUTH,
   SIDEWALKS,
   PAVEMENT_RIBBONS,
   GARDEN_POLYGONS_PX
@@ -617,8 +619,10 @@ function buildMalthouse(mats) {
     }
     box(front, mats.ironDark, 0.13, 0.045, 0.085, 0.53, mid, -0.06);
 
-    // Projecting weatherboarded housing, scaled from the doorway below.
-    const width = 1.93, depth = 1.68, height = 2.52, rise = 0.65;
+    // Deduct the slate overhang from the plan projection.
+    const width = MALTHOUSE_LAYOUT.hoist.width - 0.30;
+    const depth = MALTHOUSE_LAYOUT.hoist.depth - 0.14;
+    const height = 2.52, rise = 0.65;
     const hoist = new THREE.Group();
     hoist.position.y = floorY;
     front.add(hoist);
@@ -629,6 +633,46 @@ function buildMalthouse(mats) {
       box(hoist, mats.woodOak, 0.14, 0.16, depth, x, -0.10, depth / 2);
       box(hoist, mats.woodOak, 0.12, 0.12, 1.22, x, -0.51, 0.52).rotation.x = -0.61;
     }
+    // Inferred sack tackle beneath the projecting lucam. The two falls
+    // run either side of the lower sheave, clear of the loading sill.
+    const iron = mats.ironDark;
+    const rope = new THREE.MeshStandardMaterial({ color: 0xb49a6d, roughness: 0.96 });
+    const reach = depth - 0.42;
+    box(hoist, mats.woodOak, width, 0.19, 0.22, 0, -0.18, reach);
+    function wheel(x, y) {
+      const sheave = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.085, 24), iron);
+      sheave.rotation.x = Math.PI / 2;
+      sheave.position.set(x, y, reach);
+      hoist.add(sheave);
+      for (const side of [-1, 1]) {
+        box(hoist, iron, 0.09, 0.4, 0.03, x, y, reach + side * 0.065);
+        box(hoist, mats.stone, 0.05, 0.05, 0.035, x, y, reach + side * 0.088);
+      }
+    }
+    wheel(0.29, -0.50);
+    wheel(0, -1.65);
+    const hook = new THREE.CatmullRomCurve3([
+      [0, -1.82], [0, -1.93], [-0.085, -2.05], [-0.05, -2.15], [0.075, -2.14], [0.11, -2.04]
+    ].map(([x, y]) => new THREE.Vector3(x, y, reach)));
+    hoist.add(new THREE.Mesh(new THREE.TubeGeometry(hook, 24, 0.024, 8), iron));
+    // One end is fixed to the beam. The other runs over the upper pulley.
+    const line = new THREE.CurvePath();
+    const point = (x, y) => new THREE.Vector3(x, y, reach);
+    line.add(new THREE.LineCurve3(point(-0.145, -0.27), point(-0.145, -1.65)));
+    function wrap(cx, cy, direction) {
+      const at = n => point(cx - .145 * Math.cos(n * Math.PI / 12),
+        cy + direction * .145 * Math.sin(n * Math.PI / 12));
+      for (let i = 0; i < 12; i++) line.add(new THREE.LineCurve3(at(i), at(i + 1)));
+    }
+    wrap(0, -1.65, -1);
+    line.add(new THREE.LineCurve3(point(0.145, -1.65), point(0.145, -0.50)));
+    wrap(.29, -.50, 1);
+    // The hauling end hangs beside the doorway, finished with a stopper knot.
+    line.add(new THREE.LineCurve3(point(.435, -.50), point(.435, -2.25)));
+    const knot = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), rope);
+    knot.position.set(.435, -2.25, reach);
+    hoist.add(knot);
+    hoist.add(new THREE.Mesh(new THREE.TubeGeometry(line, 110, 0.019, 8), rope));
     const course = height / 20;
     for (let i = 0; i < 20; i++) {
       const y = (i + 0.5) * course;
@@ -703,8 +747,8 @@ function buildMalthouse(mats) {
   // corner to keep the apron clear of the cambered Church Street surface.
   const side = hallW / 2, front = hallL / 2;
   const apron = [
-    [side - 0.1, -front], [side + 2.6, -front], [side + 2.6, front - 1.1],
-    [side - 1.5, front + 2.4], [-side, front + 2.4], [-side, front - 0.1],
+    [side - 0.1, -front], [side + 2.6, -front], ...MALTHOUSE_LAYOUT.apronEdge,
+    [-side, front - 0.1],
     [side - 0.1, front - 0.1]
   ];
   const yardShape = new THREE.Shape(apron.map(([x, z]) => new THREE.Vector2(x, -z)));
@@ -719,6 +763,22 @@ function buildMalthouse(mats) {
   const mYard = new THREE.Mesh(mYardGeo, mYardMat);
   mYard.receiveShadow = true;
   hallGroup.add(mYard);
+
+  // Hardstanding clipped to the timber fence and hall wall. Use the same
+  // local terrain as the yard equipment, above the broader meadow layer.
+  const boundary = [...MALTHOUSE_LAYOUT.yardFence, [wing[0][0], -front], [-side, -front], [-side, front]];
+  const hardstanding = new THREE.Shape(boundary.map(([x, z]) => new THREE.Vector2(x, -z)));
+  const surface = subdivideAndDrapeShapeGeo(hardstanding, (x, z) => {
+    const p = maltLocalToWorld(x, z);
+    return getTerrainHeight(p.x, p.z) - hallGroundY + 0.045;
+  }, 1.25, 0.32);
+  const aggregate = mats.makeTiledMat(mats.sets.marketGround, 1, 1, .95, .03).clone();
+  aggregate.color.set('#d2c4af');
+  aggregate.defines.USE_UV = 1;
+  aggregate.defines.SITE_MALT_YARD = 0.32;
+  const workyard = new THREE.Mesh(surface, aggregate);
+  workyard.receiveShadow = true;
+  hallGroup.add(workyard);
 
   // Both attached ranges have skew ends. Keep the roof and masonry on the
   // same four corners, extending the wall bases through the sloping ground.
@@ -741,8 +801,8 @@ function buildMalthouse(mats) {
   hallGroup.add(buildKilnYard(mats, hallGroundY, createMaltingsWindow));
   // Shrubby boundary visible over and beside the left gate.
   for (const [x, z, height, seed] of [
-    [-15.75, 11.3, 6.5, 925], [-16.8, 8.6, 4.15, 928], [-15.2, 5.7, 3.2, 931],
-    [-15.35, 12.8, 2.6, 933], [-16.5, 13.2, 3.4, 935], [-14.3, 8.2, 2.3, 937]
+    [-16.25, 11.65, 6.5, 925], [-17.8, 11.56, 4.15, 928], [-20.2, 11.1, 3.2, 931],
+    [-15.35, 11.6, 2.6, 933], [-18.5, 11.5, 3.4, 935], [-14.3, 11.65, 2.3, 937]
   ]) {
     const pt = maltLocalToWorld(x, z);
     const shrub = createChilternTree(mats, height, seed);
@@ -8593,8 +8653,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
       [-10.4, -98.0],
       ...(gutterByRibbon.get('NW_MarketSq_to_DukeStW') || []).slice().reverse(),
       [-12.5, -8.7], [-22.9, 0.8], [-16.3, 5.9], [-27.3, 16.6],
-      [-47.7, 23.5], [-68.6, 24.5], [-85.9, 24.7], [-112.0, 25.5],
-      [-112.0, 32.4], [-91.5, 31.4], [-89.50, 30.32], [-86.89, 34.64], [-81.35, 34.45], [-74.79, 34.29],
+      ...CHURCH_STREET_EDGE,
+      ...CHURCH_STREET_SOUTH,
       ...(gutterByRibbon.get('ChurchStS_Cottages_to_VineHouse') || []).slice().reverse(),
       ...townFarmGutterOuterPts.slice().reverse(),
       ...(gutterByRibbon.get('HighStW_to_SouthSquare_to_TownFarm') || []).slice().reverse(),
@@ -9303,7 +9363,14 @@ export function buildMalthouseAndSquare(mats, colliders) {
     },
     registerColliders: () => {
       // Keep the walkable space right up to the curved kiln and splayed link.
-      const { kiln, link, wing } = MALTHOUSE_LAYOUT;
+      const { kiln, link, wing, yardFence } = MALTHOUSE_LAYOUT;
+      for (let i = 1; i < yardFence.length; i++) {
+        const [x, z] = yardFence[i - 1], [u, v] = yardFence[i];
+        const scale = 0.075 / Math.hypot(u - x, v - z);
+        const dx = (z - v) * scale, dz = (u - x) * scale;
+        const strip = [[x + dx, z + dz], [u + dx, v + dz], [u - dx, v - dz], [x - dx, z - dz]];
+        colliders.addConvex(ensureCW_XZ(strip).map(([a, b]) => maltLocalToWorld(a, b)));
+      }
       for (const pts of [kiln, link, wing, MALTHOUSE_LAYOUT.cycleShed]) {
         colliders.addConvex(pts.map(([x, z]) => maltLocalToWorld(x, z)));
       }

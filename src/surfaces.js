@@ -192,6 +192,22 @@ function shadeSurface(shader, uniforms) {
         vec2 stainCoord = site.xz + site.y * vec2(.67, -.49);
         diffuseColor.rgb *= .79 + .29 * siteNoise(stainCoord * .31) + .13 * siteNoise(stainCoord * 1.7);
       #endif
+      #ifdef SITE_MALT_YARD
+        // Hall-local metres. A pair of worn wheel paths bends from the
+        // gate towards the fuel bays, fading into loose, cindery gravel.
+        vec2 yard = vUv / SITE_MALT_YARD;
+        float grit = siteNoise(yard * 5.) - .5;
+        float mottle = siteNoise(yard * .52) - .5;
+        float run = max(0., 14.5 - yard.y);
+        float centre = -10.1 - .016 * run * run + mottle * .17;
+        float offset = abs(yard.x - centre);
+        float track = 1. - smoothstep(.04, .24 + fwidth(offset), abs(offset - .78) + grit * .12);
+        float dust = 1. - smoothstep(.7, 2.15, offset + mottle);
+        float traffic = smoothstep(-12., -5., yard.y + mottle * 3.);
+        float cinders = 1. - smoothstep(2.2, 6., length((yard - vec2(-22., -15.)) * vec2(.74, 1.)) + mottle + grit);
+        diffuseColor.rgb *= (1. + .38 * mottle + .15 * grit + traffic * (.24 * dust - .56 * track))
+          * mix(vec3(1.), vec3(.32, .36, .42), cinders);
+      #endif
       #if defined(SITE_APRON) || defined(SITE_GRASS)
         float turf = .65 + .43 * siteNoise(site.xz * .16) + .31 * siteNoise(site.xz * 1.17)
           + .12 * siteNoise(site.xz * 6.);

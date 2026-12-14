@@ -466,7 +466,48 @@ const link = [
   [-maltHall.hallW / 2, -6.08], [linkLeft, -4.68]
 ];
 
+// Estate plan, 1514 × 1284 scan. Fit the average hall edges (450,-13)
+// and (50,940) to the OS hall, removing the small skew in the scan.
+function estatePoint(u, v) {
+  const dx = u - 875, dy = v - 208;
+  const det = 450 * 940 + 13 * 50;
+  return [
+    maltHall.hallW * ((940 * dx - 50 * dy) / det - 0.5),
+    maltHall.hallL * ((13 * dx + 450 * dy) / det - 0.5)
+  ];
+}
+
+// From the left gatepost follow the heavy line, including the rounded
+// return and small rear offset. The finer line outside is a separate verge.
+const yardFence = [[estatePoint(744, 1153)[0], maltHall.hallL / 2]];
+for (let i = 0; i <= 6; i++) {
+  const t = i / 6;
+  yardFence.push(estatePoint(744 - 60 * t * t, 1090 - 100 * t + 50 * t * t));
+}
+for (const [u, v] of [
+  [372, 1014], [126, 1001], [130, 804], [93, 119], [522, 96],
+  // Allow for the slightly larger OS kiln at the inner corner (ink at 715,126).
+  [715, 116], [724, 82], [1146, 177], [1244, 187], [1325, 195]
+]) yardFence.push(estatePoint(u, v));
+
+// The OS rear wing occupies the final part of the estate boundary.
+const wingLeft = 2.65;
+const [ax, az] = yardFence.at(-3), [bx, bz] = yardFence.at(-2);
+yardFence.splice(-2, 2, [wingLeft, az + (bz - az) * (wingLeft - ax) / (bx - ax)]);
+
+// Outer edge of the loading setts, from the chamfer to the yard doorway.
+// Both the road and the apron use these same points in hall-local metres.
+const halfW = maltHall.hallW / 2, halfL = maltHall.hallL / 2;
+const apronEdge = [
+  [halfW + 2.6, halfL - 1.1], [halfW - 1.5, halfL + 2.4],
+  [-halfW, halfL + 2.4], [-halfW, halfL]
+];
+
 export const MALTHOUSE_LAYOUT = {
+  apronEdge,
+  yardFence,
+  // Hood including the slate overhang, shortened from the 2.02 m plan estimate.
+  hoist: { width: 2.64, depth: 1.42 },
   ...maltHall,
   kilnR, kiln, kilnWorld: maltLocalToWorld(kilnX, kilnZ),
   link, linkOutline: [...linkArc, link[2], link[3]],
@@ -478,8 +519,8 @@ export const MALTHOUSE_LAYOUT = {
   // Short return along the rear gable. The rest of the hatched range is
   // already modelled by the Old Vicarage rear buildings.
   wing: [
-    [2.65, -17.8], [10.95, -17.8],
-    [10.36, -maltHall.hallL / 2], [2.65, -maltHall.hallL / 2]
+    [wingLeft, -17.8], [10.95, -17.8],
+    [10.36, -maltHall.hallL / 2], [wingLeft, -maltHall.hallL / 2]
   ]
 };
 
@@ -867,71 +908,20 @@ export const SQUARE_BUILDINGS = {
   ]
 };
 
-// OS Map Road & Square Polygons (in map pixels, converted to world meters for 3D ground & minimap)
-export const ROAD_POLYGONS_PX = {
-  // Continuous road network: Market Square + Duke Street + High Street + Church End
-  mainRoads: [
-    // Duke Street West building line heading South (extended all the way past north end of Duke St to z = -98m!)
-    [399, -122],
-    [418, -48],
-    [453, 87],
-    [469, 164],
-    [401, 228],
-    [360, 265],
-    [386, 285],
-    [343, 327],
-    [263, 354],
-    [181, 358],
-    [113, 359],
-    [11, 362],
-    // Church Street South curb heading East -> past Tudor Cottage, Timothy East, Vine House & CE-S-West -> South Market Square
-    [11, 389],
-    [91, 385],
-    [109, 401],
-    [157, 398],
-    [158, 386],
-    [217, 380],
-    [218, 406],
-    [246, 397],
-    [320, 372],
-    [370, 358],
-    [457, 355],
-    [502, 368],
-    [588, 466],
-    // Across High Street to East curb heading North -> Lion Arch -> Duke Street East building line (all the way to z = -98m!)
-    [662, 422],
-    [612, 354],
-    [564, 282],
-    [527, 220],
-    [514, 192],
-    [496, 141],
-    [483, 44],
-    [462, -63],
-    [450, -122]
-  ],
-  // Back Lane — exact 1897 OS 25-inch shape ("B – A – C – K"), curving cleanly eastward past C through K!
-  backLane: [
-    [53.5, -75.0],
-    [63.5, -59.5],
-    [69.5, -49.5],
-    [75.0, -41.5],
-    [79.0, -35.5],
-    [88.5, -26.5],
-    [98.0, -19.0],
-    [111.0, -8.5],
-    [114.8, -13.2],
-    [102.0, -23.5],
-    [92.5, -31.2],
-    [83.8, -39.5],
-    [79.2, -46.8],
-    [75.2, -53.2],
-    [68.5, -63.0],
-    [58.8, -77.5]
-  ].map(([wx, wz]) => {
-    const p = worldToMapPx(wx, wz);
-    return [p.px, p.py];
-  })
-};
+// Church Street road edges in world metres, shared with the plan and minimap.
+// Church End opens out towards the maltings on the 1897 sheet. Follow
+// the loading apron and gates, then the diagonal boundary back to the lane.
+// The rounded transitions under the map lettering are interpolated.
+export const CHURCH_STREET_EDGE = [
+  [-47.7, 23.5], [-51.6, 23.65], [-54.2, 23.5],
+  ...[...apronEdge, yardFence[0]].map(([x, z]) => {
+    const p = maltLocalToWorld(x, z);
+    return [p.x, p.z];
+  }),
+  ...osOutline([115, 518], [108, 514], [102, 512], [96, 512], [90, 515],
+    [80, 523], [32, 576], [9, 600], [3, 605], [-4, 609], [-13, 612]),
+  [-108, 25.35], [-112, 25.5]
+];
 
 // Helper: generate a raised stone flagstone pavement flush along the front (+Z) face of any building!
 function makeFrontPavement(b, depth = 2.0, frontOffset = 0.0, extraW = 0.8) {
@@ -1004,6 +994,70 @@ function vineHousePavement() {
   return new Map(rows);
 }
 const vinePaving = vineHousePavement();
+
+export const CHURCH_STREET_SOUTH = [
+  [-112, 32.4], [-91.5, 31.4], churchEndTudor.polyWorld[3], forecourtCorner,
+  EASTS_YARD[0], EASTS_YARD[1]
+];
+
+function toMapPair([x, z]) {
+  const p = worldToMapPx(x, z);
+  return [p.px, p.py];
+}
+
+export const ROAD_POLYGONS_PX = {
+  // Continuous road network: Market Square + Duke Street + High Street + Church End
+  mainRoads: [
+    // Duke Street West building line heading South (extended all the way past north end of Duke St to z = -98m!)
+    [399, -122],
+    [418, -48],
+    [453, 87],
+    [469, 164],
+    [401, 228],
+    [360, 265],
+    [386, 285],
+    [343, 327],
+    ...CHURCH_STREET_EDGE.map(toMapPair),
+    // Church Street South curb heading East -> past Tudor Cottage, Timothy East, Vine House & CE-S-West -> South Market Square
+    ...CHURCH_STREET_SOUTH.map(toMapPair),
+    ...Array.from(vinePaving.values(), toMapPair).reverse(),
+    [246, 397],
+    [320, 372],
+    [370, 358],
+    [457, 355],
+    [502, 368],
+    [588, 466],
+    // Across High Street to East curb heading North -> Lion Arch -> Duke Street East building line (all the way to z = -98m!)
+    [662, 422],
+    [612, 354],
+    [564, 282],
+    [527, 220],
+    [514, 192],
+    [496, 141],
+    [483, 44],
+    [462, -63],
+    [450, -122]
+  ],
+  // Back Lane — exact 1897 OS 25-inch shape ("B – A – C – K"), curving cleanly eastward past C through K!
+  backLane: [
+    [53.5, -75.0],
+    [63.5, -59.5],
+    [69.5, -49.5],
+    [75.0, -41.5],
+    [79.0, -35.5],
+    [88.5, -26.5],
+    [98.0, -19.0],
+    [111.0, -8.5],
+    [114.8, -13.2],
+    [102.0, -23.5],
+    [92.5, -31.2],
+    [83.8, -39.5],
+    [79.2, -46.8],
+    [75.2, -53.2],
+    [68.5, -63.0],
+    [58.8, -77.5]
+  ].map(toMapPair)
+};
 
 // Continuous smoothly curved street-side pavement ribbons joining adjacent building frontages cleanly around corners!
 // Each ribbon runs along the building-side back edge with the street/curb on the right-hand outward normal (+width).
