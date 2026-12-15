@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LION_ARCH_LOCAL } from './mapLayout.js';
 import { optionalAsset } from './assets.js';
 import {
   createBrickBox,
@@ -189,7 +190,7 @@ export function buildLionArchway(mats, colliders, figure) {
 
   // 1. Main Crow-Stepped Brick Archway Wall (Extruded in ZY plane, extruded along X!)
   // Matches the archival close-up photo: symmetrical brick crow-steps rising to a broad 2.88m flat top plateau at y=6.44m
-  // supporting the stepped stone lion plinth, with 4 brick courses above the square limestone oculus frame!
+  // supporting the stepped stone lion plinth, above the square limestone oculus frame.
   const stepProfile = [
     [3.70, 0.0],
     [3.70, 3.35],
@@ -212,42 +213,45 @@ export function buildLionArchway(mats, colliders, figure) {
   for (let i = 1; i < stepProfile.length; i++) {
     archShape.lineTo(stepProfile[i][0], stepProfile[i][1]);
   }
-  // Across top plinth
-  for (let i = stepProfile.length - 1; i >= 0; i--) {
-    archShape.lineTo(-stepProfile[i][0], stepProfile[i][1]);
-  }
-  // Come to left pier inner edge
-  archShape.lineTo(-archR, 0);
-  // Up left pier to springY
-  archShape.lineTo(-archR, springY);
-  // Semicircular carriage arch opening from left (-archR) over crown to right (+archR)
-  archShape.absarc(0, springY, archR, Math.PI, 0, true);
-  archShape.lineTo(archR, 0);
+  // Keep the date stone seated on the sign cornice as the opening changes.
+  const { radius: oculusR, frameWidth: frameW } = LION_ARCH_LOCAL.oculus;
+  const frameBotY = 5.16;
+  const oculusCY = frameBotY + frameW / 2;
+  // The yard photograph shows a broad pocket under the plinth.
+  const recessDepth = 0.44;
+  const halfPocket = 0.76;
+  const sillY = oculusCY - oculusR;
+  const topY = stepProfile.at(-1)[1];
+  const rearShape = archShape.clone();
+  rearShape.lineTo(halfPocket, topY);
+  rearShape.lineTo(halfPocket, sillY);
+  rearShape.lineTo(-halfPocket, sillY);
+  rearShape.lineTo(-halfPocket, topY);
 
-  // Authentic FULL ROUND OCULUS aperture directly beneath the Lion plinth (sky visible right through the round hole!)
-  // Cut the brick masonry circle 5cm wider than the limestone inner circular reveal so brick and stone reveals are
-  // never coplanar (zero z-fighting inside the round aperture).
-  const oculusR = 0.35;
-  const oculusCY = 5.65;
-  const brickClear = 0.05;
   const topHole = new THREE.Path();
-  topHole.absarc(0, oculusCY, oculusR + brickClear, 0, Math.PI * 2, false);
+  topHole.absarc(0, oculusCY, oculusR, 0, Math.PI * 2, false);
   archShape.holes.push(topHole);
 
-  const archGeo = new THREE.ExtrudeGeometry(archShape, {
-    depth,
-    bevelEnabled: false,
-    curveSegments: 32
-  });
-  // Center extrusion along Z, then rotate +90° around Y so shape's X becomes world Z and extrusion depth becomes world X!
-  archGeo.translate(0, 0, -depth / 2);
-  archGeo.rotateY(Math.PI / 2);
-
   const archBrickMat = mats.makeScaledBrick(mats.sets.brickBrewery, 0.44, 0.44, 0.88);
-  const archMesh = new THREE.Mesh(archGeo, archBrickMat);
-  archMesh.castShadow = true;
-  archMesh.receiveShadow = true;
-  root.add(archMesh);
+  function addMasonry(shape, startX, thickness) {
+    for (let i = stepProfile.length - 1; i >= 0; i--) {
+      shape.lineTo(-stepProfile[i][0], stepProfile[i][1]);
+    }
+    shape.lineTo(-archR, 0);
+    shape.lineTo(-archR, springY);
+    shape.absarc(0, springY, archR, Math.PI, 0, true);
+    shape.lineTo(archR, 0);
+    const geo = new THREE.ExtrudeGeometry(shape, {
+      depth: thickness, bevelEnabled: false, curveSegments: 32
+    });
+    geo.rotateY(Math.PI / 2);
+    geo.translate(startX, 0, 0);
+    const masonry = new THREE.Mesh(geo, archBrickMat);
+    masonry.castShadow = masonry.receiveShadow = true;
+    root.add(masonry);
+  }
+  addMasonry(archShape, -depth / 2, depth - recessDepth);
+  addMasonry(rearShape, depth / 2 - recessDepth, recessDepth);
 
   // Masonry footings under left & right brick piers so the Lion Arch sits solidly into sloping ground
   const pierW = 3.70 - archR;
@@ -368,9 +372,7 @@ export function buildLionArchway(mats, colliders, figure) {
 
   // Authentic Open ROUND OCULUS with Square Carved Limestone Date-Stone Surround resting directly atop the signboard cornice!
   {
-    const frameW = 0.98;
-    const frameBotY = oculusCY - frameW / 2; // 5.16 (resting directly on signboard top cornice!)
-    const frameTopY = oculusCY + frameW / 2; // 6.14 (leaving 30cm = 4 brick courses cleanly below top coping at 6.44!)
+    const frameTopY = frameBotY + frameW;
     const fShape = new THREE.Shape();
     fShape.moveTo(-frameW / 2, frameBotY);
     fShape.lineTo(frameW / 2, frameBotY);
@@ -383,13 +385,15 @@ export function buildLionArchway(mats, colliders, figure) {
     fHole.absarc(0, oculusCY, oculusR, 0, Math.PI * 2, true);
     fShape.holes.push(fHole);
 
-    const surroundDepth = depth + 0.12; // lines the entire circular interior reveal & projects crisply on both faces!
+    // The carved date stone projects only on the Market Square side.
+    const stoneFront = -depth / 2 - 0.06;
+    const surroundDepth = 0.06;
     const surroundGeo = new THREE.ExtrudeGeometry(fShape, {
       depth: surroundDepth,
       bevelEnabled: false,
       curveSegments: 32
     });
-    surroundGeo.translate(0, 0, -surroundDepth / 2);
+    surroundGeo.translate(0, 0, stoneFront);
     surroundGeo.rotateY(Math.PI / 2);
     const stoneSurround = new THREE.Mesh(surroundGeo, mats.stone);
     stoneSurround.castShadow = true;
@@ -399,16 +403,13 @@ export function buildLionArchway(mats, colliders, figure) {
     // Carved limestone spandrel face plaque on Market Square (-X) side with bevel border & corner date numerals (1 8 / 4 0)
     const oculusFront = new THREE.Mesh(new THREE.PlaneGeometry(frameW, frameW), mats.archOculusFace);
     oculusFront.rotation.y = -Math.PI / 2;
-    oculusFront.position.set(-surroundDepth / 2 - 0.004, oculusCY, 0);
+    oculusFront.position.set(stoneFront - 0.004, oculusCY, 0);
     root.add(oculusFront);
 
-    // Moulded circular stone chamfer ring hugging the round oculus opening on both Market Sq & Yard faces
-    for (const xSide of [-1, 1]) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(oculusR + 0.025, 0.028, 10, 32), mats.stone);
-      ring.rotation.y = Math.PI / 2;
-      ring.position.set(xSide * (surroundDepth / 2 + 0.005), oculusCY, 0);
-      root.add(ring);
-    }
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(oculusR + 0.025, 0.028, 10, 32), mats.stone);
+    ring.rotation.y = Math.PI / 2;
+    ring.position.set(stoneFront - 0.005, oculusCY, 0);
+    root.add(ring);
   }
 
   // 5. THE HERO RECUMBENT TERRA COTTA LION STATUE atop the stepped central plinth (facing right / SSE along High Street!)

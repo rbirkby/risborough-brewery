@@ -61,6 +61,7 @@ export const BREWERY_LAYOUT = {
 // rotated -10.22° so its front face aligns 100% collinear & flush with the front of Brewery Cottages (fcFL [17.894, -2.148]),
 // its south pier lies flush along the Brewery Cottages' left wall, and its north pier meets the curved garden wall seamlessly!
 export const LION_ARCH_LOCAL = {
+  oculus: { radius: 0.42, frameWidth: 1.08 },
   lx: -2.672,
   lz: -0.633,
   rotY: -0.1783

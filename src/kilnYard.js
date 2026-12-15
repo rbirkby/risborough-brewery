@@ -218,12 +218,77 @@ export function buildKilnYard(mats, hallY, windowFrame) {
   return yard;
 }
 
+// Shared canvas sacks for the cart, storage stacks and operating hoist.
+export function createSackMaker(mats) {
+  const canvas = [0xb19a71, 0xb9a682, 0x968361].map(color =>
+    new THREE.MeshStandardMaterial({ color, roughness: 1, bumpMap: mats.stone.bumpMap, bumpScale: 0.008 }));
+  // The grain spreads at the foot. Gather the slack cloth into pleats
+  // at the cord and let the two ends of the bottom seam bulge out.
+  function shape(pose) {
+    const geo = new THREE.LatheGeometry([
+      [0,0],[.17,0],[.235,.006],[.272,.035],[.29,.095],[.294,.17],
+      [.28,.25],[.275,.31],[.26,.35],[.267,.38],[.255,.44],[.235,.50],
+      [.21,.56],[.185,.61],[.155,.66],[.13,.71],[.085,.765],
+      [.052,.80],[.049,.82],[.089,.855],[.102,.89],[.069,.895],[0,.86]
+    ].map(p => new THREE.Vector2(...p)), 36);
+    const pos = geo.attributes.position;
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+      const a = Math.atan2(z, x);
+      const neck = THREE.MathUtils.smoothstep(y, .4, .8);
+      const pleat = Math.sin(7*a + 2*y) + .45*Math.sin(11*a - 5*y);
+      const fold = pleat * (.022 + .115*neck) + .035*Math.cos(3*a + 9*y);
+      let u = x * (1 + fold) + .03*y + .02*Math.sin(7*y);
+      let v = y + .019*Math.sin(2*a + 10*y)*Math.sin(Math.PI*y/.81);
+      let w = z * (.79 + fold);
+      if (pose === 'hanging') {
+        // Round the unsupported bottom and stretch below the fixed knot.
+        u *= .94 + .06*neck;
+        v -= (.095 - .047*(x*x + z*z)/.09) * (1 - neck);
+      } else if (pose === 'stacked') {
+        // Local +Z points down when laid flat. Flatten the contact patch
+        // and let the loose neck droop over the sacks below.
+        u *= .94;
+        w = Math.min(.21, w * .93 + .12*neck + .025*Math.sin(4*y));
+      }
+      pos.setXYZ(i, u, v, w);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  }
+  const shapes = { upright: shape('upright') };
+  return function sack(group, x, y, z, i, pose = 'upright') {
+    if (!shapes[pose]) {
+      if (pose === 'lifting') {
+        const suspended = shape('hanging');
+        const geo = shapes.upright.clone();
+        geo.morphAttributes.position = [suspended.attributes.position];
+        geo.morphAttributes.normal = [suspended.attributes.normal];
+        shapes.lifting = geo;
+      } else {
+        shapes[pose] = shape(pose);
+      }
+    }
+    const bag = new THREE.Group();
+    bag.position.set(x, y, z);
+    bag.rotation.y = i * 1.7;
+    bag.scale.y = 0.95 + 0.065 * Math.sin(i * 4);
+    group.add(bag);
+    const cloth = part(bag, shapes[pose], canvas[i % 3], 0, 0, 0);
+    if (pose === 'lifting') {
+      cloth.userData.animated = true;
+      bag.setTension = amount => { cloth.morphTargetInfluences[0] = amount; };
+    }
+    part(bag, new THREE.TorusGeometry(.062, .013, 6, 12), mats.woodDark, .013, .81, pose === 'stacked' ? .118 : 0).rotation.x = Math.PI / 2;
+    return bag;
+  };
+}
+
 // Working equipment is interpretive. Keep the cartway between the gates
 // and loading room clear, and store the grain separately from kiln fuel.
 function furnishMaltYard(yard, mats, ground) {
   const { woodOak: oak, woodDark: dark, ironDark: iron } = mats;
-  const canvas = [0xb19a71, 0xb9a682, 0x968361].map(color =>
-    new THREE.MeshStandardMaterial({ color, roughness: 1, bumpMap: mats.stone.bumpMap, bumpScale: 0.008 }));
+  const sack = createSackMaker(mats);
   const fuel = new THREE.MeshStandardMaterial({ color: 0x302d2a, roughness: 0.92 });
   function site(name, x, z, yaw = 0) {
     const group = new THREE.Group();
@@ -233,27 +298,6 @@ function furnishMaltYard(yard, mats, ground) {
     yard.add(group);
     return group;
   }
-  const sackShape = new THREE.LatheGeometry([
-    [0, 0], [.22, .01], [.27, .10], [.28, .39], [.245, .65],
-    [.18, .73], [.054, .81], [.11, .90], [0, .88]
-  ].map(p => new THREE.Vector2(...p)), 16);
-  const pos = sackShape.attributes.position;
-  for (let i = 0; i < pos.count; i++) {
-    const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-    const fold = Math.sin(7 * Math.atan2(z, x) + y * 3) * (0.04 + 0.13 * y ** 4);
-    pos.setXYZ(i, x * (1 + fold) + y * y * 0.047, y, z * (0.81 + fold));
-  }
-  sackShape.computeVertexNormals();
-  function sack(group, x, y, z, i) {
-    const bag = new THREE.Group();
-    bag.position.set(x, y, z);
-    bag.rotation.y = i * 1.7;
-    bag.scale.y = 0.95 + 0.065 * Math.sin(i * 4);
-    group.add(bag);
-    part(bag, sackShape, canvas[i % 3], 0, 0, 0);
-    part(bag, new THREE.TorusGeometry(.062, .013, 6, 12), dark, .03, .81, 0).rotation.x = Math.PI / 2;
-  }
-
   // Two-wheeled barrow with timber felloes, iron tyres and long handles.
   const cart = site('Loaded malt handcart', -15.9, 1.35, -0.38);
   box(cart, dark, 0, .66, 0, 1.2, .12, 1.84).userData.isSquareCollider = true;

@@ -127,7 +127,7 @@ export const VIEWPOINTS = [
   {
     id: 'malthouse',
     name: 'Malthouse & Kiln',
-    subtitle: 'Church End (Ref 443) — Limewashed Maltings entrance gable, roof glazing & circular brick Malt Kiln with octagonal louvred cupola',
+    subtitle: 'Church End (Ref 443) — Brick malthouse with working barley sack hoist and circular malt kiln',
     mode: 'walk',
     pos: vMalt(-16.0, 2.2, 29.0),
     lookAt: vMalt(-1.0, 8.8, 0.5),

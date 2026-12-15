@@ -13,6 +13,7 @@ import {
   createPolygonPrism,
   createQuadGableRoof,
   decoratePolygonEdge,
+  fitYardSteps,
   createPolygonCollider,
   placeOpeningsAlongEdges,
   evenEdgeParams,
@@ -243,6 +244,9 @@ function createWallSegment(p0, p1, height, thickness, mats, brickType = 'brickRe
   return g;
 }
 
+const yardPavingHeight = 0.042;
+const gardenPavingHeight = 0.115;
+
 // Helper: build an exact 4-corner trapezoidal/polygonal range block with exact fitted pitched roof, yard openings & terrain footing!
 // pts = [p0, p1, p2, p3] in CW (x, z) order; gableA = [p0, p3], gableB = [p1, p2]
 function buildQuadRangeBlock({
@@ -257,6 +261,8 @@ function buildQuadRangeBlock({
   windowLights = 2,
   hasDoors = true,
   doorIndex = 0,
+  surfaceHeight = yardPavingHeight,
+  firstWindowFloor = 0,
   overhangEave = 0.22,
   overhangGable = 0.02,
   colliderFlag = 'isBreweryCollider',
@@ -295,7 +301,8 @@ function buildQuadRangeBlock({
     const p0 = pts[yardEdgeIdx];
     const p1 = pts[(yardEdgeIdx + 1) % pts.length];
     decoratePolygonEdge(g, p0, p1, {
-      height, floors, windowStyle, windowLights, hasDoors, doorIndex, mats
+      height, floors, windowStyle, windowLights, hasDoors, doorIndex, mats,
+      groundFn, surfaceHeight, firstWindowFloor
     });
   }
 
@@ -377,7 +384,7 @@ export function buildBreweryComplex(mats, colliders) {
   const mainYardGeo = createTerrainPlaneGeometry(yardSpanX, 18.0, 48, 16, (lx, lz) => {
     const y = brewGroundY(lx, lz);
     // Keep cobbles depressed cleanly underneath the Walled Flower Garden so lawn always wins on sloped terrain!
-    return pointInPolyXZ(lx, lz, P.garden.pts) ? y - 0.22 : y + 0.042;
+    return pointInPolyXZ(lx, lz, P.garden.pts) ? y - 0.22 : y + yardPavingHeight;
   }, yardCx, yardCz);
   const mainYard = new THREE.Mesh(mainYardGeo, cobbleMat);
   mainYard.position.set(yardCx, 0, yardCz);
@@ -1273,9 +1280,10 @@ export function buildBreweryComplex(mats, colliders) {
     ];
 
     // Ground floor: single kitchen garden door (left bay) + 2-over-2 Georgian sash window (right bay)
-    const kDoor = createDoor({ w: 0.94, h: 2.08, mats, doorMat: mats.woodGreen });
+    const kDoor = createDoor({ w: 0.94, h: 2.08, mats, hasStep: false, doorMat: mats.woodGreen });
     kDoor.position.set(...placeOnWall(0.28, 0, 0.03));
     kDoor.rotation.y = eRotY;
+    fitYardSteps(kDoor, 0.94, rwGroup.position.y, brewGroundY, gardenPavingHeight, mats);
     rwGroup.add(kDoor);
 
     const kWinDown = createTrueSashWindow({ w: 1.18, h: 1.38, cols: 3, rowsPerSash: 2, hasCurtains: false, hasWhiteSill: true, hasBrickLintel: true });
@@ -1584,10 +1592,9 @@ export function buildBreweryComplex(mats, colliders) {
     }
 
     const atX = (a,b,x) => [x,a[1]+(x-a[0])*(b[1]-a[1])/(b[0]-a[0])];
-    const [west, middle, east] = [P.bottlingRearW.pts, P.bottlingRearM.pts, P.bottlingRearE.pts];
+    const west = P.bottlingRearW.pts, east = P.bottlingRearE.pts;
     border(west[1], atX(west[1],west[0],16.8+yx), .69, 1);
-    border(atX(middle[1],middle[0],20.88+yx), middle[0], .58, 1);
-    border(east[1], gPts[0], .65, 1);
+    border(atX(east[1], east[0], 21.2 + yx), gPts[0], .65, 1);
     for (let i = 1; i < wallPts.length-1; i++) {
       const a = wallPts[i], b = wallPts[i+1];
       for (const [lo,hi] of [[5.6,eMid[0]-1.32], [eMid[0]+1.32,a[0]]]) {
@@ -1685,7 +1692,7 @@ export function buildBreweryComplex(mats, colliders) {
         support.position.set(lx,.66,-.254);
         gBench.add(support);
       }
-      const bnx = 18.1 + yx, bnz = -5.97 + yz;
+      const bnx = 20.2 + yx, bnz = -5.62 + yz;
       gBench.position.set(bnx, brewGroundY(bnx, bnz) + 0.09, bnz);
       gBench.rotation.y = -0.15;
       fg.add(gBench);
@@ -1996,7 +2003,7 @@ export function buildBreweryComplex(mats, colliders) {
     root.add(buildQuadRangeBlock({
       pts: bp, height: h, pitchH: 2.9,
       roofSet: 'slateTile', brickType: 'brickBrewery', yardEdgeIdx: 2,
-      floors: 4, windowStyle: 'diamond', windowLights: 2, hasDoors: false, groundFn: brewGroundY, mats, label: 'c: 4-Story Brewhouse Tower'
+      floors: 4, firstWindowFloor: 1, windowStyle: 'diamond', windowLights: 2, hasDoors: false, groundFn: brewGroundY, mats, label: 'c: 4-Story Brewhouse Tower'
     }));
 
     const bhExt = new THREE.Group();
@@ -2026,6 +2033,7 @@ export function buildBreweryComplex(mats, colliders) {
       const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.22), mats.stone);
       keystone.position.set(0, 3.36, 0.05);
       archG.add(keystone);
+      fitYardSteps(archG, 1.95, bhBaseY, brewGroundY, yardPavingHeight, mats);
       bhExt.add(archG);
     }
 
@@ -2090,12 +2098,11 @@ export function buildBreweryComplex(mats, colliders) {
     bhExt.add(cLamp.group);
     lights.push(cLamp.light);
 
-    // Barrels neatly stacked outside Brewhouse yard face (seated on sloped yard cobbles)
-    for (let i = 0; i < 4; i++) {
-      const t = 0.18 + i * 0.22;
-      const b = createBeerBarrel(mats, { scale: 0.96 + (i % 2) * 0.06, lying: i === 2 });
-      const bx = y0[0] + ydx * t + ynx * 0.95;
-      const bz = y0[1] + ydz * t + ynz * 0.95;
+    // Keep both flights clear by grouping the casks against the piers.
+    for (const [t, offset] of [[0.055, 0.46], [0.5, 0.46], [0.5, 1.16], [0.945, 0.46]]) {
+      const b = createBeerBarrel(mats, { scale: 0.96 });
+      const bx = y0[0] + ydx * t + ynx * offset;
+      const bz = y0[1] + ydz * t + ynz * offset;
       b.position.x = bx;
       b.position.y += brewGroundY(bx, bz) + 0.04;
       b.position.z = bz;
@@ -2142,7 +2149,7 @@ export function buildBreweryComplex(mats, colliders) {
     floors: 1, windowStyle: 'diamond', windowLights: 2, hasDoors: false, groundFn: brewGroundY, mats, label: 'h: Bottling Store Rear W'
   }));
   root.add(buildQuadRangeBlock({
-    pts: P.bottlingRearM.pts, height: P.bottlingRearM.h + 0.04, pitchH: 1.4,
+    pts: P.bottlingRearM.pts, surfaceHeight: gardenPavingHeight, height: P.bottlingRearM.h + 0.04, pitchH: 1.4,
     roofSet: 'breweryClayTile', brickType: 'brickWarm', yardEdgeIdx: 0,
     floors: 1, windowStyle: 'diamond', windowLights: 2, hasDoors: true, groundFn: brewGroundY, mats, label: 'h: Bottling Store Rear M'
   }));
@@ -2178,14 +2185,16 @@ export function buildBreweryComplex(mats, colliders) {
     loftStair.rotation.y = sRotY;
 
     const loftY = 2.62;
-    const loftDoor = createDoor({ w: 1.05, h: 1.95, mats, doorMat: mats.woodDark });
-    loftDoor.position.set(0, loftY, 0.02);
+    const loftDoor = createDoor({ w: 1.05, h: 1.95, mats, hasStep: false, doorMat: mats.woodDark });
+    loftDoor.position.set(0, loftY + 0.02, 0.02);
     loftStair.add(loftDoor);
 
-    const landing = new THREE.Mesh(new THREE.BoxGeometry(1.35, 0.12, 0.95), mats.woodDark);
+    // Span the ground-floor double doors so neither post obstructs a leaf.
+    const landingHalf = 1.13;
+    const landing = new THREE.Mesh(new THREE.BoxGeometry(2 * landingHalf, 0.12, 0.95), mats.woodDark);
     landing.position.set(0, loftY - 0.04, 0.50);
     loftStair.add(landing);
-    for (const sx of [-0.58, 0.58]) {
+    for (const sx of [-1.04, 1.04]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.10, loftY, 0.10), mats.woodDark);
       post.position.set(sx, loftY / 2, 0.90);
       loftStair.add(post);
@@ -2196,22 +2205,22 @@ export function buildBreweryComplex(mats, colliders) {
     const stairAng = Math.atan2(loftY, runX);
     for (const sz of [0.22, 0.82]) {
       const str = new THREE.Mesh(new THREE.BoxGeometry(stairLen, 0.14, 0.06), mats.woodOak);
-      str.position.set(-0.65 - runX / 2, loftY / 2, sz);
+      str.position.set(-landingHalf - runX / 2, loftY / 2, sz);
       str.rotation.z = stairAng;
       loftStair.add(str);
     }
     for (let i = 1; i <= 10; i++) {
       const t = i / 11;
       const tread = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.60), mats.woodOak);
-      tread.position.set(-0.65 - runX * (1 - t), loftY * t, 0.52);
+      tread.position.set(-landingHalf - runX * (1 - t), loftY * t, 0.52);
       loftStair.add(tread);
     }
     const rail = new THREE.Mesh(new THREE.BoxGeometry(stairLen + 0.1, 0.06, 0.06), mats.woodDark);
-    rail.position.set(-0.65 - runX / 2, loftY / 2 + 0.88, 0.86);
+    rail.position.set(-landingHalf - runX / 2, loftY / 2 + 0.88, 0.86);
     rail.rotation.z = stairAng;
     loftStair.add(rail);
     const botPost = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.92, 0.09), mats.woodDark);
-    botPost.position.set(-0.65 - runX, 0.46, 0.86);
+    botPost.position.set(-landingHalf - runX, 0.46, 0.86);
     loftStair.add(botPost);
 
     setShadow(loftStair, true, true);
@@ -2241,9 +2250,10 @@ export function buildBreweryComplex(mats, colliders) {
     // Entrance doorway tucked right into the beveled chamfer edge (p1 -> p2)!
     const cdx = op[2][0] - op[1][0], cdz = op[2][1] - op[1][1];
     const clen = Math.hypot(cdx, cdz);
-    const oDoor = createDoor({ w: 1.05, h: 2.22, mats, doorMat: mats.woodGreen });
+    const oDoor = createDoor({ w: 1.05, h: 2.22, mats, hasStep: false, doorMat: mats.woodGreen });
     oDoor.position.set((op[1][0] + op[2][0]) / 2 + (cdz / clen) * 0.03, 0, (op[1][1] + op[2][1]) / 2 + (-cdx / clen) * 0.03);
     oDoor.rotation.y = Math.atan2(cdz / clen, -cdx / clen);
+    fitYardSteps(oDoor, 1.05, offInfo.baseY, brewGroundY, yardPavingHeight, mats);
     offG.add(oDoor);
     offG.add(createPolygonCollider(op, oh, 'isBreweryCollider', 'l: Offices (2 fls)'));
     root.add(offG);
@@ -2305,7 +2315,7 @@ export function buildBreweryComplex(mats, colliders) {
 
   // Oak beer barrels tucked neatly along the Wine Store & Beer Store walls (seated on real sloped yard)
   for (const [edge, ts] of [
-    [[P.wineStore.pts[0], P.wineStore.pts[1]], [[0.22, false, 1.0], [0.30, false, 0.95], [0.38, true, 1.02]]],
+    [[P.wineStore.pts[0], P.wineStore.pts[1]], [[0.54, false, 1.0], [0.63, false, 0.95], [0.73, true, 1.02]]],
     [[P.beerStore.pts[0], P.beerStore.pts[1]], [[0.68, false, 1.05], [0.72, false, 1.02], [0.76, true, 1.0], [0.80, false, 0.96]]]
   ]) {
     for (const [t, lying, sc] of ts) {
@@ -2329,7 +2339,7 @@ export function buildBreweryComplex(mats, colliders) {
 
   // Wall-mounted Victorian Yard Gas Lanterns mounted FLUSH onto solid brickwork piers between windows!
   for (const [p0, p1, t, ly] of [
-    [P.wineStore.pts[0], P.wineStore.pts[1], 0.352, 2.45],
+    [P.wineStore.pts[0], P.wineStore.pts[1], 0.46, 2.45],
     [P.spiritLoft.pts[0], P.spiritLoft.pts[1], 0.651, 3.45],
     [P.office.pts[0], P.office.pts[1], 0.84, 3.45],
     [P.beerStore.pts[0], P.beerStore.pts[1], 0.186, 3.55]

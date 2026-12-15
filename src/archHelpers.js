@@ -1383,6 +1383,39 @@ export function createQuadGableRoof({
   return g;
 }
 
+// The doorway is positioned in its building's horizontal coordinates.
+// Sample across the sill and the leading edge of the lowest tread so the
+// steps meet the sloping paving while the door and treads stay level.
+export function fitYardSteps(door, width, baseY, groundFn, surfaceHeight, mats) {
+  const { x, z } = door.position;
+  const c = Math.cos(door.rotation.y), s = Math.sin(door.rotation.y);
+  const level = (across, out) => groundFn(x + c * across + s * out, z - s * across + c * out)
+    + surfaceHeight - baseY;
+  const treadWidth = width + 0.30;
+  const sample = out => [-0.5, 0, 0.5].map(t => level(t * treadWidth, out));
+  const landing = 0.44;
+  const going = 0.30;
+  const threshold = Math.max(0, Math.max(...sample(0), ...sample(landing)) + 0.095);
+  door.position.y = threshold;
+
+  // Preserve the floor of the uphill range where it stands above the yard.
+  const count = Math.max(1, Math.ceil((threshold - level(0, landing)) / 0.17));
+  const edge = sample(landing + going * (count - 1));
+  const rise = (threshold - edge[1]) / count;
+  for (let i = 0; i < count; i++) {
+    const out = landing + going * i;
+    const top = -i * rise;
+    const bottom = i === count - 1
+      ? Math.min(...edge, ...sample(0)) - threshold - 0.09
+      : top - rise;
+    const step = new THREE.Mesh(
+      new THREE.BoxGeometry(treadWidth + i * 0.08, top - bottom, out + 0.05), mats.stone
+    );
+    step.position.set(0, (bottom + top) / 2, (out - 0.05) / 2);
+    door.add(step);
+  }
+}
+
 // Helper: attach windows, doorway & downpipe aligned cleanly to ANY angled wall segment p0 -> p1 (CW order!)
 export function decoratePolygonEdge(group, p0, p1, {
   height,
@@ -1391,6 +1424,9 @@ export function decoratePolygonEdge(group, p0, p1, {
   windowLights = 2,
   hasDoors = true,
   doorIndex = 0,
+  groundFn,
+  surfaceHeight,
+  firstWindowFloor = 0,
   mats
 }) {
   const dx = p1[0] - p0[0];
@@ -1406,7 +1442,7 @@ export function decoratePolygonEdge(group, p0, p1, {
   const numBays = Math.max(1, Math.floor(len / 3.4));
   const spacing = len / (numBays + 0.35);
 
-  for (let f = 0; f < floors; f++) {
+  for (let f = firstWindowFloor; f < floors; f++) {
     const wy = f === 0 ? 1.75 : (f * (height / floors) + (height / floors) * 0.52);
     if (wy > height - 0.72) continue;
 
@@ -1417,9 +1453,10 @@ export function decoratePolygonEdge(group, p0, p1, {
       const wz = p0[1] + dz * t + nz * 0.02;
 
       if (f === 0 && hasDoors && i === doorIndex) {
-        const door = createDoor({ w: 1.42, h: 2.32, mats, isDouble: true, doorMat: mats.woodDark });
+        const door = createDoor({ w: 1.42, h: 2.32, mats, hasStep: !groundFn, isDouble: true, doorMat: mats.woodDark });
         door.position.set(wx, 0, wz);
         door.rotation.y = rotY;
+        if (groundFn) fitYardSteps(door, 1.42, group.position.y, groundFn, surfaceHeight, mats);
         group.add(door);
       } else {
         const win = createWindow({

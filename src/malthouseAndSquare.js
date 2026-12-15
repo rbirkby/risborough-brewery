@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { buildKilnYard } from './kilnYard.js';
+import { buildKilnYard, createSackMaker } from './kilnYard.js';
 import {
   createBrickBox,
   createWindow,
@@ -237,6 +237,133 @@ function createChilternTree(mats, height = 13.5, seed = 1) {
   return g;
 }
 
+// Sack lift reconstructed from the gable housing and loading opening.
+// All heights and travel are relative to the Church End face of the hall.
+function buildSackHoist(front, mats, box, { sillY, floorY, depth, door }) {
+  const { woodOak: oak, woodDark: dark, ironDark: iron } = mats;
+  const rope = new THREE.MeshStandardMaterial({ color: 0xb49a6d, roughness: 0.96 });
+  const reach = depth - 0.34;
+  const inside = -1.18;
+  const deck = 0.16;
+  const sack = createSackMaker(mats);
+  function moving(obj, name) {
+    obj.name = name;
+    obj.userData.animated = true; // retain the pivot during static batching
+    return obj;
+  }
+  function tube(group, material, points, radius) {
+    const curve = new THREE.CatmullRomCurve3(points.map(p => new THREE.Vector3(...p)));
+    group.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 20, radius, 7), material));
+  }
+
+  // Low timber staging on the sloping apron. Leave a clear lane beneath
+  // the hook and stack filled sacks on their sides in alternating courses.
+  for (const z of [0.48, 1.14, 1.82]) box(front, dark, 3.84, .20, .12, -.26, 0, z);
+  box(front, oak, 3.84, .06, 1.68, -.26, deck - .03, 1.14).userData.isSquareCollider = true;
+  function stack(x, z, rows, layers) {
+    for (let j = 0; j < layers; j++) {
+      for (let i = 0; i < rows - j; i++) {
+        const bag = sack(front, x + .53 * (i + j / 2), deck + .19 + j * .35, z, i + j * 3, 'stacked');
+        bag.rotation.set(Math.PI / 2, 0, .06 * Math.sin(i + j));
+        bag.scale.set(1, .92, .86);
+      }
+    }
+  }
+  stack(-1.89, 1.25, 3, 3);
+  stack(.67, .38, 2, 2);
+  stack(.73, 1.19, 2, 2);
+  for (const x of [-1.88, -1.30, -.72]) sack(front, x, deck, .46, Math.abs(Math.round(x * 10)));
+
+  // A travelling block runs along the beam into the loft. The two rope
+  // falls change length together and wrap around the moving lower pulley.
+  const railY = floorY - .17;
+  box(front, oak, .18, .18, depth + 1.65, 0, railY, (depth - 1.65) / 2);
+  box(front, iron, .22, .035, depth + 1.65, 0, railY - .10, (depth - 1.65) / 2);
+  const trolley = moving(new THREE.Group(), 'Malthouse hoist carriage');
+  front.add(trolley);
+  const topY = floorY - .50;
+  const radius = .105;
+  box(trolley, iron, .56, .10, .19, .10, railY - .17, 0);
+  function pulley(parent, x, y) {
+    const wheel = new THREE.Mesh(new THREE.CylinderGeometry(radius, radius, .085, 24), iron);
+    wheel.rotation.x = Math.PI / 2;
+    wheel.position.set(x, y, 0);
+    parent.add(wheel);
+    for (const side of [-1, 1]) {
+      box(parent, iron, .074, .29, .026, x, y, side * .063);
+      box(parent, mats.stone, .045, .045, .025, x, y, side * .086);
+    }
+  }
+  pulley(trolley, 2 * radius, topY);
+  const upperWrap = new THREE.Mesh(new THREE.TorusGeometry(radius, .016, 7, 16, Math.PI), rope);
+  upperWrap.position.set(2 * radius, topY, 0);
+  trolley.add(upperWrap);
+  tube(trolley, rope, [[.315,topY,0],[.315,topY-.12,-.12],[.315,topY-.12,-.45]], .016);
+  const block = moving(new THREE.Group(), 'Barley sack hook');
+  trolley.add(block);
+  pulley(block, 0, 0);
+  const wrap = new THREE.Mesh(new THREE.TorusGeometry(radius, .016, 7, 16, Math.PI), rope);
+  wrap.rotation.z = Math.PI;
+  block.add(wrap);
+  tube(block, iron, [[0,-.13,0],[0,-.21,0],[-.067,-.29,0],[-.033,-.36,0],[.056,-.35,0],[.09,-.27,0]], .019);
+  const falls = [-1, 1].map(side => {
+    const fall = moving(new THREE.Mesh(new THREE.CylinderGeometry(.016,.016,1,8), rope), 'Hoist rope');
+    fall.position.x = side * radius;
+    trolley.add(fall);
+    return fall;
+  });
+
+  const load = moving(sack(front, 0, deck, reach, 0, 'lifting'), 'Barley sack in transit');
+  load.scale.y = 1;
+  tube(load, rope, [[-.03,.81,0],[-.06,.93,0],[0,1.01,0],[.085,.93,0],[.09,.81,0]], .015);
+
+  // One continuous cycle. First lift clear of the sill, then traverse,
+  // set down, release and bring the empty hook back for the next sack.
+  const travelY = sillY + .20;
+  const hookOffset = 1.34;
+  const duration = 14;
+  function update(elapsed) {
+    // Park outside with the next sack on the deck every two lifts.
+    // Use the same cycle clock for the door and lift so the pause
+    // doesn't advance the next lift by six seconds.
+    const cycleTime = elapsed % (2 * duration + 6);
+    const rest = cycleTime - 2 * duration;
+    const closed = THREE.MathUtils.smoothstep(rest, 0, 1.4) - THREE.MathUtils.smoothstep(rest, 4.6, 6);
+    door.rotation.y = (1 - closed) * Math.PI / 2;
+    const t = rest >= 0 ? 0 : cycleTime % duration;
+    const ease = (a, b) => THREE.MathUtils.smoothstep(t, a, b);
+    const up = ease(.65, 4.95);
+    const inward = ease(5.15, 7.55);
+    const setDown = ease(7.65, 8.35);
+    const release = ease(8.45, 9.05);
+    const outward = ease(9.35, 11.35);
+    const lower = ease(11.45, 13.8);
+    const height = deck + (travelY - deck) * up - (travelY - sillY) * setDown;
+    load.setTension(Math.min(1, (height - deck) / .12, (travelY - sillY) * (1 - setDown) / .12));
+    trolley.position.z = THREE.MathUtils.lerp(reach, inside, inward - outward);
+    block.position.y = height + hookOffset + .20 * release - (travelY - deck) * lower;
+    for (const fall of falls) {
+      const anchor = fall.position.x < 0 ? railY - .20 : topY;
+      fall.position.y = (anchor + block.position.y) / 2;
+      fall.scale.y = anchor - block.position.y;
+    }
+    if (t < 10.6) {
+      // The sack swings slightly as the carriage starts and stops.
+      const swing = .055 * Math.sin(inward * Math.PI * 2);
+      load.rotation.x = swing;
+      load.position.set(1.9 * ease(9.05, 10.55), height,
+        THREE.MathUtils.lerp(reach, inside, inward) - Math.sin(swing));
+    } else {
+      // Reset out of sight behind the stacked barley, then bring the
+      // next sack across the staging before the hook reaches its loop.
+      load.rotation.x = 0;
+      load.position.set(-1.85 * (1 - ease(10.6, 13.1)), deck, reach);
+    }
+  }
+  update(0);
+  return update;
+}
+
 // Church End maltings and circular kiln (plot 443).
 function buildMalthouse(mats) {
   const g = new THREE.Group();
@@ -274,7 +401,7 @@ function buildMalthouse(mats) {
   body.userData.isSquareCollider = true;
   hallGroup.add(body);
 
-  // Dark weathered slate pitched roof (matching the dark roof contrasting with bright skylights in the archival photo)
+  // Continuous weathered slate on both pitches in 1905.
   const overhangX = 0.28;
   const overhangZ = 0.26;
   const roof = createGableRoof({
@@ -313,9 +440,6 @@ function buildMalthouse(mats) {
   hallGroup.add(roof);
 
   // Stone copings with corbelled brickwork at the Church End corners.
-  const halfRoofW = hallW / 2 + overhangX;
-  const roofSlopeLen = Math.hypot(halfRoofW, pitchH);
-  const roofAngle = Math.atan2(pitchH, halfRoofW);
   const vergeLen = Math.hypot(hallW / 2 + 0.18, pitchH + 0.10);
   const vergeAngle = Math.atan2(pitchH + 0.10, hallW / 2 + 0.18);
   for (const zSign of [1, -1]) {
@@ -379,104 +503,17 @@ function buildMalthouse(mats) {
     }
   }
 
-  // Shared reflective Victorian multi-pane glass & pale-framed skylight materials
+  // Glazing and bars for the wall and hoist windows.
   const maltGlassMat = new THREE.MeshStandardMaterial({
     color: '#25333d',
     roughness: 0.14,
     metalness: 0.44
   });
-  const skylightCurbMat = new THREE.MeshStandardMaterial({
-    color: '#ddd6c6',
-    roughness: 0.80,
-    metalness: 0.04
-  });
-  const skylightBarMat = new THREE.MeshStandardMaterial({
+  const maltGlazingBarMat = new THREE.MeshStandardMaterial({
     color: '#c9c1b0',
     roughness: 0.70,
     metalness: 0.12
   });
-
-  // Helper: authentic Victorian cast-iron/timber roof light (skylight) flush-mounted on the pitched slate roof!
-  // Local coordinates: X = down/up slope, Y = outward normal from roof surface, Z = along roof ridge
-  const createRoofSkylight = (alongSlope = 1.48, alongRidge = 1.68) => {
-    const sk = new THREE.Group();
-    const border = 0.14;
-    const curbH = 0.10;
-    // Four raised pale lead/painted-timber curb sides surrounding the glass pane
-    const topBar = new THREE.Mesh(new THREE.BoxGeometry(border, curbH, alongRidge), skylightCurbMat);
-    topBar.position.set(alongSlope / 2 - border / 2, curbH / 2, 0);
-    sk.add(topBar);
-    const botBar = new THREE.Mesh(new THREE.BoxGeometry(border, curbH, alongRidge), skylightCurbMat);
-    botBar.position.set(-alongSlope / 2 + border / 2, curbH / 2, 0);
-    sk.add(botBar);
-    const leftBar = new THREE.Mesh(new THREE.BoxGeometry(alongSlope - border * 2, curbH, border), skylightCurbMat);
-    leftBar.position.set(0, curbH / 2, -alongRidge / 2 + border / 2);
-    sk.add(leftBar);
-    const rightBar = new THREE.Mesh(new THREE.BoxGeometry(alongSlope - border * 2, curbH, border), skylightCurbMat);
-    rightBar.position.set(0, curbH / 2, alongRidge / 2 - border / 2);
-    sk.add(rightBar);
-
-    // Recessed reflective glazed roof pane
-    const innerS = alongSlope - border * 2;
-    const innerR = alongRidge - border * 2;
-    const pane = new THREE.Mesh(new THREE.BoxGeometry(innerS + 0.02, 0.03, innerR + 0.02), maltGlassMat);
-    pane.position.y = 0.045;
-    sk.add(pane);
-
-    // Fine cast-iron glazing bars dividing the roof light into 4×2 panes
-    for (let c = 1; c <= 3; c++) {
-      const bz = -innerR / 2 + (c / 4) * innerR;
-      const bar = new THREE.Mesh(new THREE.BoxGeometry(innerS, 0.042, 0.036), skylightBarMat);
-      bar.position.set(0, 0.068, bz);
-      sk.add(bar);
-    }
-    const crossBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.042, innerR), skylightBarMat);
-    crossBar.position.set(0, 0.068, 0);
-    sk.add(crossBar);
-
-    return sk;
-  };
-
-  // ROOF GLAZING (SKYLIGHTS) — 3 rows on the main -X roof slope matching the archival aerial photo 1-to-1,
-  // plus 2 matching rows on the +X roof slope!
-  {
-    const leftLights = new THREE.Group();
-    leftLights.position.set(-halfRoofW / 2 - 0.01, hallH + pitchH / 2 + 0.05, 0);
-    leftLights.rotation.z = roofAngle;
-
-    // Keep the historic stagger of the lights on the exposed slate.
-    const leftRows = [
-      { lx:  2.55, sLen: 1.46, rLen: 1.70, zs: [11.2, 7.5, 3.8, 0.1, -3.6, -7.3, -11.0] },
-      { lx:  0.00, sLen: 1.52, rLen: 1.72, zs: [11.2, 7.6, 1.8, -1.8, -5.4, -9.0] },
-      { lx: -2.55, sLen: 1.46, rLen: 1.66, zs: [11.5, 8.2, 4.9, 1.6, -1.7, -5.0, -8.3, -11.6] }
-    ];
-    for (const row of leftRows) {
-      for (const rz of row.zs) {
-        // Leave the valley where the kiln link crosses the lower slope clear.
-        if (row.lx <= 0 && rz - row.rLen / 2 < link[2][1] + 0.25) continue;
-        const sk = createRoofSkylight(row.sLen, row.rLen);
-        sk.position.set(row.lx, 0.082, rz); // 0.08 = exact outer surface of createGableRoof's 0.16m slope slab!
-        leftLights.add(sk);
-      }
-    }
-    hallGroup.add(leftLights);
-
-    const rightLights = new THREE.Group();
-    rightLights.position.set(halfRoofW / 2 + 0.01, hallH + pitchH / 2 + 0.05, 0);
-    rightLights.rotation.z = -roofAngle;
-    const rightRows = [
-      { lx: -2.55, sLen: 1.46, rLen: 1.70, zs: [11.2, 7.5, 3.8, 0.1, -3.6, -7.3, -11.0] },
-      { lx:  2.55, sLen: 1.46, rLen: 1.66, zs: [11.2, 7.5, 3.8, 0.1, -3.6, -7.3, -11.0] }
-    ];
-    for (const row of rightRows) {
-      for (const rz of row.zs) {
-        const sk = createRoofSkylight(row.sLen, row.rLen);
-        sk.position.set(row.lx, 0.082, rz);
-        rightLights.add(sk);
-      }
-    }
-    hallGroup.add(rightLights);
-  }
 
   // Helper: authentic dark-framed multi-pane maltings glazed window with projecting pale stone sill
   const createMaltingsWindow = ({ w = 1.46, h = 1.12, cols = 3, rows = 2 } = {}) => {
@@ -504,13 +541,13 @@ function buildMalthouse(mats) {
     const innerH = h - frameT * 2;
     for (let c = 1; c < cols; c++) {
       const vx = -innerW / 2 + (c / cols) * innerW;
-      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.026, innerH, 0.035), skylightBarMat);
+      const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.026, innerH, 0.035), maltGlazingBarMat);
       vBar.position.set(vx, 0, 0.045);
       wg.add(vBar);
     }
     for (let r = 1; r < rows; r++) {
       const hy = -innerH / 2 + (r / rows) * innerH;
-      const hBar = new THREE.Mesh(new THREE.BoxGeometry(innerW, 0.026, 0.035), skylightBarMat);
+      const hBar = new THREE.Mesh(new THREE.BoxGeometry(innerW, 0.026, 0.035), maltGlazingBarMat);
       hBar.position.set(0, hy, 0.045);
       wg.add(hBar);
     }
@@ -521,6 +558,7 @@ function buildMalthouse(mats) {
     return wg;
   };
 
+  let updateHoist;
   // Church End before the ground-level loading doors. The central bay
   // has a window, an elevated loading door and a timber hoist housing.
   {
@@ -580,9 +618,9 @@ function buildMalthouse(mats) {
         box(sash, mats.whitePaint, w, 0.055, 0.068, 0, -h / 2 + sign * (h - 0.055) / 2, 0);
       }
       for (const offset of [-0.25, 0, 0.25]) {
-        box(sash, skylightBarMat, 0.021, h - 0.09, 0.028, offset, -h / 2, 0.012);
+        box(sash, maltGlazingBarMat, 0.021, h - 0.09, 0.028, offset, -h / 2, 0.012);
       }
-      if (crossbar) box(sash, skylightBarMat, w - 0.09, 0.026, 0.032, 0, -h / 2, 0.012);
+      if (crossbar) box(sash, maltGlazingBarMat, w - 0.09, 0.026, 0.032, 0, -h / 2, 0.012);
       if (group === front) {
         box(group, mats.stone, w + 0.22, 0.09, 0.24, x, y - 0.46, z + 0.075);
         const arch = new THREE.Shape();
@@ -606,18 +644,34 @@ function buildMalthouse(mats) {
 
     const doorH = floorY - sillY;
     const mid = (floorY + sillY) / 2;
-    box(front, shadow, doorW, doorH, 0.06, 0, mid, -0.23);
+    // Stop the loft lining inside the masonry. Flush ends would fight
+    // the gable face in the depth buffer and outline the room in brick.
+    const loftDepth = 3.1 - .18;
+    const loftZ = -3.1 + loftDepth / 2;
+    box(front, shadow, 5, doorH, 0.08, 0, mid, -3.1);
+    box(front, mats.woodDark, 5, 0.14, loftDepth, 0, sillY - 0.07, loftZ);
+    box(front, mats.woodDark, 5, 0.12, loftDepth, 0, floorY + 0.06, loftZ);
     box(front, mats.stone, doorW + 0.18, 0.105, 0.42, 0, sillY - 0.05, -0.07);
-    for (let i = 0; i < 9; i++) {
-      box(front, boards, doorW / 9 - 0.005, doorH - 0.06, 0.055, (i - 4) * doorW / 9, mid, -0.12);
-    }
     for (const side of [-1, 1]) {
       box(front, mats.woodDark, 0.09, doorH, 0.29, side * (doorW / 2 - 0.04), mid, -0.10);
+      box(front, shadow, 0.08, doorH, loftDepth, side * 2.46, mid, loftZ);
     }
-    for (const y of [sillY + 0.28, floorY - 0.37]) {
-      box(front, mats.ironDark, 0.47, 0.044, 0.035, -0.37, y, -0.081);
+    // Inward swing below the fixed hoist rail.
+    const door = new THREE.Group();
+    door.name = 'Malthouse loading door';
+    door.userData.animated = true;
+    door.position.set(-doorW / 2 + .09, sillY + .025, -.08);
+    front.add(door);
+    const leafW = doorW - .19, leafH = doorH - .33;
+    box(door, mats.woodDark, leafW, leafH, .04, leafW / 2, leafH / 2, 0);
+    for (let i = 0; i < 9; i++) {
+      box(door, boards, leafW / 9 - .005, leafH, .025, (i + .5) * leafW / 9, leafH / 2, .03);
     }
-    box(front, mats.ironDark, 0.13, 0.045, 0.085, 0.53, mid, -0.06);
+    for (const y of [.28, leafH - .28]) {
+      box(door, mats.ironDark, .55, .05, .025, .275, y, .05);
+      for (const x of [.07, .47]) box(door, mats.stone, .023, .023, .012, x, y, .065);
+    }
+    box(door, mats.ironDark, .04, .17, .06, leafW - .11, 1, .06);
 
     // Deduct the slate overhang from the plan projection.
     const width = MALTHOUSE_LAYOUT.hoist.width - 0.30;
@@ -633,46 +687,7 @@ function buildMalthouse(mats) {
       box(hoist, mats.woodOak, 0.14, 0.16, depth, x, -0.10, depth / 2);
       box(hoist, mats.woodOak, 0.12, 0.12, 1.22, x, -0.51, 0.52).rotation.x = -0.61;
     }
-    // Inferred sack tackle beneath the projecting lucam. The two falls
-    // run either side of the lower sheave, clear of the loading sill.
-    const iron = mats.ironDark;
-    const rope = new THREE.MeshStandardMaterial({ color: 0xb49a6d, roughness: 0.96 });
-    const reach = depth - 0.42;
-    box(hoist, mats.woodOak, width, 0.19, 0.22, 0, -0.18, reach);
-    function wheel(x, y) {
-      const sheave = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.145, 0.085, 24), iron);
-      sheave.rotation.x = Math.PI / 2;
-      sheave.position.set(x, y, reach);
-      hoist.add(sheave);
-      for (const side of [-1, 1]) {
-        box(hoist, iron, 0.09, 0.4, 0.03, x, y, reach + side * 0.065);
-        box(hoist, mats.stone, 0.05, 0.05, 0.035, x, y, reach + side * 0.088);
-      }
-    }
-    wheel(0.29, -0.50);
-    wheel(0, -1.65);
-    const hook = new THREE.CatmullRomCurve3([
-      [0, -1.82], [0, -1.93], [-0.085, -2.05], [-0.05, -2.15], [0.075, -2.14], [0.11, -2.04]
-    ].map(([x, y]) => new THREE.Vector3(x, y, reach)));
-    hoist.add(new THREE.Mesh(new THREE.TubeGeometry(hook, 24, 0.024, 8), iron));
-    // One end is fixed to the beam. The other runs over the upper pulley.
-    const line = new THREE.CurvePath();
-    const point = (x, y) => new THREE.Vector3(x, y, reach);
-    line.add(new THREE.LineCurve3(point(-0.145, -0.27), point(-0.145, -1.65)));
-    function wrap(cx, cy, direction) {
-      const at = n => point(cx - .145 * Math.cos(n * Math.PI / 12),
-        cy + direction * .145 * Math.sin(n * Math.PI / 12));
-      for (let i = 0; i < 12; i++) line.add(new THREE.LineCurve3(at(i), at(i + 1)));
-    }
-    wrap(0, -1.65, -1);
-    line.add(new THREE.LineCurve3(point(0.145, -1.65), point(0.145, -0.50)));
-    wrap(.29, -.50, 1);
-    // The hauling end hangs beside the doorway, finished with a stopper knot.
-    line.add(new THREE.LineCurve3(point(.435, -.50), point(.435, -2.25)));
-    const knot = new THREE.Mesh(new THREE.SphereGeometry(.045, 8, 6), rope);
-    knot.position.set(.435, -2.25, reach);
-    hoist.add(knot);
-    hoist.add(new THREE.Mesh(new THREE.TubeGeometry(line, 110, 0.019, 8), rope));
+    updateHoist = buildSackHoist(front, mats, box, { sillY, floorY, depth, door });
     const course = height / 20;
     for (let i = 0; i < 20; i++) {
       const y = (i + 0.5) * course;
@@ -1032,7 +1047,7 @@ function buildMalthouse(mats) {
   kilnGroup.add(cupola);
 
   setShadow(g, true, true);
-  return { group: g, cowlPivot };
+  return { group: g, cowlPivot, updateHoist };
 }
 
 // Shared Edwardian flower-box & planter petal materials (geranium red, rose pink, white alyssum, marigold gold, cobalt lobelia)
@@ -9438,6 +9453,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     group: root,
     lights,
     update: (dt, elapsed) => {
+      malthouseObj.updateHoist(elapsed);
       // Gently turn the white wooden Malthouse oast wind cowl in the Chiltern breeze!
       malthouseObj.cowlPivot.rotation.y = 0.65 + Math.sin(elapsed * 0.28) * 0.35;
       // Subtle natural wind sway in the deciduous tree canopies

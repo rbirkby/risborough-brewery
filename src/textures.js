@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { LION_ARCH_LOCAL } from './mapLayout.js';
 
 function createCanvas(w, h) {
   const c = document.createElement('canvas');
@@ -2213,7 +2214,8 @@ function createArchOculusFaceTex() {
   const ctx = c.getContext('2d');
   const rand = seededRand(1840);
   const cx = S / 2, cy = S / 2;
-  const holeR = S * (0.35 / 0.98); // exact ratio of oculusR (0.35) to frameW (0.98)
+  const { radius, frameWidth } = LION_ARCH_LOCAL.oculus;
+  const holeR = S * radius / frameWidth;
 
   // Clear to transparent, then draw weathered pale limestone square with circular hole punched cleanly out
   ctx.clearRect(0, 0, S, S);
