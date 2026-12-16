@@ -1744,6 +1744,15 @@ function createSignTexture(lines, {
   if (lines.length === 1) {
     ctx.font = fontMain;
     ctx.fillText(lines[0], w / 2, h / 2 + 2);
+  } else if (lines.length > 2) {
+    ctx.font = fontMain;
+    ctx.fillText(lines[0], w / 2, h * .235, w - 84);
+    ctx.fillRect(48, h * .375, w - 96, 3);
+    ctx.font = fontSub;
+    const spacing = h * .56 / (lines.length - 1);
+    for (let i = 1; i < lines.length; i++) {
+      ctx.fillText(lines[i], w / 2, h * .375 + (i - .5) * spacing, w - 84);
+    }
   } else {
     ctx.font = fontMain;
     ctx.fillText(lines[0], w / 2, h * 0.38);
@@ -3592,106 +3601,18 @@ export function createMaterialLibrary() {
       roughness: 0.78,
       metalness: 0.04
     }),
-    // Authentic 1905 Edwardian Grocer / Provisions shop window displays ("FRY'S PURE COCOA" & "TEAS & COFFEES")
-    shopDisplayWhiteleafL: new THREE.MeshStandardMaterial({
-      map: (() => {
-        const W = 512, H = 512;
-        const c = createCanvas(W, H);
-        const ctx = c.getContext('2d');
-        const rand = seededRand(19059);
-        // Dark warm shadowed shop interior
-        const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#1c1814');
-        bg.addColorStop(0.55, '#2b241d');
-        bg.addColorStop(1, '#392e24');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
-        // Warm timber shelves & stacked Edwardian tins, sweet jars, biscuit boxes & bottles
-        for (const sy of [175, 295, 415]) {
-          ctx.fillStyle = '#4a3a2a';
-          ctx.fillRect(14, sy, W - 28, 12);
-          let x = 28;
-          while (x < W - 46) {
-            const bw = 28 + Math.floor(rand() * 44);
-            const bh = 38 + Math.floor(rand() * 58);
-            const palette = ['#cfc4ab', '#8d4c38', '#485d52', '#c2a673', '#d9d2c2', '#6a4b3c'];
-            ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
-            ctx.fillRect(x, sy - bh, bw, bh);
-            ctx.fillStyle = 'rgba(20,16,12,0.35)';
-            ctx.fillRect(x + 4, sy - bh + 10, bw - 8, bh * 0.35);
-            ctx.strokeStyle = 'rgba(15,12,10,0.45)';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x, sy - bh, bw, bh);
-            x += bw + 10 + Math.floor(rand() * 14);
-          }
-        }
-        // Classic gilt/white Edwardian transom glass lettering ("FRY'S PURE COCOA")
-        ctx.fillStyle = 'rgba(14,12,10,0.62)';
-        ctx.fillRect(18, 22, W - 36, 54);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 34px Georgia, serif';
-        ctx.fillStyle = '#e5dcc6';
-        ctx.fillText("FRY'S PURE COCOA", W / 2, 50);
-        // Subtle window glass sheen
-        const sheen = ctx.createLinearGradient(0, 0, W, H);
-        sheen.addColorStop(0, 'rgba(200,220,235,0.14)');
-        sheen.addColorStop(0.5, 'rgba(200,220,235,0.03)');
-        sheen.addColorStop(1, 'rgba(200,220,235,0.12)');
-        ctx.fillStyle = sheen;
-        ctx.fillRect(0, 0, W, H);
-        return configureTex(c, 1, 1, true);
-      })(),
-      roughness: 0.22,
-      metalness: 0.18
-    }),
-    shopDisplayWhiteleafR: new THREE.MeshStandardMaterial({
-      map: (() => {
-        const W = 512, H = 512;
-        const c = createCanvas(W, H);
-        const ctx = c.getContext('2d');
-        const rand = seededRand(19061);
-        const bg = ctx.createLinearGradient(0, 0, 0, H);
-        bg.addColorStop(0, '#1c1814');
-        bg.addColorStop(0.55, '#2b241d');
-        bg.addColorStop(1, '#392e24');
-        ctx.fillStyle = bg;
-        ctx.fillRect(0, 0, W, H);
-        for (const sy of [175, 295, 415]) {
-          ctx.fillStyle = '#4a3a2a';
-          ctx.fillRect(14, sy, W - 28, 12);
-          let x = 28;
-          while (x < W - 46) {
-            const bw = 26 + Math.floor(rand() * 48);
-            const bh = 36 + Math.floor(rand() * 62);
-            const palette = ['#d6ccb4', '#506458', '#98553d', '#c7ae7e', '#e0d8c8', '#745341'];
-            ctx.fillStyle = palette[Math.floor(rand() * palette.length)];
-            ctx.fillRect(x, sy - bh, bw, bh);
-            ctx.fillStyle = 'rgba(20,16,12,0.32)';
-            ctx.fillRect(x + 4, sy - bh + 12, bw - 8, bh * 0.32);
-            ctx.strokeStyle = 'rgba(15,12,10,0.45)';
-            ctx.lineWidth = 2;
-            ctx.strokeRect(x, sy - bh, bw, bh);
-            x += bw + 10 + Math.floor(rand() * 14);
-          }
-        }
-        ctx.fillStyle = 'rgba(14,12,10,0.62)';
-        ctx.fillRect(18, 22, W - 36, 54);
-        ctx.textAlign = 'center';
-        ctx.textBaseline = 'middle';
-        ctx.font = 'bold 34px Georgia, serif';
-        ctx.fillStyle = '#e5dcc6';
-        ctx.fillText('TEAS & COFFEES', W / 2, 50);
-        const sheen = ctx.createLinearGradient(0, 0, W, H);
-        sheen.addColorStop(0, 'rgba(200,220,235,0.14)');
-        sheen.addColorStop(0.5, 'rgba(200,220,235,0.03)');
-        sheen.addColorStop(1, 'rgba(200,220,235,0.12)');
-        ctx.fillStyle = sheen;
-        ctx.fillRect(0, 0, W, H);
-        return configureTex(c, 1, 1, true);
-      })(),
-      roughness: 0.22,
-      metalness: 0.18
+    // Reconstructed licence notice above the Commercial Hotel entrance.
+    signHotelLicence: new THREE.MeshStandardMaterial({
+      map: createSignTexture([
+        'OLIVER SNELLING',
+        'LICENSED TO SELL',
+        'BEER, WINES AND SPIRITS',
+        'TO BE CONSUMED ON THE PREMISES'
+      ], {
+        w: 1024, h: 480, bg: '#27221e', border: '#a99168', textColor: '#f4ead2',
+        fontMain: 'bold 126px Georgia, serif', fontSub: 'bold 62px Georgia, serif'
+      }),
+      roughness: .82
     }),
     signCommercialHotel: new THREE.MeshStandardMaterial({
       map: createSignTexture(['COMMERCIAL', 'HOTEL'], {

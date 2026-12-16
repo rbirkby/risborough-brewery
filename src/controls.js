@@ -585,6 +585,37 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     if (onViewChange) onViewChange(vp, instant);
   }
 
+  function focusWalkPoint(targetXZ, lookAtPos, instant = false) {
+    if (mode === 'tour' && tourCallbacks.setStableGatesOpen) {
+      tourCallbacks.setStableGatesOpen(true, false);
+    }
+    mode = 'walk';
+    targetFov = 50;
+    const res = colliders.resolve(targetXZ.x, targetXZ.z, 0.55);
+    const destPos = new THREE.Vector3(res.x, getTerrainHeight(res.x, res.z) + EYE_HEIGHT, res.z);
+    const angles = computeYawPitchFromLookAt(destPos, lookAtPos);
+    if (instant) {
+      camera.position.copy(destPos);
+      yaw = angles.yaw;
+      pitch = angles.pitch;
+      euler.set(pitch, yaw, 0, 'YXZ');
+      camera.quaternion.setFromEuler(euler);
+      transition = null;
+    } else {
+      const endEuler = new THREE.Euler(angles.pitch, angles.yaw, 0, 'YXZ');
+      transition = {
+        t: 0,
+        duration: 0.85,
+        startPos: camera.position.clone(),
+        endPos: destPos,
+        startQuat: camera.quaternion.clone(),
+        endQuat: new THREE.Quaternion().setFromEuler(endEuler),
+        endYaw: angles.yaw,
+        endPitch: angles.pitch
+      };
+    }
+  }
+
   // Keyboard listeners
   window.addEventListener('keydown', (e) => {
     if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA' || e.target.tagName === 'SELECT')) return;
@@ -974,10 +1005,12 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
   return {
     goToViewpoint,
+    focusWalkPoint,
     requestWalkLock,
     update,
     getMode: () => mode,
     isTourRunning: () => mode === 'tour' && !transition,
+    isTransitioning: () => Boolean(transition),
     getYaw: () => yaw
   };
 }

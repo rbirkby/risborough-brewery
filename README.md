@@ -15,9 +15,9 @@ Open [Market Square](http://127.0.0.1:8000/) or [the Grand Tour in golden light]
 ## Explore
 
 - Use **Morning**, **Golden Hour** or **Gaslight Dusk** to change the light. **After Rain** starts on. Switch it off for dry gravel and cobbles.
-- Choose a graphics profile in the toolbar. On a phone or in a compact window, open **More** for graphics, weather, gates, survey pins and postcard controls. Open **Views** for the tour.
+- Choose a graphics profile in the toolbar. On a phone or in a compact window, open **More** for graphics, weather, gates, directory and postcard controls. Open **Views** for the tour.
 - Drag to look around. Walk with **W A S D** or the arrow keys and hold **Shift** to walk briskly. Touch screens have a joystick. Moving or dragging during the tour gives you manual control.
-- **1–9** recall the street views and **0** selects the aerial view. **E** moves the Lion gates, **H** toggles pins, **P** toggles the postcard filter and **U** hides or shows the controls.
+- **1–9** recall the street views and **0** selects the aerial view. **E** moves the Lion gates, **I** toggles building directory popovers, **P** toggles the postcard filter and **U** hides or shows the controls.
 
 ### Graphics
 
@@ -50,7 +50,7 @@ Add query parameters to the viewer URL, for example [a dry morning at the Maltin
 | `atmo` | `morning`, `golden`, `dusk` |
 | `weather` | `wet`, `dry` |
 | `quality` | `mobile`, `standard`, `photographic`, `cinematic` |
-| Other switches | `hud=0`, `labels=1`, `sepia=1`, `gates=0` |
+| Other switches | `hud=0`, `info=0`, `sepia=1`, `gates=0` |
 
 The tour controls the gates automatically. The viewer also exposes `window.__lionBrewery` for scripted viewpoints.
 

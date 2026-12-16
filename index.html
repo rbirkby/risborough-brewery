@@ -22,7 +22,29 @@
   <div id="canvas-wrap">
     <canvas id="scene-canvas"></canvas>
     <div id="vignette"></div>
-    <div id="labels-layer"></div>
+    <div id="directory-pins-layer" aria-label="Nearby historic buildings"></div>
+    <svg id="directory-callout-svg" aria-hidden="true">
+      <defs>
+        <linearGradient id="bp-line-grad" gradientUnits="userSpaceOnUse">
+          <stop offset="0%" stop-color="#cfa459" stop-opacity="0.92" />
+          <stop offset="100%" stop-color="#f6df9e" stop-opacity="1" />
+        </linearGradient>
+        <filter id="bp-glow" x="-50%" y="-50%" width="200%" height="200%">
+          <feGaussianBlur stdDeviation="2.2" result="blur" />
+          <feMerge>
+            <feMergeNode in="blur" />
+            <feMergeNode in="SourceGraphic" />
+          </feMerge>
+        </filter>
+      </defs>
+      <path id="bp-line-shadow" class="bp-line-shadow" d="" />
+      <path id="bp-line-main" class="bp-line-main" d="" stroke="url(#bp-line-grad)" />
+      <circle id="bp-card-pip" class="bp-card-pip" r="3.4" cx="0" cy="0" />
+      <g id="bp-target" class="bp-target">
+        <circle class="bp-ring-inner" r="5.2" cx="0" cy="0" filter="url(#bp-glow)" />
+        <circle class="bp-ring-core" r="2" cx="0" cy="0" />
+      </g>
+    </svg>
   </div>
 
   <div id="scene-header">
@@ -54,7 +76,7 @@
         <div class="divider"></div>
         <div class="btn-group">
           <button id="btn-gates" class="pill" title="Swing Lion Brewery Carriage Gates [E]">Gates: Open</button>
-          <button id="btn-labels" class="pill" title="Toggle Landmark Labels [H]">Survey Pins</button>
+          <button id="btn-directory" class="pill active" aria-pressed="true" title="Toggle Nearby Building History [I]">Directory</button>
           <button id="btn-sepia" class="pill" title="Edwardian Postcard Archival Filter [P]">Postcard</button>
           <button id="btn-walklock" class="pill" aria-pressed="false" title="Lock Mouse for Immersive Walk (Double-Click Canvas)">Walk Mode</button>
         </div>
@@ -80,7 +102,7 @@
     <span class="hint-mobile"><strong>Joystick</strong> Walk</span>
     <span class="hint-mobile"><strong>Drag</strong> Look</span>
     <span><kbd>E</kbd> Gates</span>
-    <span><kbd>H</kbd> Survey Pins</span>
+    <span><kbd>I</kbd> Directory</span>
     <span class="hint-desktop"><kbd>U</kbd> Hide UI</span>
   </div>
 
@@ -94,6 +116,29 @@
 
   <!-- Crosshair shown only during Pointer Lock FPS walk -->
   <div id="crosshair"></div>
+
+  <!-- Proximity Historic Building Directory Popover -->
+  <aside id="building-popover" popover="manual" class="hud-panel building-card" aria-label="Historic Building Directory" aria-live="polite">
+    <article>
+      <header class="bp-header">
+        <div class="bp-heading-wrap">
+          <div id="bp-zone" class="eyebrow"></div>
+          <h2 id="bp-title"></h2>
+          <p id="bp-subtitle"></p>
+        </div>
+        <button type="button" id="bp-close" class="bp-close" aria-label="Dismiss building info">&times;</button>
+      </header>
+      <dl id="bp-facts" class="bp-facts"></dl>
+      <footer class="bp-footer">
+        <span id="bp-source" class="bp-source"></span>
+        <div class="bp-nav" role="group" aria-label="Browse Market Square properties">
+          <button type="button" id="bp-prev" class="bp-nav-btn" aria-label="Previous property" title="Previous property">&lsaquo;</button>
+          <span id="bp-counter" class="bp-counter"></span>
+          <button type="button" id="bp-next" class="bp-nav-btn" aria-label="Next property" title="Next property">&rsaquo;</button>
+        </div>
+      </footer>
+    </article>
+  </aside>
 
   <!-- Minimal Loading Overlay -->
   <div id="loader">

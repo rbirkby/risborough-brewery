@@ -59,7 +59,44 @@ function roadster(mats) {
   return bike;
 }
 
-export function buildKilnYard(mats, hallY, windowFrame) {
+function addKilnWindow(face, mats, glass) {
+  const sash = new THREE.Group();
+  sash.name = 'Kiln yard twelve-pane window';
+  sash.position.set(2.63, 1.88, 0);
+  face.add(sash);
+
+  // All dimensions in metres. The glass ends at a straight horizontal head.
+  const paneW = .240, paneH = .300, bar = .018, frame = .120;
+  const w = 6 * paneW + 5 * bar, h = 2 * paneH + bar;
+  const outerW = w + 2 * frame, outerH = h + 2 * frame;
+  const paint = mats.whitePaint;
+  box(sash, glass, 0, 0, .018, w, h, .028);
+  for (const side of [-1, 1]) {
+    box(sash, paint, side * (w + frame) / 2, 0, .046, frame, h, .092);
+    box(sash, paint, 0, side * (h + frame) / 2, .046, outerW, frame, .092);
+  }
+  for (let i = -2; i <= 2; i++) {
+    box(sash, paint, i * (paneW + bar), 0, .049, bar, h, .036);
+  }
+  box(sash, paint, 0, 0, .050, w, bar, .036);
+
+  // Separate circular segment on solid brickwork. Leave 45 mm at the spring
+  // and a further 1/20 span at the crown.
+  const span = outerW + .08, rise = span / 20;
+  const radius = span ** 2 / (8 * rise) + rise / 2;
+  const angle = Math.asin(span / (2 * radius));
+  const arch = new THREE.MeshStandardMaterial({ color: '#392921', roughness: .95 });
+  const band = new THREE.RingGeometry(radius, radius + .036, 48, 1,
+    Math.PI / 2 - angle, 2 * angle);
+  part(sash, band, arch, 0, outerH / 2 + .045 + rise - radius, .012);
+
+  const sill = mats.stone.clone();
+  sill.color.set('#fff9ea');
+  box(sash, sill, 0, -outerH / 2 - .045, .10, outerW + .16, .09, .20);
+  box(sash, arch, 0, -outerH / 2 - .105, .014, outerW + .12, .03, .028);
+}
+
+export function buildKilnYard(mats, hallY, windowFrame, glass) {
   const yard = new THREE.Group();
   yard.name = 'Kiln yard';
   const { link, cycleShed, hallW, yardFence } = MALTHOUSE_LAYOUT;
@@ -76,11 +113,7 @@ export function buildKilnYard(mats, hallY, windowFrame) {
   face.position.set(left[0], 0, left[1]);
   face.rotation.y = Math.atan2(-dz, dx);
   yard.add(face);
-  // Six narrow lights across the low room and an open doorway to their right.
-  const sash = windowFrame({ w: 1.94, h: 0.96, cols: 6, rows: 2 });
-  sash.position.set(2.63, 1.88, 0.02);
-  face.add(sash);
-  box(face, mats.stone, 2.63, 2.41, 0.045, 2.07, 0.10, 0.13);
+  addKilnWindow(face, mats, glass);
   box(face, recess, 4.98, 1.50, 0.015, 1.16, 2.60, 0.035);
   for (const x of [4.38, 5.58]) box(face, dark, x, 1.50, 0.055, 0.095, 2.63, 0.14);
   box(face, iron, width / 2, 2.87, 0.17, width, 0.096, 0.12);

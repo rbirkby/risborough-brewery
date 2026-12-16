@@ -7,6 +7,52 @@ import {
 } from './archHelpers.js';
 import { MARKET_HALL_LAYOUT } from './mapLayout.js';
 
+// Projecting direction board at the right-hand corner of the clock face.
+function makeThameFingerpost(mats) {
+  const sign = new THREE.Group();
+  sign.name = 'Thame & Oxford fingerpost';
+  const length = 1.44, height = .225, thickness = .045;
+  const half = height / 2;
+  const outline = new THREE.Shape();
+  outline.moveTo(0, -half);
+  outline.lineTo(length - .09, -half);
+  outline.lineTo(length, 0);
+  outline.lineTo(length - .09, half);
+  outline.lineTo(0, half);
+  outline.closePath();
+  const paint = new THREE.MeshStandardMaterial({ color: '#e5dbc0', roughness: .87 });
+  const board = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, {
+    depth: thickness, bevelSize: .004, bevelThickness: .004, bevelSegments: 2
+  }), paint);
+  board.position.z = -thickness / 2;
+  sign.add(board);
+
+  // Turn the reverse inscription independently so both approaches read correctly.
+  const canvas = document.createElement('canvas');
+  canvas.width = 1024;
+  canvas.height = 144;
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#30291f';
+  ctx.font = 'bold 120px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('THAME & OXFORD', 512, 115, 1000);
+  const ink = new THREE.CanvasTexture(canvas);
+  ink.colorSpace = THREE.SRGBColorSpace;
+  ink.anisotropy = 8;
+  const lettering = new THREE.MeshStandardMaterial({ map: ink, alphaTest: .32, roughness: .9 });
+  const panel = new THREE.PlaneGeometry(1.24, .174);
+  for (const side of [-1, 1]) {
+    const label = new THREE.Mesh(panel, lettering);
+    label.position.set(.70, 0, side * (thickness / 2 + .006));
+    if (side < 0) label.rotation.y = Math.PI;
+    sign.add(label);
+    const strap = new THREE.Mesh(new THREE.BoxGeometry(.16, .032, .067), mats.ironDark);
+    strap.position.set(-.015, side * .075, 0);
+    sign.add(strap);
+  }
+  return sign;
+}
+
 // Builds an authentic reconstruction of the Princes Risborough Market House (Map Ref 509)
 export function buildMarketHall(mats, colliders) {
   const root = new THREE.Group();
@@ -386,6 +432,21 @@ export function buildMarketHall(mats, colliders) {
   const louvreFront = createWindow({ w: 1.05, h: 1.38, style: 'louvre', mats });
   louvreFront.position.set(0, upperY + 0.08, coreD / 2 + 0.02);
   root.add(louvreFront);
+
+  // Keep the fixing flush with the brickwork and aim the blade through
+  // the centre of Duke Street between the two frontages at z = -28.42.
+  const plate = new THREE.Mesh(new THREE.BoxGeometry(.035, .29, .16), mats.ironDark);
+  plate.position.set(coreW / 2 + .017, upperY, coreD / 2 - .10);
+  root.add(plate);
+  const fingerpost = makeThameFingerpost(mats);
+  fingerpost.position.copy(plate.position);
+  fingerpost.position.x += .055;
+  fingerpost.position.z -= .055;
+  const { x, z, rotY } = MARKET_HALL_LAYOUT;
+  const mount = fingerpost.position.clone().applyAxisAngle(new THREE.Vector3(0, 1, 0), rotY);
+  const dukeX = (3.67 + 11.73) / 2;
+  fingerpost.rotation.y = Math.atan2(z + mount.z + 28.42, dukeX - x - mount.x) - rotY;
+  root.add(fingerpost);
 
   // Back (-Z, opposite side to the clock): Small high window (~half size) tucked right at the top just below the eaves!
   const backWinH = 0.68;

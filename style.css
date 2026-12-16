@@ -347,44 +347,6 @@ body.hud-hidden #walk-hint {
   background: #231e18;
 }
 
-/* Floating 3D-Projected 1914 Survey Labels */
-#labels-layer {
-  pointer-events: none;
-  position: fixed;
-  inset: 0;
-  z-index: 12;
-  overflow: hidden;
-  opacity: 0;
-  transition: opacity 0.3s ease;
-}
-
-body.show-labels #labels-layer {
-  opacity: 1;
-}
-
-.survey-pin {
-  position: absolute;
-  transform: translate(-50%, -100%);
-  background: rgba(20, 17, 14, 0.84);
-  border: 1px solid var(--accent-gold);
-  border-radius: 6px;
-  padding: 4px 8px;
-  white-space: nowrap;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.45);
-}
-
-.survey-pin .pin-title {
-  font-family: 'Cinzel', Georgia, serif;
-  font-size: 10.5px;
-  font-weight: 600;
-  color: var(--accent-gold);
-}
-
-.survey-pin .pin-sub {
-  font-size: 9.5px;
-  color: var(--text-ivory);
-}
-
 /* Crosshair during Pointer Lock */
 #crosshair {
   pointer-events: none;
@@ -765,4 +727,357 @@ body.is-mobile.hud-hidden #touch-controls {
     gap: 6px;
     padding: 9px 12px;
   }
+}
+
+/* Proximity Historic Building Directory Popover */
+#building-popover {
+  inset: auto 18px 58px auto;
+  margin: 0;
+  padding: 13px 15px 12px;
+  width: min(350px, calc(100vw - 36px));
+  max-height: min(60vh, 440px);
+  overflow-y: auto;
+  color: var(--text-ivory);
+  pointer-events: auto;
+  user-select: text;
+}
+
+@media (max-width: 1120px) {
+  #building-popover {
+    inset: auto 18px 18px auto;
+  }
+}
+
+@supports not selector(:popover-open) {
+  #building-popover:not(.\:popover-open):not(.is-open) {
+    display: none;
+  }
+}
+
+#building-popover:is(:popover-open, .\:popover-open, .is-open) {
+  display: block;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  #building-popover:is(:popover-open, .\:popover-open, .is-open) {
+    animation: bp-enter 220ms ease-out both;
+  }
+}
+
+@keyframes bp-enter {
+  from {
+    opacity: 0;
+    translate: 0 8px;
+  }
+}
+
+body.hud-hidden #building-popover {
+  display: none !important;
+}
+
+.bp-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.bp-heading-wrap {
+  min-width: 0;
+}
+
+#bp-title {
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.22;
+  color: var(--text-ivory);
+}
+
+#bp-subtitle {
+  font-family: 'Cormorant Garamond', Georgia, serif;
+  font-style: italic;
+  font-size: 14px;
+  line-height: 1.25;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.bp-close {
+  appearance: none;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  border-radius: 6px;
+  border: 1px solid var(--border-gold);
+  background: rgba(255, 248, 232, 0.06);
+  color: var(--text-ivory);
+  font-size: 17px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.18s ease, border-color 0.18s ease, scale 0.15s ease;
+}
+
+.bp-close:hover {
+  background: rgba(223, 186, 116, 0.2);
+  border-color: var(--border-gold-strong);
+}
+
+.bp-close:active {
+  scale: 0.94;
+}
+
+.bp-close:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.bp-facts {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.bp-fact dt {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  color: var(--accent-gold);
+  margin-bottom: 1px;
+}
+
+.bp-fact dd {
+  font-size: 12px;
+  line-height: 1.38;
+  color: var(--text-ivory);
+}
+
+.bp-footer {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-top: 9px;
+  padding-top: 8px;
+  border-top: 1px solid var(--border-gold);
+}
+
+.bp-source {
+  margin-top: 0;
+  padding-top: 0;
+  border-top: none;
+  font-size: 10px;
+  line-height: 1.3;
+  letter-spacing: 0.02em;
+  color: var(--text-muted);
+}
+
+.bp-nav {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: none;
+}
+
+.bp-nav-btn {
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 5px;
+  border: 1px solid var(--border-gold);
+  background: rgba(255, 248, 232, 0.06);
+  color: var(--text-ivory);
+  font-size: 15px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: background 0.16s ease, border-color 0.16s ease, scale 0.14s ease;
+}
+
+.bp-nav-btn:hover {
+  background: rgba(223, 186, 116, 0.2);
+  border-color: var(--border-gold-strong);
+}
+
+.bp-nav-btn:active {
+  scale: 0.93;
+}
+
+.bp-nav-btn:focus-visible {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 2px;
+}
+
+.bp-counter {
+  font-size: 10px;
+  font-variant-numeric: tabular-nums;
+  color: var(--accent-gold);
+  min-width: 34px;
+  text-align: center;
+}
+
+/* SVG Leader Line & Architectural Target Reticle */
+#directory-callout-svg {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  z-index: 19;
+  overflow: visible;
+  opacity: 0;
+  transition: opacity 0.2s ease;
+}
+
+#directory-callout-svg.is-visible {
+  opacity: 1;
+}
+
+body.hud-hidden #directory-callout-svg,
+body.hud-hidden #directory-pins-layer {
+  display: none !important;
+}
+
+.bp-line-shadow {
+  fill: none;
+  stroke: rgba(12, 9, 6, 0.64);
+  stroke-width: 4.5;
+  stroke-linecap: round;
+}
+
+.bp-line-main {
+  fill: none;
+  stroke-width: 1.85;
+  stroke-linecap: round;
+}
+
+.bp-card-pip {
+  fill: #dfba74;
+  stroke: #17130f;
+  stroke-width: 1.6;
+}
+
+.bp-ring-inner {
+  fill: #181410;
+  stroke: #f3d68f;
+  stroke-width: 1.8;
+}
+
+.bp-ring-core {
+  fill: #fff8e3;
+}
+
+/* Clickable Brass Waypoint Markers on Nearby Facades */
+#directory-pins-layer {
+  position: fixed;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.bp-marker {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  pointer-events: auto;
+  appearance: none;
+  border: none;
+  background: transparent;
+  padding: 6px;
+  cursor: pointer;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  opacity: 0.74;
+  transition: opacity 0.18s ease, transform 0.18s ease;
+}
+
+.bp-marker-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: rgba(20, 16, 12, 0.86);
+  border: 1.75px solid var(--accent-gold);
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.55), 0 0 0 2px rgba(223, 186, 116, 0.16);
+  position: relative;
+  transition: transform 0.18s ease, border-color 0.18s ease, background 0.18s ease;
+}
+
+.bp-marker-dot::after {
+  content: '';
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  background: #f6e0a5;
+}
+
+.bp-marker-label {
+  position: absolute;
+  bottom: calc(100% + 2px);
+  left: 50%;
+  transform: translateX(-50%) translateY(4px);
+  background: rgba(18, 15, 12, 0.9);
+  border: 1px solid var(--border-gold-strong);
+  border-radius: 5px;
+  padding: 3px 8px;
+  white-space: nowrap;
+  font-family: 'Cinzel', Georgia, serif;
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  color: var(--text-ivory);
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.48);
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.16s ease, transform 0.16s ease;
+}
+
+.bp-marker:hover,
+.bp-marker:focus-visible {
+  opacity: 1;
+  z-index: 2;
+  outline: none;
+}
+
+.bp-marker:hover .bp-marker-dot,
+.bp-marker:focus-visible .bp-marker-dot {
+  transform: scale(1.22);
+  border-color: #f6e0a5;
+}
+
+.bp-marker:focus-visible .bp-marker-dot {
+  outline: 2px solid var(--accent-gold);
+  outline-offset: 3px;
+}
+
+.bp-marker:hover .bp-marker-label,
+.bp-marker:focus-visible .bp-marker-label {
+  opacity: 1;
+  transform: translateX(-50%) translateY(0);
+}
+
+body.compact-hud #building-popover {
+  inset: auto 10px max(70px, calc(env(safe-area-inset-bottom) + 56px)) 10px;
+  width: auto;
+  max-width: 380px;
+  margin-inline: auto;
+  max-height: min(38vh, 260px);
+  padding: 10px 12px;
+}
+
+body.compact-hud #bp-close {
+  min-width: 36px;
+  min-height: 36px;
+}
+
+body.compact-hud .bp-nav-btn {
+  min-width: 32px;
+  min-height: 32px;
 }

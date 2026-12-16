@@ -813,7 +813,7 @@ function buildMalthouse(mats) {
   const passage = [[-10.9, -13.33], [-2, -13.33], [-2, -9.56], [-10.9, -9.56]];
   addRange(passage, 7.48, 0.94, 'slateTile', 'brickWarm');
   addRange(link, 2.93, 1.28, 'slateTile', 'brickWarm');
-  hallGroup.add(buildKilnYard(mats, hallGroundY, createMaltingsWindow));
+  hallGroup.add(buildKilnYard(mats, hallGroundY, createMaltingsWindow, maltGlassMat));
   // Shrubby boundary visible over and beside the left gate.
   for (const [x, z, height, seed] of [
     [-16.25, 11.65, 6.5, 925], [-17.8, 11.56, 4.15, 928], [-20.2, 11.1, 3.2, 931],
@@ -1562,9 +1562,17 @@ function buildBankBuilding(mats) {
       handleGrip.position.set(doorX + side * 0.10, 1.08, d / 2 + 0.12);
       g.add(handleGrip);
     }
-    // Small dark wrought-iron fanlight / hotel transom sign bracket above the flat door cornice
-    const doorLantern = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.22), mats.ironDark);
-    doorLantern.position.set(doorX, doorH + 0.52, d / 2 + 0.16);
+    // Set the licence board on the cornice beneath the iron fitting.
+    const boardW = doorW / 2, boardH = boardW * 480 / 1024;
+    const licence = new THREE.Mesh(new THREE.BoxGeometry(boardW, boardH, .045), [
+      mats.woodDark, mats.woodDark, mats.woodDark, mats.woodDark,
+      mats.signHotelLicence, mats.woodDark
+    ]);
+    licence.name = 'Commercial Hotel — Oliver Snelling licence board';
+    licence.position.set(doorX, doorH + .36 + boardH / 2, d / 2 + .023);
+    g.add(licence);
+    const doorLantern = new THREE.Mesh(new THREE.BoxGeometry(.22, .12, .11), mats.ironDark);
+    doorLantern.position.set(doorX, doorH + .36 + boardH + .06, d / 2 + .055);
     g.add(doorLantern);
   }
 
@@ -1578,6 +1586,7 @@ function buildBankBuilding(mats) {
     const leafGeo = getSharedLeafClusterGeo();
     const ivyMats = [mats.foliageDark, mats.hedgeLeafDark, mats.foliageMid, mats.hedgeLeafMid];
     const clearZones = [
+      { x: 2.16, y: 3.145, hw: 1.06, hh: .62 },
       { x: -3.65, y: 5.10, hw: 0.72, hh: 0.96 },
       { x: 0.05, y: 5.10, hw: 0.72, hh: 0.96 },
       { x: -3.65, y: 1.65, hw: 0.78, hh: 0.86 },
@@ -6312,11 +6321,11 @@ function buildHighStWestTerrace555(terrace, mats) {
   return g;
 }
 
-// South Market Square (immediately left/east of Town Farm): Historic 1905 Ivy-Clad Georgian House & Edwardian Grocer Shop ("Whiteleaf")
+// South Market Square (immediately left/east of Town Farm): Historic 1905 Ivy-Clad Georgian House & Chemist & Stationer ("Whiteleaf")
 // Exact match to archival Market Square photograph:
 //   - Weathered brick/masonry body (exact OSM trapezoid polyLocal, h = 5.45m eaves) under steep clay-tile roof
 //   - Tall chunky brick party-wall chimney on the far left (-X) + slender corbelled brick chimney on the right (+X)
-//   - Left section: Double-windowed Edwardian grocer shopfront ("FRY'S PURE COCOA" / "TEAS & COFFEES") with twin projecting
+//   - Left section: Double-windowed chemist and stationer with twin projecting
 //     multi-pane bay display windows on panelled stallrisers, deeply recessed central doorway, heavy dark timber cornice/fascia,
 //     & wide 3-light white casement window on the 1st floor above bare masonry
 //   - Right two-thirds: Symmetrical 2-bay Georgian townhouse blanketed in lush dark-green climbing ivy (parted cleanly around
@@ -6403,7 +6412,7 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
     g.add(chR);
   }
 
-  // 2. LEFT SECTION: DOUBLE-WINDOWED EDWARDIAN GROCER SHOPFRONT (x in [-6.35, -1.80], center -4.08)
+  // 2. LEFT SECTION: DOUBLE-WINDOWED CHEMIST & STATIONER (x in [-6.35, -1.80], center -4.08)
   {
     const sx = -4.08;
     const shopW = 4.58;
@@ -6413,18 +6422,35 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
     const entryBack = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.38, 0.08), shadowRecessMat);
     entryBack.position.set(sx, 1.22, frontZ + 0.02);
     g.add(entryBack);
-    const shopDoor = createDoor({ w: 0.84, h: 2.16, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
-    shopDoor.position.set(sx, 0.08, frontZ + 0.05);
+    const shopDoor = createDoor({ w: 0.84, h: 2.00, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
+    shopDoor.position.set(sx, 0.30, frontZ + 0.05);
     g.add(shopDoor);
-    const shopStep = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.09, 0.38), mats.stone);
-    shopStep.position.set(sx, 0.045, frontZ + 0.18);
+    const shopStep = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.23, 0.48), mats.stone);
+    shopStep.position.set(sx, 0.185, frontZ + 0.24);
     g.add(shopStep);
 
-    // Twin projecting multi-pane grocer display windows (Left: FRY'S PURE COCOA, Right: TEAS & COFFEES)
-    for (const [bx, dispMat] of [
-      [-5.40, mats.shopDisplayWhiteleafL],
-      [-2.76, mats.shopDisplayWhiteleafR]
-    ]) {
+    // Interpreted Edwardian shop lettering and stock within the existing bays.
+    function lettering(parent, lines, width, height, x, y, z, bg, size) {
+      const resolution = width < 1 ? 512 : 1536;
+      const map = mats.createSignTexture(lines, {
+        w: resolution, h: Math.round(resolution * height / width), bg, border: width < 1 ? null : '#b89754',
+        textColor: '#ffe4a5', fontMain: 'bold ' + size + 'px Georgia, serif',
+        fontSub: 'bold 87px Georgia, serif'
+      });
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
+        new THREE.MeshStandardMaterial({ map, roughness: .64 }));
+      panel.position.set(x, y, z);
+      parent.add(panel);
+    }
+    const glass = new THREE.MeshStandardMaterial({
+      color: '#c1dcea', transparent: true, opacity: .10, depthWrite: false, roughness: .15
+    });
+    const paper = new THREE.MeshStandardMaterial({ color: '#f0dfb9' });
+    const bindings = ['#693830', '#355357', '#866138', '#343b4d'].map(color =>
+      new THREE.MeshStandardMaterial({ color }));
+    const bottles = ['#155350', '#71360f', '#183e78', '#582024', '#313e1d'].map(color =>
+      new THREE.MeshStandardMaterial({ color, roughness: .17 }));
+    for (const bx of [-5.40, -2.76]) {
       const bw = 1.72, stallH = 0.78, winH = 1.60;
       // Solid weathered stone/timber panelled stallriser plinth + sill ledge
       const plinth = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.08, stallH, bayOut + 0.04), shopPlinthMat);
@@ -6436,14 +6462,71 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
       sill.position.set(bx, stallH + 0.04, frontZ + bayOut / 2 + 0.03);
       g.add(sill);
 
-      // Projecting display enclosure with painted Edwardian grocer display texture behind 3D dark glazing bars!
-      const box = new THREE.Mesh(new THREE.BoxGeometry(bw, winH, bayOut), shopDarkMat);
-      box.position.set(bx, stallH + 0.08 + winH / 2, frontZ + bayOut / 2);
-      box.castShadow = true;
-      g.add(box);
-      const frontDisp = new THREE.Mesh(new THREE.PlaneGeometry(bw - 0.10, winH - 0.10), dispMat);
-      frontDisp.position.set(bx, stallH + 0.08 + winH / 2, frontZ + bayOut + 0.008);
-      g.add(frontDisp);
+      const chemist = bx < sx;
+      const bay = new THREE.Group();
+      bay.name = chemist ? 'Chemist' : 'Stationer and Gilbey agent';
+      bay.position.set(bx, 0, frontZ);
+      g.add(bay);
+      function block(mat, x, y, z, width, height, depth) {
+        const item = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
+        item.position.set(x, y, z);
+        bay.add(item);
+        return item;
+      }
+      block(shadowRecessMat, 0, 1.66, .025, bw, winH, .04);
+      for (const side of [-1, 1]) {
+        block(shopDarkMat, side * .835, 1.66, .315, .05, winH, .05);
+        block(glass, side * .835, 1.66, .165, .012, 1.5, .25);
+      }
+      block(glass, 0, 1.66, .334, bw - .10, 1.5, .008);
+      for (const y of [.89, 1.24, 1.68, 2.10, 2.43]) {
+        block(mats.woodDark, 0, y, .184, bw, .035, .285);
+      }
+
+      // Turned glass shoulders, pale labels and corks, set back from the glass.
+      function bottle(x, y, r, h, mat, wine = false) {
+        const neck = wine ? .64 : .79;
+        const profile = [[0,0],[.93,0],[1,.05],[1,neck-.08],[.94,neck],
+          [.37,neck+.08],[.37,.93],[.45,.94],[.45,.98],[0,.98]];
+        const body = new THREE.LatheGeometry(profile.map(([u,v]) =>
+          new THREE.Vector2(u*r, v*h)), 14);
+        const shape = new THREE.Mesh(body, mat);
+        shape.position.set(x, y, .19);
+        bay.add(shape);
+        const label = new THREE.Mesh(new THREE.CylinderGeometry(r+.001,r+.001,h*.30,14,1,true,-1.12,2.24),paper);
+        label.position.set(x,y+h*.36,.19);
+        bay.add(label);
+        block(wine ? bindings[0] : mats.woodOak, x, y+h, .19, r*.68, .018, r*.68);
+      }
+      const headings = chemist ? ['CHEMIST', 'DRUGS', 'PERFUMERY'] : ['BOOKS', 'PAPERS', 'INKS'];
+      for (let j = 0; j < 3; j++) {
+        const x = (j - 1) * .55;
+        lettering(bay, [headings[j]], .495, .214, x, 2.26, .302, '#173933', 65);
+        if (chemist) {
+          bottle(x, 1.698, .106, .346, bottles[[2,3,0][j]]);
+          for (const side of [-1,1]) bottle(x+side*.175,1.698,.045,.21,bottles[1]);
+          for (let i = 0; i < 4; i++) {
+            bottle(x+(i-1.5)*.12,1.258,.05,.27+.042*((i+j)%3),bottles[(i+j)%3]);
+            bottle(x+(i-1.5)*.12,.908,.048,.205+.035*(i%2),bottles[(i+j+1)%3]);
+          }
+        } else {
+          for (let i = 0; i < 7; i++) {
+            const spine = x + (i-3)*.066, height = .21 + .036*((i+2*j)%4);
+            block(bindings[(i+j)%4],spine,1.698+height/2,.19,.063,height,.174);
+            for (const offset of [.04,height-.03]) block(paper,spine,1.698+offset,.278,.056,.006,.003);
+          }
+          for (let i = 0; i <= j+2; i++) {
+            block(paper,x,1.282+i*.048,.19,.36,.044,.19);
+            block(bindings[j],x,1.305+i*.048,.19,.37,.006,.20);
+          }
+          bottle(x,1.402+j*.048,.05,.097,bottles[2]);
+          for (let i = -1; i <= 1; i++) bottle(x+i*.145,.908,.046,.288,bottles[4],true);
+        }
+      }
+      if (!chemist) {
+        lettering(bay, ['AGENT FOR W. & A. GILBEY LTD.', 'WINE & SPIRIT MERCHANTS'],
+          1.62, .414, 0, .505, bayOut+.025, '#562322', 84);
+      }
       // 3x4 multi-pane Victorian shop window muntin grid across each display window!
       for (const mx of [-0.28, 0.28]) {
         const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, winH - 0.08, 0.035), shopDarkMat);
@@ -6455,12 +6538,6 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
         hBar.position.set(bx, stallH + 0.08 + winH / 2 + my, frontZ + bayOut + 0.018);
         g.add(hBar);
       }
-      // Side return glass pane facing into the central recessed shop entrance
-      const sideSign = bx < sx ? 1 : -1;
-      const sideDisp = new THREE.Mesh(new THREE.PlaneGeometry(bayOut - 0.06, winH - 0.10), dispMat);
-      sideDisp.position.set(bx + sideSign * (bw / 2 + 0.008), stallH + 0.08 + winH / 2, frontZ + bayOut / 2);
-      sideDisp.rotation.y = sideSign * Math.PI / 2;
-      g.add(sideDisp);
     }
 
     // Heavy projecting moulded dark timber shopfront cornice + deep flat weathered fascia board above!

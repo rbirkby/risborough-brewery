@@ -12,11 +12,9 @@ import { detectQuality, pixelRatio } from './quality.js';
 import {
   MARKET_HALL_LAYOUT,
   BREWERY_LAYOUT,
-  LION_ARCH_LOCAL,
   BREWERY_PLAN_POLYS,
   STABLES_PLAN_POLYS,
   stablesLocalToWorld,
-  polyCentroid,
   MALTHOUSE_LAYOUT,
   CHURCH_END_WELL,
   maltLocalToWorld,
@@ -28,6 +26,7 @@ import {
 } from './mapLayout.js';
 import { getTerrainHeight } from './terrainData.js';
 import { createEasterEggBattle } from './easterEggBattle.js';
+import { createBuildingPopoverController } from './buildingDirectory.js';
 
 const urlParams = new URLSearchParams(window.location.search);
 const initView = urlParams.get('view') || 'postcard';
@@ -160,8 +159,8 @@ async function prepareScene() {
   return { ...world, env, surfaces };
 }
 
-const { colliders, marketHall, breweryRoot, lionArch, stablesAcrossBackLane,
-  squareAndMalthouse, chimneyTopWorld, env, surfaces } = await prepareScene();
+const { colliders, marketHall, lionArch, stablesAcrossBackLane,
+  squareAndMalthouse, env, surfaces } = await prepareScene();
 let photography = createPhotography(renderer, camera, env, quality);
 
 const easterEgg = createEasterEggBattle({
@@ -179,77 +178,6 @@ const easterEgg = createEasterEggBattle({
 
 function renderFrame() {
   photography.render(scene, controller.isTourRunning());
-}
-
-// =========================================================================
-// LANDMARK FLOATING 3D PINS (Toggleable with [H])
-// =========================================================================
-const archToWorld = (lx, ly, lz) => {
-  const v = new THREE.Vector3(lx, ly, lz);
-  breweryRoot.updateWorldMatrix(true, false);
-  v.applyMatrix4(breweryRoot.matrixWorld);
-  v.y += getTerrainHeight(v.x, v.z);
-  return v;
-};
-
-const archPolyPin = (poly, y) => {
-  const [cx, cz] = polyCentroid(poly.pts);
-  return archToWorld(cx, y, cz);
-};
-const stPolyPin = (poly, y) => {
-  const [cx, cz] = polyCentroid(poly.pts);
-  const p = stablesLocalToWorld(cx, cz);
-  return new THREE.Vector3(p.x, y + getTerrainHeight(p.x, p.z), p.z);
-};
-
-const SURVEY_PINS = [
-  { pos: new THREE.Vector3(MARKET_HALL_LAYOUT.x, 9.8, MARKET_HALL_LAYOUT.z), title: 'Market House (Ref 509)', sub: 'Brick arcade, veranda & bell cupola' },
-  { pos: archToWorld(LION_ARCH_LOCAL.lx, 8.1, LION_ARCH_LOCAL.lz), title: 'Lion Brewery Entrance Arch', sub: 'Red brick arch, red terra cotta lion & solid panelled doors' },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.residence, 12.2), title: "Manager's Residence (3 fls)", sub: "Rotated flush with Market Place • South 1st-fl balcony & side bay" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.garden, 3.6), title: 'Walled Flower Garden', sub: "Exact 1899 Plan angled polygon • Lawn, paths, sundial & roses" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.copperRoom, 7.6), title: 'Copper & Hop Back Room', sub: "Rounded SW corner brick & iron Copper Room + 43' Boiler Shed" },
-  { pos: chimneyTopWorld.clone().add(new THREE.Vector3(0, 0.85, 0)), title: 'Chimney Shaft (60 ft)', sub: "1914 Survey: Shaft 60' high beside Galloway & Cornish Boilers" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.brewhouse, 16.5), title: 'c: 4-Story Brewhouse Tower', sub: "Brewhouse with Arches Under • Refrigerator Room & Tank Lofts" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.mashTun, 11.5), title: 'd: Engine Room & Mash Tun', sub: "10 HP Ramsden Steam Engine, Meal Room & Malt Hopper (3 fls)" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.fermenting, 8.2), title: 'f/g: Fermenting & Tun Room', sub: "60-bbl & 15-bbl vats + Back Lane L-wing • Closed gates" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.wineStore, 6.2), title: 'I & k: Wine & Spirit Stores', sub: "72' brick & tiled range • Iron racks & exterior loft ladder" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.office, 7.6), title: "l: Manager's & Lofty Office", sub: "Chamfered 2-story Office • Wall safe, desks & shelving" },
-  { pos: archPolyPin(BREWERY_PLAN_POLYS.beerStore, 8.8), title: 'm: Bottling / Beer Stores (2 fls)', sub: "Tapered 75' brick & tiled range reaching Back Lane" },
-  { pos: stPolyPin(STABLES_PLAN_POLYS.stables, 8.8), title: 'n: Modern 7-Stall Stables (2 fls)', sub: "Iron lattice windows, Loose Boxes & Hayloft Sack Hoist" },
-  { pos: stPolyPin(STABLES_PLAN_POLYS.mensRoom, 4.8), title: "p: Men's / Harness Room", sub: "Chamfered 1-story room at Lot Two Back Lane entrance" },
-  { pos: stPolyPin(STABLES_PLAN_POLYS.storeRoom, 7.2), title: 'Cart Shed & Corner Store Room', sub: "Two-division sliding-door Cart Shed + Store Room (Loft)" },
-  { pos: stPolyPin(STABLES_PLAN_POLYS.coopersShop, 6.2), title: 'o: Sugar, Open, Coopers & Dray Sheds', sub: "Exact 1899 Plan bay order • Curved Yard wall & Grass Garden" },
-  { pos: new THREE.Vector3(MALTHOUSE_LAYOUT.kilnWorld.x, 23.0 + getTerrainHeight(MALTHOUSE_LAYOUT.kilnWorld.x, MALTHOUSE_LAYOUT.kilnWorld.z), MALTHOUSE_LAYOUT.kilnWorld.z), title: 'Malthouse & Kiln (Ref 443)', sub: 'Church End — Circular malt kiln & octagonal louvred cupola' },
-  { pos: new THREE.Vector3(SQUARE_BUILDINGS.bank.x, 12.6 + getTerrainHeight(SQUARE_BUILDINGS.bank.x, SQUARE_BUILDINGS.bank.z), SQUARE_BUILDINGS.bank.z), title: 'Commercial Hotel (The Wheatsheaf)', sub: 'NW corner of Market Square & Duke Street' }
-];
-
-const labelsLayer = document.getElementById('labels-layer');
-const pinEls = SURVEY_PINS.map((pin) => {
-  const el = document.createElement('div');
-  el.className = 'survey-pin';
-  el.innerHTML = `<div class="pin-title">${pin.title}</div><div class="pin-sub">${pin.sub}</div>`;
-  labelsLayer.appendChild(el);
-  return { ...pin, el };
-});
-
-const tmpProj = new THREE.Vector3();
-function updateSurveyPins() {
-  if (!document.body.classList.contains('show-labels')) return;
-  const w = window.innerWidth;
-  const h = window.innerHeight;
-  for (const p of pinEls) {
-    tmpProj.copy(p.pos).project(camera);
-    const inFront = tmpProj.z < 1.0 && tmpProj.z > -1.0;
-    if (!inFront) {
-      p.el.style.display = 'none';
-      continue;
-    }
-    const sx = (tmpProj.x * 0.5 + 0.5) * w;
-    const sy = (-tmpProj.y * 0.5 + 0.5) * h;
-    p.el.style.display = 'block';
-    p.el.style.left = `${sx}px`;
-    p.el.style.top = `${sy}px`;
-  }
 }
 
 // =========================================================================
@@ -521,6 +449,17 @@ const controller = createWalkerController(
   }
 );
 
+const buildingDirectory = createBuildingPopoverController({
+  camera,
+  getMode: () => controller.getMode(),
+  isTourRunning: () => controller.isTourRunning(),
+  isTransitioning: () => controller.isTransitioning?.() ?? false,
+  onFocusBuilding: (b) => {
+    controller.focusWalkPoint?.(b.viewPos, b.target3D, false);
+    showView(null, `${b.shortName} — Princes Risborough (c. 1905)`);
+  }
+});
+
 // The two compact menus share the display with the walker and never overlap.
 const optionsToggle = document.getElementById('btn-options');
 function setOptionsOpen(open) {
@@ -625,12 +564,16 @@ const toggleGatesUI = () => {
 };
 btnGates.addEventListener('click', toggleGatesUI);
 
-const btnLabels = document.getElementById('btn-labels');
-const toggleLabelsUI = () => {
-  const on = document.body.classList.toggle('show-labels');
-  btnLabels.classList.toggle('active', on);
+const btnDirectory = document.getElementById('btn-directory');
+const toggleDirectoryUI = (force) => {
+  const on = typeof force === 'boolean' ? force : !buildingDirectory.isEnabled();
+  buildingDirectory.setEnabled(on);
+  if (btnDirectory) {
+    btnDirectory.classList.toggle('active', on);
+    btnDirectory.setAttribute('aria-pressed', on ? 'true' : 'false');
+  }
 };
-btnLabels.addEventListener('click', toggleLabelsUI);
+btnDirectory?.addEventListener('click', () => toggleDirectoryUI());
 
 const btnSepia = document.getElementById('btn-sepia');
 const toggleSepiaUI = () => {
@@ -707,10 +650,14 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     setOptionsOpen(false);
     setViewsOpen(false);
+    buildingDirectory.dismiss();
   } else if (e.code === 'KeyE') toggleGatesUI();
-  else if (e.code === 'KeyH') toggleLabelsUI();
+  else if (e.code === 'KeyI') toggleDirectoryUI();
   else if (e.code === 'KeyP') toggleSepiaUI();
-  else if (e.code === 'KeyU') document.body.classList.toggle('hud-hidden');
+  else if (e.code === 'KeyU') {
+    document.body.classList.toggle('hud-hidden');
+    buildingDirectory.update(true);
+  }
   else if (e.code.startsWith('Digit')) {
     const raw = parseInt(e.code.replace('Digit', ''), 10);
     const idx = raw === 0 ? 9 : raw - 1;
@@ -720,9 +667,9 @@ window.addEventListener('keydown', (e) => {
   }
 });
 
-// Support URL query parameters for direct linking & screenshot capture (?view=lionarch&atmo=dusk&hud=0&labels=1&sepia=1)
+// Support URL query parameters for direct linking & screenshot capture (?view=lionarch&atmo=dusk&hud=0&info=0&sepia=1)
 if (urlParams.get('hud') === '0') document.body.classList.add('hud-hidden');
-if (urlParams.get('labels') === '1') toggleLabelsUI();
+if (urlParams.get('info') === '0') toggleDirectoryUI(false);
 if (urlParams.get('sepia') === '1') toggleSepiaUI();
 if (urlParams.get('gates') === '0') toggleGatesUI();
 if (urlParams.get('egg') === '1') easterEgg.start();
@@ -752,8 +699,8 @@ stablesAcrossBackLane.update(0.016, 0.5);
 squareAndMalthouse.update(0.016, 0.5);
 env.update(0.016, 0.5);
 renderFrame();
-updateSurveyPins();
 drawMinimap();
+buildingDirectory.update(true);
 
 // Remove loader once first frame is rendered
 const loaderEl = document.getElementById('loader');
@@ -776,7 +723,9 @@ window.__lionBrewery = {
   setQuality,
   get quality() { return quality.name; },
   toggleGates: toggleGatesUI,
-  toggleLabels: toggleLabelsUI,
+  toggleDirectory: toggleDirectoryUI,
+  showBuildingInfo: (id, moveCamera = false) => buildingDirectory.showById(id, moveCamera),
+  getActiveBuilding: () => buildingDirectory.getActiveId(),
   toggleSepia: toggleSepiaUI,
   toggleEasterEgg: () => easterEgg.toggle(),
   camera
@@ -802,7 +751,7 @@ function animate() {
   easterEgg.applyShake();
   renderFrame();
   easterEgg.clearShake();
-  updateSurveyPins();
+  buildingDirectory.update(false);
 }
 
 animate();
