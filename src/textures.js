@@ -3622,14 +3622,6 @@ export function createMaterialLibrary() {
       roughness: 0.80,
       metalness: 0.04
     }),
-    signHangingInn: new THREE.MeshStandardMaterial({
-      map: createSignTexture(['GEORGE', '& DRAGON'], {
-        w: 256, h: 256, bg: '#2b241e', border: '#c4b18e',
-        textColor: '#eee5d2', fontMain: 'bold 38px Georgia, serif', fontSub: 'bold 30px Georgia, serif', weathered: true
-      }),
-      roughness: 0.78,
-      metalness: 0.04
-    }),
     signWheatsheafHanging: new THREE.MeshStandardMaterial({
       map: createWheatsheafSignTex(),
       roughness: 0.76,

@@ -142,7 +142,9 @@ const townFarmAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[2]);
 const ridleyAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[1]);
 const tappingAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[0]);
 const belmontAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[3]);
+const highStWestAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[4]);
 const georgeAnchor = rectFrontAnchor(SQUARE_BUILDINGS.highStEast[2]);
+const jonesDraperAnchor = rectFrontAnchor(SQUARE_BUILDINGS.highStEast[1]);
 const surgeonAnchor = rectFrontAnchor(SQUARE_BUILDINGS.highStEast[0]);
 const barnardAnchor = rectFrontAnchor(SQUARE_BUILDINGS.frontCottages);
 const lionAnchor = lionBreweryFrontAnchor();
@@ -168,11 +170,11 @@ export const MARKET_BUILDINGS = [
     anchor: wheatsheafAnchor,
     targetH: 3.8,
     facts: [
-      { label: 'Kelly’s 1903', text: 'Oliver Snelling, Wheatsheaf P.H., Market place (preceded by Edgar Short in 1899).' },
-      { label: '1891 Census (Dw. 89)', text: 'William Sulston (59), Butcher & Publican, with shopman and apprentice.' },
+      { label: '1901 Census (Sched. 87)', text: 'William Spence (53), Licensed Victualler / Publican (b. Leeds), with wife Sarah and children Maud (21), Arthur (17) and Grace (15).' },
+      { label: 'Kelly’s 1903', text: 'Oliver Snelling, Wheatsheaf P.H., Market place (preceded by Edgar Short in 1899 and William Spence in 1901).' },
       { label: 'By 1907–10', text: 'No longer listed as a pub in 1907; taken over by Capital & Counties Bank Ltd. around 1910.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'post-office',
@@ -184,11 +186,11 @@ export const MARKET_BUILDINGS = [
     targetH: 3.4,
     viewDist: 6.5,
     facts: [
-      { label: 'Kelly’s 1903', text: 'William Wright, sub-postmaster — Post, Money Order, Telegraph, Parcel Post & Savings Bank (moved to High St by 1907).' },
-      { label: '1891 Census (Dw. 90)', text: 'Thomas Wright (52), Plumber (Employer), with plumber & carpenter sons.' },
+      { label: '1901 Census (Sched. 88)', text: 'Thomas Wright (62), House Builder (Employer), with wife Emma and plumber son George Wright (19); adjacent Sched. 89 uninhabited.' },
+      { label: 'Kelly’s 1903', text: 'William Wright, sub-postmaster — Post, Money Order, Telegraph, Parcel Post & Savings Bank (moved from Adcock’s after 1901, then to High St by 1907).' },
       { label: 'Kelly’s 1903–07', text: 'Thomas Wright, plumber & glazier, remained listed at Market place in both 1903 and 1907.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'harris',
@@ -199,26 +201,26 @@ export const MARKET_BUILDINGS = [
     anchor: harrisAnchor,
     targetH: 3.6,
     facts: [
+      { label: '1901 Census (Sched. 90)', text: 'William Martin Harris (38), Saddler & Harness Maker, with wife Alice, four children (Mabel, Martin, Dorothy & Leslie) and domestic servant Ethel Rixon (15).' },
       { label: 'Kelly’s 1903 & 1907', text: 'William Martin Harris, saddler & harness maker & fly proprietor, Market place (“Horses & Traps for Hire”).' },
-      { label: '1891 Census (Dw. 91)', text: 'Unoccupied in 1891; Harris moved across from No. 2 Market Square (Dw. 118) before 1903.' },
-      { label: 'Heritage Note', text: '17th-century twin-gabled timber-framed house with coach archway leading to rear stables.' }
+      { label: 'Heritage Note', text: '17th-century twin-gabled timber-framed house with coach archway leading to rear stables and cart sheds.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'old-vicarage',
     shortName: 'Old Vicarage',
     zone: 'MARKET PLACE • NW SIDE',
     title: 'The Old Vicarage',
-    subtitle: 'Dr. John Thomson Bell, M.B., B.S.',
+    subtitle: 'Dr. Joseph Mackay (1901) & Dr. John Thomson Bell (1903–07)',
     anchor: oldVicarageAnchor,
     targetH: 3.8,
     facts: [
-      { label: 'Kelly’s 1903 & 1907', text: 'John Thomson Bell, surgeon, Medical Officer & Public Vaccinator (5th District, Wycombe Union) — Market place (1903), Old Vicarage (1907).' },
-      { label: '1891 Census (Dw. 92)', text: 'Dr. Joseph Boyle McKay (29), General Medical Practitioner.' },
+      { label: '1901 Census (Sched. 91)', text: 'Dr. Joseph Boyle Mackay (37), Physician & Surgeon (b. Ireland), with housekeeper Hannah Alcock (23) and servant Annie Cook (16).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Dr. John Thomson Bell, surgeon, Medical Officer & Public Vaccinator (5th District, Wycombe Union) — Market place (1903), Old Vicarage (1907).' },
       { label: 'Practice', text: 'Also medical officer to Bledlow Union Schools and Princes Risborough Post Office.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'radhuni-gable',
@@ -230,11 +232,11 @@ export const MARKET_BUILDINGS = [
     targetH: 3.4,
     viewDist: 7.2,
     facts: [
-      { label: '1891 Census (Dw. 93)', text: 'Henry Horton (54), General Labourer, with wife Emma and family — first dwelling west of The Old Vicarage (Dw. 92).' },
-      { label: 'Kelly’s 1903–07', text: 'Street frontages along Church Street housed Herbert Hickman (Rising Sun P.H.), Albert Woods (shoemaker) & James Floyd (nurseryman).' },
+      { label: '1901 Census (Sched. 92)', text: 'Henry Horton (75), Road Labourer, with wife Emma, stepsons Walter (28, farm carter) & Herbert Dowler (19, fruiterer’s carman), and children Alice & James — first house west of Old Vicarage.' },
+      { label: 'Kelly’s 1903–07', text: 'Church Street trades included Herbert Hickman (Rising Sun P.H.), Albert Woods (shoemaker) & James Floyd (nurseryman).' },
       { label: 'Architecture', text: 'Pale ashlar-rendered gable house carrying the historic enamel “Church Street” nameplate.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'old-library',
@@ -246,11 +248,11 @@ export const MARKET_BUILDINGS = [
     targetH: 3.2,
     viewDist: 7.5,
     facts: [
-      { label: '1891 Census (Dw. 94–98)', text: 'Row of working cottages: Abel Rogers (brewer’s labourer), John Poulton (bricklayer), Thomas Austin, Lydia & George Fox (charwoman & gardener) and John Crockett.' },
-      { label: 'Kelly’s 1899–1911', text: 'Neighbouring Church Street beerhouses & trades included Rising Sun P.H. (H. Mansbridge 1899; H. Hickman 1903–07), beer retailers (J. Rogers 1903; H. Talbot 1907) & R. Wood (dairyman, 1907).' },
+      { label: '1901 Census (Sched. 93–97)', text: 'Working cottages: Henry Clark (41, farm labourer, with 6 children), dressmaker Sarah Barr (56) & carpenter boarder Charles Wright, and laundress Lydia Fox (65) with grandson George Bowden; two cottages unoccupied (#95, #97).' },
+      { label: 'Kelly’s 1899–1911', text: 'Neighbouring Church Street beerhouses & trades included Rising Sun P.H. (H. Hickman 1903–07), The Star P.H. (J. Rogers), beer retailer H. Talbot (1907) & R. Wood (dairyman, 1907).' },
       { label: 'Heritage Note', text: 'Grade II listed 15th-century jettied timber-framed and brick cottage range with catslide dormers; later the town library.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'malthouse',
@@ -268,26 +270,26 @@ export const MARKET_BUILDINGS = [
     ),
     viewPos: maltLocalToWorld(-4.0, maltHalfL + 11.5),
     facts: [
-      { label: 'Malting Trade', text: 'Owned by Lion Brewery founder Thomas Parsons until April 1891, when Aylesbury firm North & Randall acquired his malting and beverage interests.' },
-      { label: '1891 Census', text: 'Directly across Church Street at Dw. 111 lived George Rogers (36), Maltster, with five children; parish well stood beside the yard approach.' },
-      { label: 'Beyond Church End', text: 'Just west lay St Mary’s Church and Manor House (Dw. 100), home of chief landowner George Stratton.' }
+      { label: 'Malting Trade', text: 'Formerly operated by Lion Brewery founder Thomas Parsons, then acquired by Aylesbury firm North & Randall; parish well stood beside the yard approach.' },
+      { label: '1901 Census (Sched. 98a–98b)', text: 'Immediately west at Church End stood pillow lace maker Ellen Danser (48) at Church Cottage and farmer John East (47) at Manor House.' },
+      { label: 'Beyond Church End', text: 'Just west lay St Mary’s Church, Manor Farm Lane (Jesse Langstone) and The Butts (schoolmaster James Royston & Mary Shelton).' }
     ],
-    source: '1891 Census RG12/1143 • 1897 OS Survey • Local Archives'
+    source: '1901 Census RG13/1352 • 1897 OS Survey • Local Archives'
   }),
   makeBuilding({
     id: 'church-end-tudor',
     shortName: 'Church End Cottage',
     zone: 'CHURCH END • SOUTH SIDE',
-    title: 'Church End Tudor Cottage',
-    subtitle: 'Timber-Framed Cottages West of East’s Alley',
+    title: 'Church End Cottages & Rising Sun',
+    subtitle: 'Timber-Framed Cottages West of Timothy East',
     anchor: churchEndTudorAnchor,
     targetH: 3.3,
     viewDist: 6.8,
     facts: [
-      { label: '1891 Census (Dw. 105–106)', text: 'Immediately west of Timothy East (Dw. 107): Henry Busby (57), Painter, and Owen W. Barnard (37), Bricklayer.' },
-      { label: 'Kelly’s 1899', text: 'Edwin Law, beer retailer, was listed at Church End — the historic lane pinch-point approaching St Mary’s Church and The Butts.' }
+      { label: '1901 Census (Sched. 103–104)', text: 'Immediately west of Timothy East (Sched. 105): painter & decorator Henry Busby (61) with wife Maria, and The Rising Sun P.H. (uninhabited on census night, marked “In Occupation”).' },
+      { label: 'Kelly’s 1899–1907', text: 'Rising Sun P.H. kept by H. Mansbridge (1899) and Herbert Hickman (1903–07); Edwin Law was listed as a Church End beer retailer in 1899.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s Directory (1899)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1907)'
   }),
   makeBuilding({
     id: 'timothy-east',
@@ -299,11 +301,11 @@ export const MARKET_BUILDINGS = [
     targetH: 3.4,
     viewDist: 7.8,
     facts: [
-      { label: '1891 Census (Dw. 107)', text: 'Timothy East (45), Coal Merchant & Hide/Skin Dealer, with wife Ann and eight children.' },
+      { label: '1901 Census (Sched. 105)', text: 'Timothy East (55), Coal Merchant (Employer), with wife Ann (49) and eight children — including coal assistant Rupert (24), schoolmistress Ruth (19), clerk Clement (16) and draper’s assistant Constance (14).' },
       { label: 'Kelly’s 1899–1907', text: 'The only Private Resident listed on Church Street; coal, hide, skin & manure merchant, plus G.W. & G.C. Joint Railway Carting Agent from 1906.' },
       { label: 'Kelly’s 1911', text: 'Expanded into wool & offal merchant (Telephone No. 4 Princes Risborough); Grade II 17th-c. range (later Old Garden Centre).' }
     ],
-    source: 'Kelly’s Directory (1899–1911) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
   }),
   makeBuilding({
     id: 'vine-house',
@@ -315,56 +317,56 @@ export const MARKET_BUILDINGS = [
     targetH: 3.6,
     viewDist: 7.2,
     facts: [
-      { label: '1891 Census (Dw. 108–110)', text: 'Mid-street south side east of Timothy East: Thomas Newell, Joseph Newens, and civic officer John Barnard Bailey (Assistant Overseer, Parish Sexton & Tax Collector).' },
-      { label: 'Kelly’s 1899–1911', text: 'John B. Bailey & daughter Miss Maria Bailey (dressmaker) served Church Street for decades; son Francis Bailey became a Church Street florist by 1911.' },
+      { label: '1901 Census (Sched. 106–108)', text: 'East of Timothy East stood two unoccupied cottages (#106–107) and John Bernard Bailey (59) — the 1901 census enumerator himself — Assistant Overseer, Tax Collector, Clerk, Sexton, Carpenter & Painter, with wife Maria & five children.' },
+      { label: 'Kelly’s 1899–1911', text: 'John B. Bailey & dressmaker daughter Miss Maria Bailey (37) served Church Street for decades; son Francis (16, gardener in 1901) became a Church Street florist by 1911.' },
       { label: 'Heritage Note', text: 'Grade II listed 16th/17th-century timber-framed pair famed for the mature grapevine climbing its east gable.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911) • Historic England'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911) • Historic England'
   }),
   makeBuilding({
     id: 'church-st-south-cottages',
     shortName: 'South Cottages',
     zone: 'CHURCH STREET • SOUTH SIDE',
-    title: 'Church Street South Cottages',
-    subtitle: 'Maltster’s & Coal Labourer’s Terrace',
+    title: 'The Star P.H. & South Cottages',
+    subtitle: 'Coal Carters’ & Labourers’ Terrace',
     anchor: southCottagesAnchor,
     targetH: 3.3,
     viewDist: 7.2,
     facts: [
-      { label: '1891 Census (Dw. 111–113)', text: 'George Rogers (36), Maltster (across from the Malthouse); Peter Rogers (35), Coal Labourer (beside East’s Yard); and Harry Fox (47), Miller’s Labourer.' },
-      { label: 'Kelly’s 1903–11', text: 'Part of the working terrace along Church Street South, near Albert Woods (shoemaker), Rupert Wood (dairyman) and the Rising Sun P.H.' }
+      { label: '1901 Census (Sched. 109–111)', text: 'The Star P.H. (Jesse Rogers, 31, general labourer, with wife Annie & 2 sons), coal carter Peter Rogers (46, with wheelwright’s labourer son Francis), and agricultural labourer/carman Harry Fox (57).' },
+      { label: 'Kelly’s 1903–11', text: 'Working terrace along Church Street South, near Albert Woods (shoemaker), Rupert Wood (dairyman) and Jesse Rogers (beer retailer, 1903).' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1903–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903–1911)'
   }),
   makeBuilding({
     id: 'wheelwright-house',
-    shortName: 'Wheelwright’s House',
+    shortName: 'Church St Yard House',
     zone: 'CHURCH STREET • SOUTH SIDE',
-    title: 'Wheelwright’s House & Yard',
-    subtitle: 'Frederick Brooks • Immediately West of Town Farm',
+    title: 'Church Street Yard House',
+    subtitle: 'Simeon Stone & Emma Stanley • West of Town Farm',
     anchor: wheelwrightAnchor,
     targetH: 3.5,
     viewDist: 6.8,
     facts: [
-      { label: '1891 Census (Dw. 115)', text: 'Frederick Brooks (30), Wheelwright, with wife Ada, three children and mother-in-law Catherine Chowns — directly west of Arthur Ives at Town Farm (Dw. 116).' },
-      { label: '1891 Census (Dw. 114)', text: 'Adjacent west: Elizabeth Barber (71, independent means) and granddaughter Minnie Syred (17, dressmaker).' },
+      { label: '1901 Census (Sched. 112)', text: 'Simeon Stone (40), Coal Carter / Carman, with wife Louisa, three children and railway carman brother Fred Stone (33).' },
+      { label: '1901 Census (Sched. 113)', text: 'Immediately west of Town Farm (Sched. 114): widow Emma Stanley (63) with young boarders May Gourcoth (13, Camberwell) and Alice Rice (12).' },
       { label: 'Architecture', text: '2.5-storey weathered red-brick house flanked by wide timber yard gates opening onto Church Street.' }
     ],
-    source: '1891 Census RG12/1143 • 1897 OS Survey'
+    source: '1901 Census RG13/1352 • 1897 OS Survey'
   }),
   makeBuilding({
     id: 'town-farm',
     shortName: 'Town Farm',
     zone: 'CHURCH STREET & MARKET PLACE',
     title: 'Town Farm',
-    subtitle: 'Arthur Ives — Farmer',
+    subtitle: 'Daniel Walker Cook (1901) & Arthur Ives (1903–07)',
     anchor: townFarmAnchor,
     targetH: 3.5,
     facts: [
-      { label: '1891 Census (Dw. 116)', text: 'Arthur Ives (35), Farmer (Employer), with mother Mary Ives (64), Church street — immediately west of Horace Ridley’s chemist.' },
-      { label: 'Kelly’s 1903 & 1907', text: 'Arthur Ives served as Secretary of the Princes Risborough Society for the Protection of Property.' }
+      { label: '1901 Census (Sched. 114)', text: 'Daniel Walker Cook (59), Farmer, with wife Emily (62) and boarder Charles Joseph Seed (37), Managing Brewer (Employer) of Lion Brewery — immediately west of Horace Ridley’s chemist.' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Arthur Ives, farmer, served as Secretary of the Princes Risborough Society for the Protection of Property.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'ridley',
@@ -375,26 +377,26 @@ export const MARKET_BUILDINGS = [
     anchor: ridleyAnchor,
     targetH: 3.5,
     facts: [
+      { label: '1901 Census (Sched. 115)', text: 'Horace Ridley (59), Chemist & Druggist (Employer, b. Bury St Edmunds), with wife Annie (69) and sister-in-law Julia Cassmore (68).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Horace Ridley, chemist & stationer, & agent for W. & A. Gilbey Limited, wine & spirit merchants, Market place.' },
-      { label: '1891 Census (Dw. 117)', text: 'Horace Ridley (57), Chemist (Employer), with assistant Herbert Lane and apprentice Charles Lane.' },
-      { label: 'Heritage Note', text: 'Later became The Whiteleaf Cross pub; Ridley was secretary of the Literary Institute funded by Lord Rothschild (1891).' }
+      { label: 'Heritage Note', text: 'Later became The Whiteleaf Cross pub; Ridley served as secretary of the Princes Risborough Literary Institute.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census • PRAHS'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907) • PRAHS'
   }),
   makeBuilding({
     id: 'tapping',
     shortName: 'No. 2 / Tapping',
     zone: 'MARKET PLACE • NO. 2 (SOUTH)',
     title: 'No. 2 Market Square',
-    subtitle: 'Likely Richard Tapping — Boot Maker (c. 1905)',
+    subtitle: 'Richard Tapping — Boot & Shoemaker',
     anchor: tappingAnchor,
     targetH: 3.5,
     facts: [
-      { label: '1891 Census (Dw. 118)', text: 'William M. Harris (28), Saddler & Harness Maker — before he moved across to The Gables.' },
-      { label: 'Kelly’s 1903 & 1907', text: 'Richard Tapping, boot maker, Market place (moved from Longwick between 1894 and 1900; exact door unnumbered in Kelly’s).' },
+      { label: '1901 Census (Sched. 116)', text: 'Richard Tapping (43), Bootmaker / Shoemaker, with wife Emily, five children and three London building-trade lodgers (bricklayer, painter & builder’s foreman) — immediately east of Horace Ridley.' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Richard Tapping, boot maker, Market place (moved from Longwick before 1900).' },
       { label: 'Heritage Note', text: 'Grade II listed c. 1840 whitewashed building beside Horace Ridley’s chemist shop.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'belmont-house',
@@ -405,11 +407,27 @@ export const MARKET_BUILDINGS = [
     anchor: belmontAnchor,
     targetH: 3.5,
     facts: [
+      { label: '1901 Census (Sched. 117)', text: 'Thomas Wright (39), Post Office Assistant (b. Malpas, Cheshire — distinct from the older house builder at Sched. 88), with wife Annie (40) and daughter Jessie (15).' },
       { label: 'Kelly’s 1903', text: 'Wright Thomas, jeweller & fancy repository, Belmont house.' },
-      { label: 'Kelly’s 1907', text: 'Also Registrar of Marriages (High Wycombe sub-district) & Assistant Overseer for Great & Little Kimble, High street.' },
-      { label: '1891 Census (Dw. 119)', text: 'Unoccupied in 1891; stands at the junction of Market Square and High Street West.' }
+      { label: 'Kelly’s 1907', text: 'Also Registrar of Marriages (High Wycombe sub-district) & Assistant Overseer for Great & Little Kimble, High street.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
+  }),
+  makeBuilding({
+    id: 'high-st-west',
+    shortName: 'High St West',
+    zone: 'HIGH STREET • WEST SIDE',
+    title: 'High Street West Terrace',
+    subtitle: 'Hopcroft’s Tailor, Jacobs’ Cycle Works & Ayres’ Grocer',
+    anchor: highStWestAnchor,
+    targetH: 3.6,
+    viewDist: 9.0,
+    facts: [
+      { label: '1901 Census (Sched. 118–119)', text: 'Immediately south of Belmont House: widow Eliza Elizabeth Clark (76, living on own means) and tailor Job Hopcroft (50, Employer) with wife Julia and school-teacher daughter Bertha (13).' },
+      { label: '1901 Census (Sched. 120–121)', text: 'George Jacobs (28), Cycle Agent & Blacksmith, with wife Edith & son Fred; and Charlie Ayres (35), Grocer & Pork Butcher, with wife Jinnie and two grocer’s assistants.' },
+      { label: 'Continuing South', text: 'Followed down the west side by baker Annie Darvell (Sched. 122), corn dealer Alfred Horwood (123), retired farmer George Stratton (126) and the Omer Pacha P.H. (138).' }
+    ],
+    source: '1901 Census RG13/1352 • 1897 OS Survey'
   }),
   makeBuilding({
     id: 'market-house',
@@ -433,31 +451,47 @@ export const MARKET_BUILDINGS = [
     id: 'george-hotel',
     shortName: 'George Hotel',
     zone: 'HIGH STREET • NO. 74',
-    title: 'The George Hotel',
-    subtitle: 'George & Dragon & Assembly Rooms',
+    title: 'The George & Dragon Hotel',
+    subtitle: 'Herbert Robert Button • Assembly Rooms & Lecture Hall',
     anchor: georgeAnchor,
     targetH: 3.8,
     viewDist: 9.5,
     facts: [
-      { label: 'Kelly’s 1903', text: 'Herbert Robert Button, George hotel & Assembly Rooms and Lecture Hall, High street (also 1891 Census Dw. 36).' },
-      { label: 'Kelly’s 1907', text: 'Walter J. Clark, proprietor of both the George hotel and Assembly Rooms.' },
-      { label: 'Town Role', text: 'Joint host with the Cross Keys of the Agricultural Association’s annual October dinner.' }
+      { label: '1901 Census (Sched. 32)', text: 'Herbert Robert Button (54, widower), Licensed Victualler / Publican (b. Ashfield, Suffolk), with barmaid daughter Annie Blanch Beatrice (19) and daughter Violet (12).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Herbert Robert Button (1903) followed by Walter J. Clark (1907), proprietors of the George Hotel, Assembly Rooms and Lecture Hall.' },
+      { label: 'Town Role', text: 'Joint host with the Cross Keys (Sched. 29, Fred Hargreaves Wright) of the Agricultural Association’s annual October dinner.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
+  }),
+  makeBuilding({
+    id: 'george-jones',
+    shortName: 'George Jones',
+    zone: 'HIGH STREET • EAST SIDE (439B)',
+    title: 'George Jones — Draper',
+    subtitle: 'Draper’s Shop & Back High Street Cottage',
+    anchor: jonesDraperAnchor,
+    targetH: 3.6,
+    viewDist: 8.5,
+    facts: [
+      { label: '1901 Census (Sched. 33)', text: 'George Jones (58), Draper Shopkeeper (b. Kingsey), with wife Maria (51) and draper’s assistant daughter Florence Jane (17) — between the George & Dragon and the Surgeon’s House.' },
+      { label: '1901 Census (Sched. 34)', text: 'Back High Street House: Thomas Hopcroft (45), Tailor & Postman, with wife Emma and daughters Annie (6), Rose (3) and Hilda (1).' },
+      { label: 'Kelly’s 1903–11', text: 'Mrs. Maria Jones continued trading as a draper after George’s tenure.' }
+    ],
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903–1911)'
   }),
   makeBuilding({
     id: 'surgeons-house',
     shortName: 'Surgeon’s House',
     zone: 'MARKET PLACE • SE CORNER',
-    title: 'Surgeon’s Georgian House',
-    subtitle: 'Junction of Market Place & High Street',
+    title: 'Dr. Frank Spencer Watson',
+    subtitle: 'Surgeon’s Georgian House • Market Place & High Street',
     anchor: surgeonAnchor,
     targetH: 3.6,
     facts: [
-      { label: '1891 Census (Dw. 39)', text: 'Dr. Henry S. Bolt (43), Surgeon, Market Square — with groom/gardener and servant.' },
-      { label: 'Architecture', text: 'Vitrified silver-grey header brickwork with red-brick quoins, tripartite sashes and pedimented doorway.' }
+      { label: '1901 Census (Sched. 35)', text: 'Dr. Frank Spencer Watson (45), Medical Practitioner / Surgeon (b. South Somercotes, Lincs), with daughters Ada Maud (12, b. St Helena, South Africa) & Katharine (5) and domestic servant Annie Saw (16).' },
+      { label: 'Position & Architecture', text: 'Vitrified silver-grey header brickwork with red-brick quoins, tripartite sashes and pedimented doorway — immediately south of Mrs. Emma Barnard’s drapery shop (Sched. 36).' }
     ],
-    source: '1891 Census RG12/1143 • Conservation Survey'
+    source: '1901 Census RG13/1352 • Conservation Survey'
   }),
   makeBuilding({
     id: 'emma-barnard',
@@ -468,11 +502,11 @@ export const MARKET_BUILDINGS = [
     anchor: barnardAnchor,
     targetH: 3.5,
     facts: [
+      { label: '1901 Census (Sched. 36)', text: 'Emma Barnard (63), Draper & Dressmaker (Employer), with sister Rebecca Elizabeth Barnard (56), Housekeeper.' },
       { label: 'Kelly’s 1903 & 1907', text: 'Barnard Emma (Mrs.), draper & dress maker, Market place.' },
-      { label: '1891 Census (Dw. 40)', text: 'Emma Barnard (53) & sister Mary A. Barnard (50), Drapers & Dressmakers, with daughter Helen (21), Milliner.' },
-      { label: 'Position', text: 'Immediately south of the Lion Brewery Arch and north of the Surgeon’s House (Dw. 39).' }
+      { label: 'Position', text: 'Immediately south of Lion Brewery (Sched. 37) on the east side of Market Square.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'lion-brewery',
@@ -488,11 +522,11 @@ export const MARKET_BUILDINGS = [
     ),
     viewPos: { x: 8.2, z: -3.4 },
     facts: [
+      { label: '1901 Census (Sched. 37)', text: 'Uninhabited on census night; Managing Brewer Charles Joseph Seed (37) was boarding across the square at Town Farm (Sched. 114, Church St).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Welch Ale Brewery Ltd., Lion brewery — managed by Charles Joseph Seed (1903, Brewery House) and Edward Clarke (1907); founded by Thomas Rogers Parsons in 1840.' },
-      { label: '1891 Census (Dw. 41)', text: 'Listed unoccupied between managers.' },
       { label: 'Entrance Arch', text: 'Red brick carriage arch, sculpted terracotta lion & solid panelled gates.' }
     ],
-    source: 'Kelly’s Directory (1903, 1907) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeLocalBuilding(breweryLocalToWorld, [-2.4, -14.5], [-2.4, -4.5], [-2.4, -9.5], 4.2, [-10.0, -9.5], {
     id: 'brewery-residence',
@@ -646,68 +680,68 @@ export const MARKET_BUILDINGS = [
     shortName: 'S. Adcock',
     zone: 'MARKET PLACE & DUKE ST CORNER',
     title: 'Samuel Adcock — Grocer',
-    subtitle: 'Grocer, Stationer & Former Postmaster',
+    subtitle: 'Grocer, Stationer & Postmaster (to 1901)',
     anchor: adcockAnchor,
     targetH: 3.4,
     viewDist: 7.5,
     facts: [
-      { label: '1891 Census (Dw. 42)', text: 'Samuel Adcock (50), Grocer & Postmaster, Market Square — with apprentice grocer.' },
-      { label: 'Kelly’s 1899–1911', text: 'Listed at Post office, Market pl (1899); grocer & stationer, Duke street (1903–07, after Post Office moved across to William Wright); Market place (1911).' },
-      { label: 'Neighbours', text: 'Directly south of Charles Bloss (draper) and George Hillsden (grocer) on Duke Street East.' }
+      { label: '1901 Census (Sched. 38)', text: 'Samuel Adcock (60), Grocer, Stationer & Postmaster, at Post Office, Market Square — with wife Annie (61) and sister Martha (63).' },
+      { label: 'Kelly’s 1899–1911', text: 'Post Office, Market place (1899–1901); grocer & stationer, Duke street (1903–07, after Post Office moved across to William Wright); Market place (1911).' },
+      { label: 'Neighbours', text: 'Directly south of William Ed Jackman (butcher) and Charles Busby (plumber) on Duke Street East.' }
     ],
-    source: 'Kelly’s Directory (1899–1911) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
   }),
   makeBuilding({
     id: 'bloss-hillsden',
-    shortName: 'Bloss & Hillsden',
+    shortName: 'Jackman, Busby & Bloss',
     zone: 'DUKE STREET • EAST SIDE',
-    title: 'Charles Bloss & George Hillsden',
-    subtitle: 'Drapers, Clothiers & Grocers',
+    title: 'Jackman, Busby, Lacey & Bloss',
+    subtitle: 'Butcher, Plumber, Builder & Draper Row',
     anchor: dukeEast0Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
     viewDist: 6.0,
     facts: [
-      { label: '1891 Census (Dw. 45–47)', text: 'Directly north of Samuel Adcock: Thomas E. White (builder), Charles Bloss (48, draper, with son & assistant) and George Hillsden (71, grocer, with daughter Martha).' },
-      { label: 'Kelly’s 1899–1911', text: 'Charles Bloss / Bloss & Son (clothiers & drapers; sec. of Literary Institute) and George Hillsden (shopkeeper; widow Mrs. Sarah Hillsden, lace maker, in 1911).' },
-      { label: 'Nearby Outfitters', text: 'Duke Street also housed Charles F. Henley (outfitter, 1903–07), Mrs. Maria Jones (draper, 1903–11) & Gilbert Watling (grocer, 1911).' }
+      { label: '1901 Census (Sched. 39–40)', text: 'Directly north of Samuel Adcock: William Ed Jackman (35, butcher, with assistant George Crook) and Charles Busby (38, plumber & painter, with telegraph messenger son Charles).' },
+      { label: '1901 Census (Sched. 41–43)', text: 'Continuing north: George Lacey (44, builder, with 6 children), Charles Bloss (58, draper & clothier, with milliner & assistant children) and George Hillsden (81, grocery shopkeeper).' },
+      { label: 'Kelly’s 1899–1911', text: 'Jackman, Busby, Lacey, Bloss & Son and Hillsden all traded continuously along Duke Street through the 1900s.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'george-lacey',
-    shortName: 'George Lacey',
+    shortName: 'Lacey & Syred',
     zone: 'DUKE STREET • EAST SIDE',
-    title: 'George Lacey — Builder & Ironmonger',
-    subtitle: 'Builders’ Premises North of Hillsden’s',
+    title: 'George Lacey, Bloss & Thomas Syred',
+    subtitle: 'Builders, Drapers & Bricklayers on Duke St East',
     anchor: dukeEast1Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.5,
     viewDist: 6.5,
     facts: [
-      { label: 'Kelly’s 1899–1911', text: 'George Lacey, builder & ironmonger, Duke street — listed continuously across 1899, 1903, 1907 and 1911.' },
-      { label: '1891 Census (Dw. 48–49)', text: 'Immediately north of George Hillsden (Dw. 47): Thomas Syred (45), Builder, and Obed Lacey (77), Gardener.' }
+      { label: '1901 Census (Sched. 41–44)', text: 'Builder George Lacey (44, with retired grocer mother-in-law Sarah Gomm), draper Charles Bloss (58), grocer George Hillsden (81) and bricklayer Thomas Syred (47).' },
+      { label: 'Kelly’s 1899–1911', text: 'George Lacey, builder & ironmonger, and Bloss & Son, clothiers & drapers (sec. of Literary Institute), listed across 1899–1911.' }
     ],
-    source: 'Kelly’s Directory (1899–1911) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
   }),
   makeBuilding({
     id: 'duke-east-cottages',
     shortName: 'Duke St East Cottages',
     zone: 'DUKE STREET • EAST SIDE',
     title: 'Duke Street Lace & Trade Cottages',
-    subtitle: 'Chiltern Lace-Makers, Dressmakers & Brewery Hands',
+    subtitle: 'Pillow Lace-Makers, Saddler & Shoemaker',
     anchor: dukeEast2Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.3,
     viewDist: 7.0,
     facts: [
-      { label: '1891 Census (Dw. 50–51)', text: 'John Ray with dressmaker daughter Helen & apprentice Beatrice Lucas; Gains & Eliza Aldridge (lace maker) with 12-year-old beaded lace maker Nellie Dorsett.' },
-      { label: '1891 Census (Dw. 52–53)', text: 'Luke Rogers (34), Brewer’s Labourer (later Parkfield beer retailer), and Charlie Ayres (25), Grocer’s Assistant (later High St grocer).' }
+      { label: '1901 Census (Sched. 45–48)', text: 'Ann Lacey (70) with pillow lace maker boarder Catherine Chown (61); hay & straw carter George Williams (25); roadman Gaines Aldridge (61); and retired publican Thomas Rutland (69) with dressmaker daughter Nellie (24).' },
+      { label: '1901 Census (Sched. 49–50)', text: 'Herbert Bass (32), Saddler & Postman, with wife Alice & son Lionel; and boot & shoemaker Thomas Butler (39) with wife Ellen and four young daughters.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1903–1907)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903–1907)'
   }),
   makeBuilding({
     id: 'duke-north-gas',
@@ -721,10 +755,10 @@ export const MARKET_BUILDINGS = [
     targetH: 3.3,
     viewDist: 7.0,
     facts: [
-      { label: '1891 Census (Dw. 54–56)', text: 'Last cottages before Aylesbury Road: Elizabeth Crook (57), Nathaniel Poulton (80, bricklayer) & family, and Thomas Hanwell (71).' },
-      { label: 'Kelly’s 1903–1911', text: 'Princes Risborough Gas Light & Coke Co. Ltd. (founded 1865; George Lane, manager) moved its offices to Duke street by 1903; gas maker Benjamin Carter lived nearby at Busketts (Dw. 73).' }
+      { label: '1901 Census (Sched. 51–52)', text: 'Last cottages before Back Lane & Aylesbury Road: brothers Harry (38, cowman) & Ernest Dorsett (36, carpenter), and widower Thomas Hanwell (81) with house painter grandson Philip Heath (22).' },
+      { label: 'Kelly’s 1903–1911', text: 'Princes Risborough Gas Light & Coke Co. Ltd. (founded 1865; George Lane, manager) moved its offices to Duke street by 1903, close to the Gas Works.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'buckingham-arms',
@@ -738,96 +772,96 @@ export const MARKET_BUILDINGS = [
     targetH: 3.4,
     viewDist: 7.0,
     facts: [
+      { label: '1901 Census (Sched. 72)', text: 'Henry James Rutland (39), Publican, with wife Kate Elizabeth (36) and young sons Charles Thomas (8) and Stanley (7).' },
       { label: 'Kelly’s 1899–1911', text: 'Henry James Rutland, Buckingham Arms P.H., Duke street — listed continuously from 1899 through 1911.' },
-      { label: '1891 Census (Dw. 74)', text: 'Thomas Rutland (59) and son Henry J. Rutland (28), Licensed Victualler — first house on Duke Street south of Busketts / Gas Works (Dw. 73).' },
       { label: 'Heritage Note', text: 'Stood near the Duke Street / Longwick Road entrance; rebuilt in 1937 and later demolished.' }
     ],
-    source: 'Kelly’s Directory (1899–1911) • 1891 Census'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
   }),
   makeBuilding({
     id: 'jacobs-jackman',
-    shortName: 'Jacobs & Jackman',
+    shortName: 'Tapping & Orchard',
     zone: 'DUKE STREET • WEST SIDE',
-    title: 'Jacobs’ Smithy & Jackman’s Butcher',
-    subtitle: 'Blacksmith & Butcher Immediately South of Buckingham Arms',
+    title: 'Tapping’s Butcher & Brewery Hands',
+    subtitle: 'Immediately South of Buckingham Arms',
     anchor: dukeWest4Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
     viewDist: 7.0,
     facts: [
-      { label: '1891 Census (Dw. 75–76)', text: 'Immediately south of the Rutlands: Mary Jacobs (52, wife of blacksmith James Jacobs) and Solomon Tapping (56, butcher) with baker son Walter.' },
-      { label: 'Kelly’s 1899–1911', text: 'James Jacobs (blacksmith, Duke street) and William Edward Jackman (butcher, Duke street) traded here across all four editions 1899–1911.' }
+      { label: '1901 Census (Sched. 73–74)', text: 'Immediately south of the Buckingham Arms: hay & straw carter Thomas Foster (33), and butcher Solomon Tapping (60) with cooper lodger Anthony Beasley (57).' },
+      { label: '1901 Census (Sched. 75–76)', text: 'Brewer’s labourer Frederick Orchard (26) & dressmaker wife Amber Matilda, and farm carter James Taylor (59).' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'duke-west-crown',
     shortName: 'Mid-Duke St & Crown',
     zone: 'DUKE STREET • WEST SIDE',
     title: 'Mid-Duke Street & The Crown P.H.',
-    subtitle: 'Schoolmistress, Drayman & Neighbouring Beerhouse',
+    subtitle: 'Constable’s Lodgings & Duke Street Beerhouse',
     anchor: dukeWest3Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
     viewDist: 6.8,
     facts: [
-      { label: '1891 Census (Dw. 77–79)', text: 'Elizabeth Barefoot (38, schoolmistress), Eliza & Alice Hughes (dressmaker) with brewery drayman Albert Charge, and Frederick Howlett (bricklayer).' },
-      { label: 'Kelly’s 1899–1911', text: 'The Crown P.H. on Duke Street was kept by Thomas Morris (1899, also bootmaker), John William Hall (1903), George Jordan (1907) & Frederick Wilkins (1911); Herbert Newitt (cycle agent) joined in 1911.' }
+      { label: '1901 Census (Sched. 77–79)', text: 'Jobbing gardener Robert Robbins (44, with railway porter son Robert & 7 younger children); painter Percy Avery (32) lodging Police Constable Percy Harwood (24); and The Crown P.H. (carpenter William Counter, 31).' },
+      { label: 'Kelly’s 1899–1911', text: 'The Crown P.H. on Duke Street was kept by Thomas Morris (1899), John William Hall (1903), George Jordan (1907) & Frederick Wilkins (1911); Herbert Newitt (cycle agent) joined in 1911.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'busby-coles',
-    shortName: 'Busby & Coles',
+    shortName: 'Jacobs’ Smithy',
     zone: 'DUKE STREET • WEST SIDE',
-    title: 'Charles Busby & William Coles',
-    subtitle: 'Plumber, Glazier & Town Carrier',
+    title: 'James Jacobs — Blacksmith',
+    subtitle: 'Smithy & Carpenters’ Row South of The Crown',
     anchor: dukeWest2Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
     viewDist: 6.5,
     facts: [
-      { label: '1891 Census (Dw. 80–81)', text: 'William Coles (40, carrier to Aylesbury, Thame & Wycombe, with sons Joseph & Thomas) and Charles Busby (28, plumber & painter) with brother Arthur.' },
-      { label: 'Kelly’s 1899–1907', text: 'Charles Busby, plumber & glazier, Duke street (1899–1907); by 1907 George Barras M.R.C.V.S. (vet) & Arthur H. Stevens (sanitary inspector) also had Duke St offices.' }
+      { label: '1901 Census (Sched. 80–82)', text: 'Domestic gardener Harry George Law (35); blacksmith James Jacobs (38, Employer) with wife Edith & son Arthur; and carpenter William Wright (31) with American-born wife Mary (b. Allegheny, U.S.A.).' },
+      { label: 'Kelly’s 1899–1911', text: 'James Jacobs, blacksmith, traded here continuously across 1899–1911; by 1907 vet George Barras M.R.C.V.S. & sanitary inspector Arthur Stevens also had Duke St offices.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1907)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'duke-west-lower',
-    shortName: 'Lower Duke St West',
+    shortName: 'Giles Rogers & Cottages',
     zone: 'DUKE STREET • WEST SIDE',
-    title: 'Cooper’s & Constable’s Cottages',
-    subtitle: 'Brewery Cooper, Police Constable & Hairdresser',
+    title: 'Barber’s & Laundress’s Cottages',
+    subtitle: 'Giles Rogers (Hairdresser), Laundress & Pupil Teacher',
     anchor: dukeWest1Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
     viewDist: 5.8,
     facts: [
-      { label: '1891 Census (Dw. 82–86)', text: 'Thomas Crockett, Police Constable Frederick Fisher (30), carpenter Fred White, laundress Louisa Bass, and Dan Stears (35, Cooper — barrel-maker near Lion Brewery).' },
-      { label: 'Kelly’s 1899–1907', text: 'Giles Rogers (hairdresser, Duke street, 1899–1907; moved to High St by 1911) and William Hopcroft (baker, 1899) traded along Duke Street.' }
+      { label: '1901 Census (Sched. 83–85)', text: 'Laundress Louisa Bass (51); widow Jane Gill (44) with school pupil teacher son Stanley (17) & draper’s boy Cyril (14); and shepherd Robert Rogers (71) with barber son Giles Rogers (37).' },
+      { label: 'Kelly’s 1899–1907', text: 'Giles Rogers, hairdresser, traded on Duke street from 1899 through 1907 before moving to High Street by 1911.' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
   makeBuilding({
     id: 'nottingham',
     shortName: 'H. Nottingham',
     zone: 'DUKE STREET • SW CORNER',
     title: 'Harry Nottingham — Boot Maker',
-    subtitle: 'Immediately North of The Wheatsheaf P.H.',
+    subtitle: 'Immediately North of The Wheatsheaf Hotel',
     anchor: dukeWest0Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.5,
     viewDist: 5.5,
     facts: [
-      { label: '1891 Census (Dw. 87–88)', text: 'Samuel Bass (groom; son Herbert G. Bass, harness maker, later on Bell St) and Harry Nottingham (39, boot maker & dealer) with schoolmaster boarder Charles S. Brice.' },
-      { label: 'Kelly’s 1899–1911', text: 'Henry / Harry Nottingham, boot maker, Duke street — listed continuously from 1899 through 1911 right beside The Wheatsheaf (Dw. 89).' }
+      { label: '1901 Census (Sched. 86)', text: 'Harry Nottingham (49), Boot Maker (Employer), with wife Elizabeth, baker son Frederick (19), school teacher daughter Annie (15), young Hilda (3) and retired housekeeper mother Sarah (85).' },
+      { label: 'Kelly’s 1899–1911', text: 'Henry / Harry Nottingham, boot maker, Duke street — listed continuously from 1899 through 1911 right beside The Wheatsheaf (Sched. 87).' }
     ],
-    source: '1891 Census RG12/1143 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   })
 ];
 

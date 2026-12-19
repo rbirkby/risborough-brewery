@@ -276,6 +276,7 @@ function drawMinimap() {
   drawRectWorld(SQUARE_BUILDINGS.radhuniCott.x, SQUARE_BUILDINGS.radhuniCott.z, SQUARE_BUILDINGS.radhuniCott.w, SQUARE_BUILDINGS.radhuniCott.d, SQUARE_BUILDINGS.radhuniCott.rotY, '#7b6f5b');
   const { churchEndGable, timothyEast, churchEndTudor } = SQUARE_BUILDINGS;
   for (const pts of [
+    SQUARE_BUILDINGS.highStEast[2].polyWorld,
     churchEndGable.vineHouse, churchEndGable.gableHouse, timothyEast.polyWorld, churchEndTudor.polyWorld,
     CHURCH_END_WELL.outline,
     ...Object.values(OSM_MARKET_REAR_POLYS).map(wing => wing.pts)

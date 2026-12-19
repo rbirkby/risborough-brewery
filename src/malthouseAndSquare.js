@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { buildKilnYard, createSackMaker } from './kilnYard.js';
+import { buildGeorgeDragon } from './georgeDragon.js';
+import { buildKilnYard, createSackMaker, roadster } from './kilnYard.js';
 import {
   createBrickBox,
   createWindow,
@@ -36,6 +37,7 @@ import {
   CHURCH_STREET_SOUTH,
   SIDEWALKS,
   PAVEMENT_RIBBONS,
+  highStreetRun, highStreetLength,
   GARDEN_POLYGONS_PX
 } from './mapLayout.js';
 import { getTerrainHeight, getFootprintGroundInfo } from './terrainData.js';
@@ -1187,19 +1189,23 @@ function createFlowerWindowBox({
 // Shared Commercial Hotel ridge chimney metrics (both ends match; Post Office tall stack top matches this)
 // createChimneyStack pot rims finish CHIMNEY_POT_TOP_EXTRA above the brick shaft.
 const CHIMNEY_POT_TOP_EXTRA = 0.71;
+const HOTEL_TOP_SASH = { y: 7.72, height: 1.32 };
+// Allow for the tile overhang dropping ~12 cm below the wall head.
+const HOTEL_EAVES = HOTEL_TOP_SASH.y + HOTEL_TOP_SASH.height / 2 + .26;
+const HOTEL_PITCH = 2.85;
 const COMMERCIAL_HOTEL_CHIMNEY = {
   w: 0.76,
   d: 0.58,
   shaftH: 1.15,
   pots: 1,
-  baseY: 9.35 + 2.85 - 0.18, // eaves + pitch − seat inset
+  baseY: HOTEL_EAVES + HOTEL_PITCH - 0.18,
   get topY() { return this.baseY + this.shaftH + CHIMNEY_POT_TOP_EXTRA; }
 };
 
 // 2. HISTORIC 3-STORY COMMERCIAL HOTEL (NW corner of Market Square & Duke Street — exact obtuse Duke Street side wall!)
 function buildBankBuilding(mats) {
   const g = new THREE.Group();
-  const w = SQUARE_BUILDINGS.bank.w, d = SQUARE_BUILDINGS.bank.d, h = 9.35;
+  const w = SQUARE_BUILDINGS.bank.w, d = SQUARE_BUILDINGS.bank.d, h = HOTEL_EAVES;
 
   // Exact obtuse-corner trapezoidal footprint (OSM 199258317): right side wall continues straight along Duke Street into dukeWest[0]!
   // Clockwise XZ order [BL, BR, FR, FL] for outward normals in createPolygonPrism!
@@ -1221,7 +1227,7 @@ function buildBankBuilding(mats) {
   eavesGutter.position.set(0, h - 0.04, d / 2 + 0.09);
   g.add(eavesGutter);
 
-  const hotelPitchH = 2.85;
+  const hotelPitchH = HOTEL_PITCH;
 
   // Steep weathered clay-tile pitched roof fitted seamlessly to the exact obtuse Duke Street trapezoidal footprint!
   // omitGables: solid parapet walls below replace the thin single-face gable tris (those read as disconnected floating walls)
@@ -1234,6 +1240,52 @@ function buildBankBuilding(mats) {
     omitGables: true
   });
   g.add(roof);
+
+  // Splayed brickwork with a shallow curved soffit, fitted to the sash
+  // group so the Duke Street windows follow the skewed side wall too.
+  const brickTones = ['#ab6851', '#935440', '#9f604c', '#b47255', '#93594a'].map(color =>
+    new THREE.MeshStandardMaterial({ color, map: mats.stone.map, bumpMap: mats.stone.bumpMap,
+      bumpScale: .014, roughness: .94 }));
+  const lime = mats.stone.clone();
+  lime.color.set('#cabba6');
+  function hotelSash(w, height, x, y, z, yaw = 0) {
+    const sash = createWindow({ w, h: height, style: 'sash', mats, hasArchLintel: false });
+    sash.position.set(x, y, z);
+    sash.rotation.y = yaw;
+    g.add(sash);
+    const half = w / 2 + .04;
+    const rise = .058, depth = .42;
+    const head = new THREE.Group();
+    head.position.y = height / 2;
+    sash.add(head);
+
+    // Interpolate between the curved opening and a level top course.
+    // The bonds alternate along the radiating joints.
+    const point = (u, t) => new THREE.Vector2(
+      u * (half + .215 * t), .012 + rise * (1-u*u) * (1-t) + t * depth
+    );
+    function masonry(points, material, z, thickness) {
+      const shape = new THREE.Shape(points);
+      const geo = new THREE.ExtrudeGeometry(shape, {depth: thickness, bevelEnabled: false});
+      const part = new THREE.Mesh(geo, material);
+      part.position.z = z;
+      head.add(part);
+    }
+    const count = 17;
+    const arc = Array.from({length: count+1}, (_,i) => point(2*i/count-1, 0));
+    masonry([new THREE.Vector2(-half,0),new THREE.Vector2(half,0),...arc.slice().reverse()],
+      mats.woodDark, -.018, .098);
+    masonry([...arc,point(1,1),point(-1,1)], lime, -.018, .025);
+    for (let i=0; i<count; i++) {
+      const a = 2*i/count-1+.006, b = 2*(i+1)/count-1-.006;
+      const joints = i%2 ? [0,.25,.75,1] : [0,.5,1];
+      for (let j=1; j<joints.length; j++) {
+        const lo = joints[j-1]+.012, hi = joints[j]-.012;
+        const tone = brickTones[(i*3+j+Math.round(w*100))%brickTones.length];
+        masonry([point(a,lo),point(b,lo),point(b,hi),point(a,hi)], tone, .005, .012);
+      }
+    }
+  }
 
   // Raised brick parapet gable walls at both ends (left party-wall gable + right obtuse Duke Street gable!)
   // Left wall is the skewed FL→BL edge of the trapezoidal footprint — must NOT assume an axis-aligned x = -w/2 face.
@@ -1287,10 +1339,7 @@ function buildBankBuilding(mats) {
     ]) {
       const sx = pFR[0] + sdx * frac + snx * 0.02;
       const sz = pFR[1] + sdz * frac + snz * 0.02;
-      const sw = createWindow({ w: winW, h: winH, style: 'sash', mats, hasArchLintel: false });
-      sw.position.set(sx, wy, sz);
-      sw.rotation.y = faceRotY;
-      g.add(sw);
+      hotelSash(winW, winH, sx, wy, sz, faceRotY);
     }
 
     // HISTORIC WROUGHT-IRON CANTILEVER BRACKET & HANGING "THE WHEATSHEAF" INN SIGN ON THE DUKE STREET SIDE WALL!
@@ -1466,23 +1515,19 @@ function buildBankBuilding(mats) {
 
   // 2ND FLOOR: Three shorter square-ish white 6-over-6 Georgian sash windows tucked beneath the eaves
   for (const wx of bayXs) {
-    const uw2 = createWindow({ w: 1.24, h: 1.32, style: 'sash', mats, hasArchLintel: false });
-    uw2.position.set(wx, 7.72, d / 2 + 0.02);
+    const uw2 = createWindow({ w: 1.24, h: HOTEL_TOP_SASH.height, style: 'sash', mats, hasArchLintel: false });
+    uw2.position.set(wx, HOTEL_TOP_SASH.y, d / 2 + 0.02);
     g.add(uw2);
   }
 
   // 1ST FLOOR: Three tall vertical white 6-over-6 Georgian sash windows (all standard vertical sashes!)
   for (const wx of bayXs) {
-    const uw1 = createWindow({ w: 1.24, h: 1.78, style: 'sash', mats, hasArchLintel: false });
-    uw1.position.set(wx, 5.10, d / 2 + 0.02);
-    g.add(uw1);
+    hotelSash(1.24, 1.78, wx, 5.10, d / 2 + .02);
   }
 
   // GROUND FLOOR: 3 multi-pane sash windows (aligned under the 3 upper bays!) + flat-topped rectangular double hotel entrance between center & right bays!
   for (const [idx, wx] of bayXs.entries()) {
-    const gw = createWindow({ w: idx === 2 ? 1.30 : 1.38, h: 1.56, style: 'sash', mats, hasArchLintel: false });
-    gw.position.set(wx, 1.65, d / 2 + 0.02);
-    g.add(gw);
+    hotelSash(idx === 2 ? 1.30 : 1.38, 1.56, wx, 1.65, d / 2 + .02);
 
     // Botanical geranium & trailing ivy flower window box resting cleanly on each ground-floor sill!
     const wBox = createFlowerWindowBox({
@@ -5286,17 +5331,17 @@ function buildDukeStreetThreeCottages(mats) {
   groundBody.traverse((ch) => { if (ch.isMesh) ch.userData.isSquareCollider = true; });
   g.add(groundBody);
 
+  const whiteRenderMat = new THREE.MeshStandardMaterial({ color: '#f1efe8', roughness: 0.90, metalness: 0.0 });
   // Pale cream/stucco shop face across most of the ground-floor front (photo: light wall, brick only at Residence junction)
   const shopFaceW = w * 0.78;
   const shopFace = new THREE.Mesh(
-    new THREE.BoxGeometry(shopFaceW, groundH - 0.08, 0.06),
-    mats.creamRender || new THREE.MeshStandardMaterial({ color: '#e5dcc8', roughness: 0.9 })
+    new THREE.BoxGeometry(shopFaceW, groundH - 0.32, 0.06),
+    whiteRenderMat
   );
-  shopFace.position.set(-w * 0.06, groundH / 2 - 0.02, frontZ + 0.02);
+  shopFace.position.set(-w * 0.06, groundH / 2 + 0.16, frontZ + 0.02);
   g.add(shopFace);
 
   // 2. FIRST FLOOR: Smooth bright white-painted limewash render
-  const whiteRenderMat = new THREE.MeshStandardMaterial({ color: '#f1efe8', roughness: 0.90, metalness: 0.0 });
   const upperBody = createPolygonPrism(cottagePoly, upperH, mats, 'brickWarm', 0.0);
   upperBody.position.y = groundH;
   upperBody.traverse((ch) => {
@@ -5326,7 +5371,7 @@ function buildDukeStreetThreeCottages(mats) {
   g.add(chim);
 
   // 4. FIRST FLOOR: tall narrow white sashes (photo shows one above/left of the shop bay)
-  for (const wx of [-4.55 * sx, -1.45 * sx, 1.35 * sx]) {
+  for (const wx of [-4.55 * sx, -1.45 * sx, 1.35 * sx, 4.45 * sx]) {
     const uw = createWindow({ w: 1.18 * sx, h: 1.42, style: 'sash', lights: 2, mats, hasArchLintel: false });
     uw.position.set(wx, groundH + 1.24, frontZ + 0.02);
     g.add(uw);
@@ -5335,7 +5380,7 @@ function buildDukeStreetThreeCottages(mats) {
     g.add(sill);
   }
 
-  // 5. GROUND FLOOR — LEFT cottage door + RIGHT archival shop front (shallow bay + door toward Residence)
+  // 5. GROUND FLOOR — Left cottage and glazed shop next to the Residence
   const redDoorMat = new THREE.MeshStandardMaterial({ color: '#b53a2c', roughness: 0.65, metalness: 0.04 });
 
   // Far-left doorway (continues the terrace into dukeEast[0])
@@ -5362,138 +5407,142 @@ function buildDukeStreetThreeCottages(mats) {
     g.add(lw);
   }
 
-  // === MAIN SHOP FRONT (archival oblique): shallow projecting multi-pane bay + door on Residence side ===
-  {
-    const bayW = 3.55 * sx;
-    const bayH = 2.05;
-    const bayD = 0.32;
-    const bayX = 0.55 * sx;
-    const stallH = 0.52;
-    const glassH = bayH - stallH - 0.14;
-    const glassY = stallH + 0.07 + glassH / 2;
-    const bayFrontZ = frontZ + bayD;
-
-    // Projecting timber/brick bay carcass
-    const bayBox = new THREE.Mesh(new THREE.BoxGeometry(bayW, bayH, bayD), mats.creamRender || mats.whitePaint);
-    bayBox.position.set(bayX, bayH / 2, frontZ + bayD / 2);
-    g.add(bayBox);
-
-    // Dark stallriser under the glazing
-    const stall = new THREE.Mesh(new THREE.BoxGeometry(bayW - 0.06, stallH, bayD + 0.02), mats.woodDark);
-    stall.position.set(bayX, stallH / 2, frontZ + bayD / 2 + 0.01);
-    g.add(stall);
-
-    // Multi-pane shop glass (4 vertical × 5 horizontal ≈ 20 panes)
-    const cols = 4;
-    const rows = 5;
-    const glassW = bayW - 0.18;
-    const paneBack = new THREE.Mesh(
-      new THREE.PlaneGeometry(glassW, glassH),
-      mats.windowInteriorBacking || mats.ironDark
-    );
-    paneBack.position.set(bayX, glassY, bayFrontZ - 0.04);
-    g.add(paneBack);
-    const glass = new THREE.Mesh(new THREE.PlaneGeometry(glassW, glassH), mats.windowGlassSash);
-    glass.position.set(bayX, glassY, bayFrontZ - 0.01);
-    g.add(glass);
-
-    const barMat = mats.whitePaint;
-    const barD = 0.045;
-    // Outer frame
-    const frameT = 0.07;
-    for (const [fw, fh, fx, fy] of [
-      [glassW + 0.04, frameT, 0, glassH / 2 - frameT / 2],
-      [glassW + 0.04, frameT, 0, -glassH / 2 + frameT / 2],
-      [frameT, glassH, -glassW / 2 + frameT / 2, 0],
-      [frameT, glassH, glassW / 2 - frameT / 2, 0]
-    ]) {
-      const f = new THREE.Mesh(new THREE.BoxGeometry(fw, fh, barD), barMat);
-      f.position.set(bayX + fx, glassY + fy, bayFrontZ + 0.01);
-      g.add(f);
-    }
-    // Vertical mullions
-    for (let c = 1; c < cols; c++) {
-      const mx = -glassW / 2 + (c / cols) * glassW;
-      const mull = new THREE.Mesh(new THREE.BoxGeometry(0.045, glassH - 0.04, barD), barMat);
-      mull.position.set(bayX + mx, glassY, bayFrontZ + 0.01);
-      g.add(mull);
-    }
-    // Horizontal transoms
-    for (let r = 1; r < rows; r++) {
-      const my = -glassH / 2 + (r / rows) * glassH;
-      const trans = new THREE.Mesh(new THREE.BoxGeometry(glassW - 0.04, 0.04, barD), barMat);
-      trans.position.set(bayX, glassY + my, bayFrontZ + 0.01);
-      g.add(trans);
-    }
-
-    // Dark flat cornice / moulding crowning the shallow bay
-    const cornice = new THREE.Mesh(new THREE.BoxGeometry(bayW + 0.12, 0.12, bayD + 0.14), mats.ironDark);
-    cornice.position.set(bayX, bayH + 0.04, frontZ + bayD / 2 + 0.02);
-    g.add(cornice);
-    const corniceLip = new THREE.Mesh(new THREE.BoxGeometry(bayW + 0.18, 0.05, 0.08), mats.woodDark);
-    corniceLip.position.set(bayX, bayH + 0.10, bayFrontZ + 0.02);
-    g.add(corniceLip);
-
-    // Shop entrance door immediately right of the bay (toward Manager's Residence brick)
-    const doorX = bayX + bayW / 2 + 0.72 * sx;
-    const doorW = 0.92;
-    const doorH = 2.22;
-    const shopDoor = createDoor({
-      w: doorW, h: doorH, mats, hasFanlight: false, hasStep: true, doorMat: mats.woodDark
-    });
-    shopDoor.position.set(doorX, 0, frontZ + 0.02);
-    g.add(shopDoor);
-
-    // Narrow brick quoin strip at the Residence junction (photo: dark brick resumes on the right)
-    const junction = createBrickBox(0.28 * sx, groundH, 0.08, mats, 'brickRed');
-    junction.position.set(w / 2 - 0.18 * sx, groundH / 2, frontZ + 0.04);
-    g.add(junction);
+  // Duke Street photograph: two tall glazed cases, with the entrance
+  // recessed between their glazed returns and small lights above.
+  const shop = new THREE.Group();
+  shop.name = 'Duke Street — Adcock shopfront';
+  const shopX = 2.39, shopW = 5.18;
+  shop.position.set(shopX,0,frontZ);
+  g.add(shop);
+  const timber = mats.woodDark;
+  const enamel = new THREE.MeshStandardMaterial({color:'#302a24',roughness:.64});
+  const shade = new THREE.MeshStandardMaterial({color:'#171612',roughness:1});
+  const glass = new THREE.MeshStandardMaterial({
+    color:'#aec6cd', transparent:true, opacity:.18, metalness:.32, roughness:.14, depthWrite:false
+  });
+  function block(mat,x,y,z,width,height,depth,parent=shop) {
+    const piece = new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),mat);
+    piece.position.set(x,y,z);
+    parent.add(piece);
+    return piece;
   }
-
-  // Arched-top hanging trade sign on the pale wall to the LEFT of the shop bay (archival photo)
-  {
-    const sxSign = -1.85 * sx;
-    const sySign = 2.05;
-    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.04, 0.72), mats.ironDark);
-    arm.position.set(sxSign, sySign, frontZ + 0.38);
-    g.add(arm);
-    const brace = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.28, 0.03), mats.ironDark);
-    brace.position.set(sxSign, sySign - 0.12, frontZ + 0.14);
-    brace.rotation.x = 0.55;
-    g.add(brace);
-
-    // Rectangular board with decorative arched top
-    const boardW = 0.52;
-    const boardH = 0.62;
-    const signShape = new THREE.Shape();
-    const hw = boardW / 2;
-    const hh = boardH / 2;
-    const archY = hh - 0.10;
-    signShape.moveTo(-hw, -hh);
-    signShape.lineTo(hw, -hh);
-    signShape.lineTo(hw, archY);
-    signShape.absarc(0, archY, hw, 0, Math.PI, false);
-    signShape.closePath();
-    const signGeo = new THREE.ExtrudeGeometry(signShape, { depth: 0.05, bevelEnabled: false, curveSegments: 12 });
-    const signMap = mats.createSignTexture(['TRADE', 'STORES'], {
-      w: 512,
-      h: 640,
-      bg: '#d8c9a8',
-      border: '#4a3a28',
-      textColor: '#2c2118',
-      fontMain: 'bold 64px Georgia, serif',
-      fontSub: '600 48px Georgia, serif'
-    });
-    const signMat = new THREE.MeshStandardMaterial({
-      map: signMap,
-      color: '#ffffff',
-      roughness: 0.85,
-      metalness: 0.02
-    });
-    const board = new THREE.Mesh(signGeo, signMat);
-    board.position.set(sxSign, sySign - 0.42, frontZ + 0.55);
-    g.add(board);
+  const paper = new THREE.MeshStandardMaterial({color:'#d8ccb0',roughness:.95});
+  const wares = ['#9e673e','#37504c','#78392a','#d1b579','#576076'].map(color =>
+    new THREE.MeshStandardMaterial({color,roughness:.62}));
+  const bottom = .49, top = 2.82, transom = 2.43, depth = .59;
+  const bayW = (shopW-1.14)/2;
+  block(shade,0,1.50,.077,shopW,2.66,.044);
+  block(mats.stone,0,.192,.45,1.20,.25,.80);
+  const door = createDoor({w:.93,h:2.01,doorMat:timber,mats,hasStep:false});
+  door.traverse(part => { if (part.material === mats.whitePaint) part.material = timber; });
+  door.position.set(0,.317,.105);
+  shop.add(door);
+  // Glazed top half and a divided fanlight over the door.
+  block(shade,0,1.72,.245,.72,.97,.038);
+  block(glass,0,1.72,.27,.72,.97,.012);
+  for (const x of [-.36,0,.36]) block(enamel,x,1.72,.28,.029,.99,.027);
+  for (const y of [1.24,1.72,2.20]) block(enamel,0,y,.28,.74,.035,.027);
+  block(glass,0,2.62,.20,1.09,.38,.012);
+  for (const x of [-.27,0,.27]) block(enamel,x,2.62,.21,.025,.38,.04);
+  for (const side of [-1,1]) {
+    const x = side*(shopW-bayW)/2;
+    const base = block(timber,x,bottom/2,.30,bayW,bottom,.60);
+    base.userData.isSquareCollider = true;
+    block(mats.stone,x,bottom,.34,bayW+.095,.07,.65);
+    block(enamel,x,bottom+.055,.33,bayW+.05,.043,.62);
+    const mid=(top+bottom)/2;
+    block(glass,x,mid,depth,bayW,top-bottom,.009);
+    for (const edge of [-1,1]) {
+      const u=x+edge*bayW/2;
+      block(glass,u,mid,.34,.009,top-bottom,.50);
+      block(timber,u,mid,depth,.087,top-bottom,.09);
+      block(timber,u,mid,.11,.082,top-bottom,.09);
+      block(enamel,u,mid,.346,.035,top-bottom,.03);
+      block(enamel,u,mid,.22,.026,top-bottom,.027);
+    }
+    for (let i=1;i<7;i++) {
+      block(enamel,x+bayW*(i/7-.5),mid,depth,.022,top-bottom,.034);
+    }
+    for (let i=1;i<=4;i++) {
+      const y=bottom+(transom-bottom)*i/4;
+      const barH = i === 4 ? .066 : .026;
+      block(enamel,x,y,depth,bayW,barH,.045);
+      for (const edge of [-1,1]) block(enamel,x+edge*bayW/2,y,.34,.042,barH,.5);
+    }
+    // Recessed stock leaves the glazing bars and reflections in front.
+    for (let row=0;row<4;row++) {
+      const y=bottom+.075+row*.465;
+      block(timber,x,y,.307,bayW-.04,.029,.39);
+      for (let i=0;i<8;i++) {
+        const u=x+(i-3.5)*.223;
+        const k=(i*3+row*7+(side+1)*(row+1))%wares.length;
+        if (row===3 || (row===1 && side>0)) {
+          const h=.20+.032*(k%3);
+          const jar=new THREE.Mesh(new THREE.CylinderGeometry(.068,.071,h,12),wares[k]);
+          jar.position.set(u,y+.015+h/2,.34);
+          shop.add(jar);
+          block(paper,u,y+h*.54,.411,.091,.08,.008);
+          block(mats.woodOak,u,y+h+.027,.34,.118,.03,.118);
+        } else {
+          const h=.13+.047*k;
+          block(wares[k],u,y+.015+h/2,.32,.193,h,.197);
+          block(paper,u,y+h*.57,.421,.146,.063,.008);
+        }
+      }
+    }
   }
+  // Stepped, unlettered fascia and projecting cornice.
+  for (const [y,h,d] of [[2.832,.063,.69],[2.941,.16,.62],[3.04,.05,.74],[3.095,.061,.81]]) {
+    block(timber,0,y,d/2,shopW+d*.28,h,d);
+  }
+  // Arched hanging board on the pale wall. Wording inferred from the
+  // project directory, which lists Adcock as grocer and stationer.
+  const signX = -shopW/2-.52;
+  block(mats.ironDark,signX,2.49,.435,.039,.039,.79);
+  block(mats.ironDark,signX,2.34,.225,.03,.44,.03).rotation.x=.81;
+  const outline = new THREE.Shape();
+  outline.moveTo(-.267,0);
+  outline.lineTo(.267,0);
+  outline.lineTo(.267,.48);
+  outline.quadraticCurveTo(0,.69,-.267,.48);
+  outline.closePath();
+  const board = new THREE.Group();
+  board.rotation.y = -Math.PI/2;
+  board.position.set(signX,1.84,.49);
+  shop.add(board);
+  const surround = new THREE.Mesh(new THREE.ExtrudeGeometry(outline,{depth:.045,bevelEnabled:false}),timber);
+  surround.position.z=-.0225;
+  board.add(surround);
+  const sign = new THREE.MeshStandardMaterial({map:mats.createSignTexture(
+    ['S. ADCOCK','GROCER','STATIONER'],{w:512,h:476,bg:'#eee4cc',border:null,
+      fontMain:'bold 83px Georgia',fontSub:'bold 72px Georgia'})});
+  for (const side of [-1,1]) {
+    const panel = new THREE.Mesh(new THREE.PlaneGeometry(.485,.452),sign);
+    panel.position.set(0,.25,side*.026);
+    if(side<0) panel.rotation.y=Math.PI;
+    board.add(panel);
+    block(mats.ironDark,side*.167,.58,0,.018,.135,.018,board);
+  }
+  // Small framed display cards leaning against the wall and an open crate.
+  for (let i=0;i<5;i++) {
+    const card = new THREE.Group();
+    card.position.set(-4.88+i*.53,.51,.265);
+    card.rotation.x=-.36;
+    card.rotation.z=.026*Math.sin(i*4);
+    shop.add(card);
+    block(timber,0,0,0,.49,.76,.046,card);
+    block(paper,0,0,.025,.439,.706,.01,card);
+    block(wares[i],0,.265,.034,.375,.052,.01,card);
+    for (let line=0;line<7;line++) {
+      block(wares[i],0,.156-line*.061,.035,.29+.05*Math.sin(i+line),.012,.006,card);
+    }
+  }
+  const crateX = shopW/2-.37;
+  for (const side of [-1,1]) {
+    block(mats.woodOak,crateX+side*.36,.29,.98,.044,.36,.43);
+    for (const y of [.183,.378]) block(mats.woodOak,crateX,y,.98+side*.21,.756,.13,.035);
+  }
+  block(timber,crateX,.135,.98,.67,.038,.4);
 
   setShadow(g, true, true);
   return g;
@@ -5907,11 +5956,10 @@ function buildHighStEast439A(w, d, mats) {
   return g;
 }
 
-// 5B-2. HIGH STREET EAST BUILDING 2 (OSM 186237885 — Taller Pale Cream 2.5-Story Georgian Terrace with Twin Dormers & Canvas Awning!)
+// 5B-2. HIGH STREET EAST BUILDING 2 (OSM 186237885 — Paired brick and rendered frontages with twin dormers)
 function buildHighStEast439B(w, d, mats) {
   const g = new THREE.Group();
   const sh = 5.95;
-  const canvasAwningMat = new THREE.MeshStandardMaterial({ color: '#e6dec9', roughness: 0.88, metalness: 0.0 });
 
   const body = new THREE.Mesh(new THREE.BoxGeometry(w, sh, d), mats.creamRender);
   body.position.set(0, sh / 2, 0);
@@ -5952,124 +6000,130 @@ function buildHighStEast439B(w, d, mats) {
     g.add(chim);
   }
 
-  // 1st-floor tall vertical Georgian sashes across all bays
-  for (const wx of [-4.0, -1.4, 1.3, 4.0]) {
-    const uw = createWindow({ w: 1.16, h: 1.62, style: 'sash', mats });
-    uw.position.set(wx, 4.35, d / 2 + 0.02);
-    g.add(uw);
+  // The photograph shows a brick frontage and a lighter draper's shop
+  // sharing one roof. All depths below are relative to the street wall.
+  const front = new THREE.Group();
+  front.position.z = d/2;
+  g.add(front);
+  const white = mats.whitePaint, dark = mats.woodDark, iron = mats.ironDark;
+  const cream = new THREE.MeshStandardMaterial({color:'#e4d7bb',roughness:.94});
+  const shadow = new THREE.MeshStandardMaterial({color:'#221e1b'});
+  const glass = mats.windowGlassPlain.clone();
+  glass.opacity = .29;
+  glass.emissiveIntensity = .03;
+  function place(mesh,x,y,z) {
+    mesh.position.set(x,y,z);
+    front.add(mesh);
+    return mesh;
+  }
+  function box(mat,x,y,z,width,height,depth) {
+    return place(new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),mat),x,y,z);
+  }
+  function panel(mat,x,y,z,width,height) {
+    return place(new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat),x,y,z);
+  }
+  const seam = .30;
+  const leftW = w/2 + seam, rightW = w/2 - seam;
+  const left = seam-leftW/2, right = seam+rightW/2;
+  place(createBrickBox(leftW,sh,.13,mats,'brickWarm'),left,sh/2,.033);
+  box(cream,right,sh/2,.018,rightW,sh,.07);
+  for (const [x,width] of [[left,leftW],[right,rightW]]) {
+    box(mats.stone,x,5.69,.11,width,.082,.17);
+    box(iron,x,5.78,.20,width,.092,.13);
+  }
+  box(iron,seam,2.91,.14,.078,5.75,.083);
+  for (const y of [.45,2.54,4.92]) box(iron,seam,y,.14,.118,.036,.12);
+
+  // Tall sashes with slender rails. The lower sash on the brick side
+  // has bars in the bottom half only.
+  function sash(x,y,width,height,z,lowerOnly=false) {
+    box(shadow,x,y,z,width+.09,height+.10,.044);
+    const backing = panel(mats.windowCurtainBacking,x,y,z+.024,width,height);
+    backing.userData.isWindowBacking = true;
+    panel(glass,x,y,z+.032,width,height);
+    for (const side of [-1,1]) {
+      box(white,x+side*width/2,y,z+.062,.052,height,.065);
+      box(white,x,y+side*height/2,z+.062,width+.06,.052,.065);
+      box(white,x+side*width/6,y-(lowerOnly?height/4:0),z+.056,.019,lowerOnly?height/2:height,.026);
+    }
+    box(white,x,y,z+.075,width,.054,.056);
+    box(mats.stone,x,y-height/2-.074,z+.08,width+.22,.093,.19);
+  }
+  for (const x of [-4.08,-1.24,1.46,4.29]) {
+    const brick = x < seam;
+    sash(x,4.34,brick?1.03:.91,1.60,brick ? .124 : .08);
+    if (brick) place(createBrickBox(1.25,.17,.12,mats,'brickSilverGrey'),x,5.27,.085);
   }
 
-  // Diagonal decorative flagpole bracket on the left Georgian bay (clearly visible in photo!)
-  const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.028, 2.25, 6), mats.woodOak);
-  pole.position.set(-2.65, 3.65, d / 2 + 0.72);
-  pole.rotation.set(0.62, 0, -0.45);
-  g.add(pole);
-
-  // Left Georgian ground-floor shopfront: flat cornice fascia + sash windows flanking central recessed door!
-  const lFascia = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.24, 0.18), mats.stone);
-  lFascia.position.set(-2.85, 2.75, d / 2 + 0.08);
-  g.add(lFascia);
-  for (const wx of [-4.25, -1.45]) {
-    const gw = createWindow({ w: 1.56, h: 1.68, style: 'sash', lights: 3, mats, hasArchLintel: false });
-    gw.position.set(wx, 1.55, d / 2 + 0.03);
-    g.add(gw);
-  }
-  const gDoor = createDoor({ w: 1.02, h: 2.35, mats, doorMat: mats.woodDark });
-  gDoor.position.set(-2.85, 0, d / 2 + 0.03);
-  g.add(gDoor);
-
-  // Right Edwardian shopfront with BOLD EXTENDED CREAM CANVAS SUN-AWNING stretching out over the pavement!
-  const shopX = 2.65;
-  const bayWin = createWindow({ w: 2.95, h: 1.80, style: 'sash', lights: 4, mats, hasArchLintel: false });
-  bayWin.position.set(shopX - 0.78, 1.62, d / 2 + 0.12);
-  g.add(bayWin);
-  const shopDoor = createDoor({ w: 1.08, h: 2.32, mats, doorMat: mats.woodDark });
-  shopDoor.position.set(shopX + 1.85, 0, d / 2 + 0.03);
-  g.add(shopDoor);
-
-  const awW = 5.10, awLen = 2.35;
-  const awning = new THREE.Mesh(new THREE.BoxGeometry(awW, 0.07, awLen), canvasAwningMat);
-  awning.position.set(shopX, 2.52, d / 2 + awLen * 0.44);
-  awning.rotation.x = 0.56;
-  g.add(awning);
-  for (const armX of [-awW / 2 + 0.18, awW / 2 - 0.18]) {
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.02, 2.05, 6), mats.ironDark);
-    arm.position.set(shopX + armX, 1.98, d / 2 + 0.88);
-    arm.rotation.x = 1.18;
-    g.add(arm);
-  }
-
-  setShadow(g, true, true);
-  return g;
-}
-
-// 5C. HIGH STREET EAST BUILDING 3 (OSM 186237897 — The George & Dragon, 74 High St: ivy-draped red-brick coaching inn, hanging sign & awning!)
-function buildHighStEast436(w, d, mats) {
-  const g = new THREE.Group();
-  const h = 5.25;
-  const canvasAwningMat = new THREE.MeshStandardMaterial({ color: '#e6dec9', roughness: 0.88, metalness: 0.0 });
-
-  const body = createBrickBox(w, h, d, mats, 'brickRed');
-  body.position.y = h / 2;
-  body.userData.isSquareCollider = true;
-  g.add(body);
-
-  const roof = createGableRoof({
-    width: d, length: w, pitchHeight: 2.85,
-    overhangX: 0.24, overhangZ: 0.08,
-    mats, roofSet: 'clayTile', gableBrickType: 'brickRed'
-  });
-  roof.rotation.y = Math.PI / 2;
-  roof.position.y = h;
-  g.add(roof);
-
-  // Rhythmic brick chimney stacks receding down the terrace roofline
-  for (const cx of [-w * 0.34, -w * 0.04, w * 0.30]) {
-    const chim = createChimneyStack({ w: 0.96, d: 0.68, h: 2.15, pots: 2, mats });
-    chim.position.set(cx, h + 2.05, -0.15);
-    g.add(chim);
-  }
-
-  // Multi-pane upper & ground coaching-inn / shop windows
-  const bays = 5;
-  for (let i = 0; i < bays; i++) {
-    const wx = -w / 2 + ((i + 0.5) / bays) * w;
-    const uw = createWindow({ w: 1.12, h: 1.38, style: 'sash', mats });
-    uw.position.set(wx, 3.78, d / 2 + 0.02);
-    g.add(uw);
-    if (i === 1 || i === 3) {
-      const door = createDoor({ w: 1.02, h: 2.18, mats, doorMat: mats.woodDark });
-      door.position.set(wx, 0, d / 2 + 0.03);
-      g.add(door);
-    } else {
-      const gw = createWindow({ w: 1.48, h: 1.42, style: 'sash', lights: 2, mats });
-      gw.position.set(wx, 1.52, d / 2 + 0.02);
-      g.add(gw);
+  // Painted joinery with glazed returns and a projecting stone sill.
+  function display(x,width,bottom,top,depth,cols,rows,trim) {
+    const mid = (top+bottom)/2, height = top-bottom;
+    box(shadow,x,mid,.13,width,height,.04);
+    const plinth = x < seam
+      ? createBrickBox(width,bottom,depth,mats,'brickWarm')
+      : new THREE.Mesh(new THREE.BoxGeometry(width,bottom,depth),mats.creamRender);
+    place(plinth,x,bottom/2,depth/2).userData.isSquareCollider = true;
+    box(mats.stone,x,bottom,depth/2,width+.16,.106,depth+.16);
+    panel(glass,x,mid,depth,width,height);
+    for (let i=0;i<=cols;i++) {
+      const edge = i===0 || i===cols;
+      box(white,x+width*(i/cols-.5),mid,depth+.018,edge ? .09 : .057,height,.081);
+    }
+    for (const side of [-1,1]) {
+      const edge = x+side*width/2;
+      panel(glass,edge,mid,(depth+.14)/2,depth-.14,height).rotation.y = side*Math.PI/2;
+      box(trim,edge,mid,.155,.12,height,.12);
+    }
+    for (let i=0;i<=rows;i++) {
+      const y = bottom+height*i/rows;
+      box(white,x,y,depth+.02,width,.052,.07);
+      for (const side of [-1,1]) box(white,x+side*width/2,y,depth/2,.048,.052,depth);
     }
   }
+  display(-4.38,1.67,.55,2.57,.36,3,2,mats.stone);
+  sash(-1.26,1.56,1.55,1.88,.136,true);
+  const doorX = -2.89;
+  place(createDoor({w:.94,h:1.96,mats,doorMat:dark,hasStep:false}),doorX,.22,.108);
+  box(mats.stone,doorX,.145,.32,1.23,.15,.64);
+  box(shadow,doorX,2.405,.153,1.03,.31,.07);
+  panel(glass,doorX,2.405,.195,.94,.29);
+  for (const [y,h,depth] of [[2.65,.18,.46],[2.77,.072,.54],[2.84,.068,.60]]) {
+    box(mats.stone,left,y,depth/2,leftW-.09,h,depth);
+  }
+  box(iron,left,3.17,.154,.112,.29,.11);
+  const pole = place(new THREE.Mesh(new THREE.CylinderGeometry(.014,.022,2.08,8),mats.woodOak),left,3.17,.18);
+  const direction = new THREE.Vector3(.48,.73,.65).normalize();
+  pole.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);
+  pole.position.addScaledVector(direction,1.04);
 
-  // Lush climbing creeper/ivy draping over the left-middle frontage (clearly visible in High St photo!)
-  g.add(createIvyCluster([
-    [-w * 0.36, 2.4, d / 2 + 0.16, 1.25],
-    [-w * 0.28, 3.8, d / 2 + 0.16, 1.30],
-    [-w * 0.19, 3.1, d / 2 + 0.16, 1.30],
-    [-w * 0.11, 2.2, d / 2 + 0.16, 1.20],
-    [-w * 0.04, 3.6, d / 2 + 0.16, 1.20]
-  ], mats, 0.36, 436));
-
-  // Projecting hanging tavern sign ("George & Dragon") & 2nd extended cream canvas sun-awning further down High Street!
-  const signArm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 1.15), mats.ironDark);
-  signArm.position.set(w * 0.10, 4.35, d / 2 + 0.56);
-  g.add(signArm);
-  const hangBoard = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.78, 0.72), mats.signHangingInn);
-  hangBoard.position.set(w * 0.10, 3.88, d / 2 + 0.75);
-  g.add(hangBoard);
-
-  const aw2 = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.07, 2.10), canvasAwningMat);
-  aw2.position.set(w * 0.30, 2.45, d / 2 + 0.92);
-  aw2.rotation.x = 0.54;
-  g.add(aw2);
-
+  // Raised draper's entrance alongside the inn. The fascia wording is
+  // inferred from the directory listing for Maria Jones.
+  display(2.03,2.76,.89,2.76,.61,4,3,dark);
+  const cloth = ['#745047','#53665e','#bfa989','#465060'].map(color =>
+    new THREE.MeshStandardMaterial({color,roughness:.95}));
+  for (let i=0;i<12;i++) {
+    const height = .65+.17*Math.sin(i*2.1);
+    const roll = place(new THREE.Mesh(new THREE.CylinderGeometry(.086,.086,height,14),cloth[i%4]),
+      .87+i*.208,.946+height/2,.34);
+    roll.rotation.z = .08;
+  }
+  box(dark,2.03,2.91,.34,3.16,.31,.68);
+  const name = new THREE.MeshStandardMaterial({map:mats.createSignTexture(['M.  J O N E S'],{
+    w:1024,h:112,bg:'#29221c',textColor:'#e4c28a',border:null,fontMain:'bold 78px Georgia, serif'
+  })});
+  panel(name,2.03,2.91,.683,2.97,.30);
+  for (const [x,y,width,depth] of [[2.03,3.10,3.31,.79],[4.50,3.18,1.75,.54]]) {
+    box(dark,x,y,depth/2,width,.10,depth);
+    box(iron,x,y+.063,depth/2,width+.06,.035,depth+.045);
+  }
+  place(createDoor({w:1.08,h:2.12,mats,doorMat:dark,hasStep:false}),4.50,.79,.07);
+  box(mats.stone,4.50,3.046,.15,1.51,.14,.29);
+  for (let i=0;i<4;i++) {
+    const depth = 1.25-i*.28;
+    box(mats.stone,4.50,.225+i*.145,depth/2,1.74-i*.085,.26,depth);
+  }
+  const cycle = place(roadster(mats),-.52,.151,.54);
+  cycle.rotation.x = -.23;
   setShadow(g, true, true);
   return g;
 }
@@ -8235,6 +8289,26 @@ export function buildMalthouseAndSquare(mats, colliders) {
   // A repeat covers 14 rows on the fallback map, or 8 on the scan at 1.75x.
   const pavementRepeat = 14 * 0.16;
   const gutterRepeat = 1.28; // smaller granite/flint stone setts (~9-10cm) laid cleanly along the 40cm dished gutter!
+  // Fade to the actual terrain below the street. Use one longitudinal
+  // coordinate for the road crown, gutter, kerb faces and paving.
+  function fadeHighStreet(mesh) {
+    const pos = mesh.geometry.attributes.position;
+    const colors = new Uint8Array(pos.count * 4).fill(255);
+    for (let i = 0; i < pos.count; i++) {
+      const remaining = highStreetLength - highStreetRun(pos.getX(i), pos.getZ(i));
+      colors[i*4 + 3] = Math.round(255 * THREE.MathUtils.smoothstep(remaining, 0, 35));
+    }
+    mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true));
+    // MeshStandardMaterial.clone resets custom shader defines, including
+    // the granite strip, loose-stone margins and individual door crossings.
+    const source = mesh.material;
+    mesh.material = source.clone();
+    mesh.material.defines = { ...source.defines };
+    mesh.material.vertexColors = true;
+    // Keep these surfaces in the opaque pass. The post-rain reflection
+    // pass needs output alpha for wetness, so fade coverage before shading.
+    mesh.material.alphaHash = true;
+  }
   const allKerbSegs = [];
   const createCurvedPavementRibbon = (ribbon) => {
     const H_curb = 0.10;
@@ -8354,11 +8428,11 @@ export function buildMalthouseAndSquare(mats, colliders) {
         addRow(i, end, turn * Math.PI / (2 * steps));
       }
     };
-    addReturn(first, 0);
+    if (first > 0) addReturn(first, 0);
     const firstStraight = rows.length;
     for (let i = first; i <= last; i++) addRow(i);
     const lastStraight = rows.length - 1;
-    addReturn(last, n - 1);
+    if (last < n - 1) addReturn(last, n - 1);
     // Anchor the joints to the original straight run, then continue them
     // around both curves by the distance travelled along the outer edge.
     const startOffset = rows[firstStraight].run - curbS[first];
@@ -8373,6 +8447,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const topPos = [];
     const topUvs = [];
     const topIdx = [];
+    // Keep the Market Square loose-stone margins registered to the old
+    // start of the west terrace even as the pavement grows down High Street.
+    const runOrigin = ribbon.name === 'HighStW_to_SouthSquare_to_TownFarm' ? ctrlS[1] : 0;
     const strips = Math.ceil((Math.max(...widthsHere) - kerbWidth) / 0.45);
     for (let k = 0; k < rows.length; k++) {
       const row = rows[k], prev = rows[k - 1];
@@ -8387,7 +8464,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
         const r = (radius - kerbWidth) * t;
         // Project onto the uncut path to keep the setts at their normal
         // size as the curved kerb cuts across the rows.
-        const s = (arcS[i] + curbS[i]) * 0.5 + advance * r / radius;
+        const s = (arcS[i] + curbS[i]) * 0.5 - runOrigin + advance * r / radius;
         const d = THREE.MathUtils.lerp(widthsHere[i], row.width * (1 - across), r / radius) - kerbWidth;
         const stagger = 0.057 * Math.sin(0.86 * s + 2.48 * d) + 0.031 * Math.sin(1.49 * s - 1.62 * d);
         const drift = 0.018 * Math.sin(1.85 * s + 0.71 * d) * Math.min(1, d);
@@ -8662,6 +8739,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
   const ribbonGroups = new Map();
   for (const ribbon of PAVEMENT_RIBBONS) {
     const ribGroup = createCurvedPavementRibbon(ribbon);
+    if (ribbon.startReturn === 0 || ribbon.endReturn === 0) {
+      ribGroup.children.forEach(fadeHighStreet);
+    }
     gutterByRibbon.set(ribbon.name, ribGroup.userData.outerGutterPts);
     ribbonGroups.set(ribbon.name, ribGroup);
     root.add(ribGroup);
@@ -8844,7 +8924,6 @@ export function buildMalthouseAndSquare(mats, colliders) {
       ...(gutterByRibbon.get('ChurchStS_Cottages_to_VineHouse') || []).slice().reverse(),
       ...townFarmGutterOuterPts.slice().reverse(),
       ...(gutterByRibbon.get('HighStW_to_SouthSquare_to_TownFarm') || []).slice().reverse(),
-      [35.2, 52.0], [54.1, 40.8],
       ...(gutterByRibbon.get('LionArchSouth_to_HighStE') || []).slice().reverse(),
       ...(gutterByRibbon.get('DukeStE_to_LionArchNorth') || []).slice().reverse(),
       [-2.3, -98.0]
@@ -8880,7 +8959,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const isMainOpenEndCap = (a, b) => (
       (a[0] < -105 && b[0] < -105) ||                             // Church St far west limit
       (a[1] < -90 && b[1] < -90) ||                               // Duke St far north limit
-      (a[0] > 30 && a[1] > 38 && b[0] > 30 && b[1] > 38)          // High St far SE limit
+      (highStreetRun(...a) > highStreetLength - .05 && highStreetRun(...b) > highStreetLength - .05)          // High St far SE limit
     );
     const mainBoundarySegs = [];
     for (let i = 0; i < mainRoadWorldLoop.length; i++) {
@@ -8936,6 +9015,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       1.0
     );
     const mainRoadMesh = new THREE.Mesh(mainRoadGeo, roadMat);
+    fadeHighStreet(mainRoadMesh);
     mainRoadMesh.receiveShadow = true;
     root.add(mainRoadMesh);
 
@@ -9270,7 +9350,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       : hs.label === '439B'
         ? buildHighStEast439B(hs.w, hs.d, mats)
         : hs.label === '436'
-          ? buildHighStEast436(hs.w, hs.d, mats)
+          ? buildGeorgeDragon(hs, mats, createFlowerWindowBox)
           : buildTownhouse({
               w: hs.w, d: hs.d, h: hs.h, pitchH: 2.7,
               brickType: hs.brickType, roofSet: 'clayTile',
@@ -9459,7 +9539,6 @@ export function buildMalthouseAndSquare(mats, colliders) {
     // Commercial Hotel — pavement in front of the ground-floor window immediately right of the main doorway
     { swIdx: 0, along: 0.33, inset: 0.36 },
     { swIdx: 8, along: -0.40, inset: 0.38 },  // Steep-roofed cottage right of Lion Arch — on the LEFT of the building near Lion Arch pier!
-    { swIdx: 9, along: 0.12, inset: 0.36 },   // High Street East #1 (439A) pavement
     { swIdx: 22, along: -0.38, inset: 0.36 }, // South Market Square NE corner (Princes Fish & Chips) turning into High St
     { worldPos: [-31.08, 25.92] }             // South Market Square SW corner (Town Farm) — 0.51m inside the curved Church St South curb
   ];

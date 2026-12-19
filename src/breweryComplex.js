@@ -1993,51 +1993,323 @@ export function buildBreweryComplex(mats, colliders) {
     root.add(ch);
   }
 
-  // (c) LOFTY 4-STORIED BREWHOUSE TOWER ("BREWHOUSE WITH ARCHES UNDER" — exact 1899 Plan trapezoid!)
+  // (c) LOFTY 4-STORIED BREWHOUSE TOWER ("BREWHOUSE WITH ARCHES UNDER" — exact 1899 Plan trapezoid with REAL open arches & walkable vaulted interior!)
   {
     const bp = P.brewhouse.pts;
     const h = P.brewhouse.h;
+    const archZoneH = 3.70; // Ground-floor open vaulted undercroft height (upper 3 storeys sit on y = 3.70 .. 10.6m!)
     const [cx, cz] = polyCentroid(bp);
-    const bhBaseY = brewPolyGround(bp).baseY;
+    const bhGround = brewPolyGround(bp);
+    const bhBaseY = bhGround.baseY;
+    const bhSkirt = bhGround.skirtDepth;
 
-    root.add(buildQuadRangeBlock({
-      pts: bp, height: h, pitchH: 2.9,
-      roofSet: 'slateTile', brickType: 'brickBrewery', yardEdgeIdx: 2,
-      floors: 4, firstWindowFloor: 1, windowStyle: 'diamond', windowLights: 2, hasDoors: false, groundFn: brewGroundY, mats, label: 'c: 4-Story Brewhouse Tower'
+    const bhGroup = new THREE.Group();
+    bhGroup.position.y = bhBaseY;
+    root.add(bhGroup);
+
+    // 1. Upper 3 solid brick storeys (y = 3.70 .. 10.6m) + pitched slate roof + upper diamond windows (floors 1–3)
+    const upperPrism = createPolygonPrism(bp, h - archZoneH, mats, 'brickBrewery', 0.015);
+    upperPrism.position.y = archZoneH;
+    bhGroup.add(upperPrism);
+    bhGroup.add(createQuadGableRoof({
+      pA0: bp[0], pA1: bp[3],
+      pB0: bp[1], pB1: bp[2],
+      yBase: h,
+      pitchH: 2.9,
+      overhangEave: 0.22,
+      overhangGable: 0.02,
+      roofSet: 'slateTile',
+      gableBrickType: 'brickBrewery',
+      mats
     }));
+    decoratePolygonEdge(bhGroup, bp[2], bp[3], {
+      height: h, floors: 4, windowStyle: 'diamond', windowLights: 2, hasDoors: false, mats,
+      groundFn: brewGroundY, surfaceHeight: yardPavingHeight, firstWindowFloor: 1
+    });
 
-    const bhExt = new THREE.Group();
-    bhExt.position.y = bhBaseY;
-    root.add(bhExt);
+    // 2. Ground-floor solid enclosing walls on Back (p0->p1), West/Copper-Room (p1->p2) & East/Engine-Room (p3->p0)
+    const wallThick = 0.48;
+    const insetWallPts = (pa, pb) => {
+      const dx = pb[0] - pa[0], dz = pb[1] - pa[1];
+      const len = Math.hypot(dx, dz) || 1;
+      // Inward normal for CW polygon in XZ: (-dz/len, +dx/len)
+      const inx = -dz / len * (wallThick * 0.5);
+      const inz =  dx / len * (wallThick * 0.5);
+      return [[pa[0] + inx, pa[1] + inz], [pb[0] + inx, pb[1] + inz]];
+    };
+    for (const [pa, pb] of [[bp[0], bp[1]], [bp[1], bp[2]], [bp[3], bp[0]]]) {
+      const [wa, wb] = insetWallPts(pa, pb);
+      bhGroup.add(createWallSegment(wa, wb, archZoneH, wallThick, mats, 'brickBrewery', false, 'isBreweryCollider', 0, bhSkirt));
+    }
 
-    // Ground-floor brick arches ("BREWHOUSE WITH ARCHES UNDER") aligned flush on exact yard face p2 -> p3!
+    // 3. REAL OPEN TWIN-ARCH FRONT BRICK ARCADE WALL along yard face (bp[2] -> bp[3]) + WALKABLE VAULTED BREWERY UNDERCROFT!
     const y0 = bp[2], y1 = bp[3];
     const ydx = y1[0] - y0[0], ydz = y1[1] - y0[1];
     const ylen = Math.hypot(ydx, ydz);
-    const ynx = ydz / ylen, ynz = -ydx / ylen;
+    const ynx = ydz / ylen, ynz = -ydx / ylen; // Outward unit normal into Brewery Yard
     const yRotY = Math.atan2(ynx, ynz);
+    const yMidX = (y0[0] + y1[0]) / 2;
+    const yMidZ = (y0[1] + y1[1]) / 2;
 
-    for (const t of [0.27, 0.73]) {
-      const ax = y0[0] + ydx * t + ynx * 0.04;
-      const az = y0[1] + ydz * t + ynz * 0.04;
-      const archG = new THREE.Group();
-      archG.position.set(ax, 0, az);
-      archG.rotation.y = yRotY;
+    const arcadeGroup = new THREE.Group();
+    arcadeGroup.position.set(yMidX, 0, yMidZ);
+    arcadeGroup.rotation.y = yRotY;
+    bhGroup.add(arcadeGroup);
 
-      const archRecess = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.50, 0.14), mats.ironDark);
-      archRecess.position.y = 1.25;
-      archG.add(archRecess);
-      const archRing = new THREE.Mesh(new THREE.TorusGeometry(0.98, 0.13, 8, 16, Math.PI), mats.brickWarm);
-      archRing.position.set(0, 2.34, 0.03);
-      archG.add(archRing);
-      const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.22), mats.stone);
-      keystone.position.set(0, 3.36, 0.05);
-      archG.add(keystone);
-      fitYardSteps(archG, 1.95, bhBaseY, brewGroundY, yardPavingHeight, mats);
-      bhExt.add(archG);
+    const wallD = 0.54;
+    const halfLen = ylen / 2;
+    const archHalfW = 1.02; // 2.04m clear arch opening width
+    const springH = 1.98;   // Semicircular arch crown at 3.00m, keystone top at 3.26m -> clean brick courses below 1st-floor sill!
+    const archCenterOffset = 0.23 * ylen; // Exact match to t = 0.27 (+offset) and t = 0.73 (-offset)!
+    const footY = -bhSkirt;
+    const floorTopY = 0.14; // Raised cleanly above sloped yard terrain so zero wet exterior puddles bleed through!
+
+    // Extruded solid brick facade wall with TWO true semicircular open arch cutouts!
+    const arcadeShape = new THREE.Shape();
+    arcadeShape.moveTo(-halfLen, footY);
+    arcadeShape.lineTo(-halfLen, archZoneH);
+    arcadeShape.lineTo( halfLen, archZoneH);
+    arcadeShape.lineTo( halfLen, footY);
+    // Right pier base -> Right arch (+archCenterOffset)
+    arcadeShape.lineTo( archCenterOffset + archHalfW, footY);
+    arcadeShape.lineTo( archCenterOffset + archHalfW, springH);
+    arcadeShape.absarc( archCenterOffset, springH, archHalfW, 0, Math.PI, false);
+    arcadeShape.lineTo( archCenterOffset - archHalfW, footY);
+    // Center pier base -> Left arch (-archCenterOffset)
+    arcadeShape.lineTo(-archCenterOffset + archHalfW, footY);
+    arcadeShape.lineTo(-archCenterOffset + archHalfW, springH);
+    arcadeShape.absarc(-archCenterOffset, springH, archHalfW, 0, Math.PI, false);
+    arcadeShape.lineTo(-archCenterOffset - archHalfW, footY);
+    arcadeShape.closePath();
+
+    const arcadeGeo = new THREE.ExtrudeGeometry(arcadeShape, {
+      depth: wallD, bevelEnabled: false, curveSegments: 24
+    });
+    arcadeGeo.translate(0, 0, -wallD);
+    const arcadeBrickMat = mats.makeTiledMat(mats.sets.brickBrewery, 0.52, 0.52, 0.90, 0.032);
+    const arcadeMesh = new THREE.Mesh(arcadeGeo, arcadeBrickMat);
+    arcadeMesh.castShadow = true;
+    arcadeMesh.receiveShadow = true;
+    arcadeGroup.add(arcadeMesh);
+
+    // Individual colliders ONLY on the 3 solid brick piers so BOTH open archways are 100% walkable!
+    const pierSpans = [
+      [-halfLen, -archCenterOffset - archHalfW],
+      [-archCenterOffset + archHalfW, archCenterOffset - archHalfW],
+      [ archCenterOffset + archHalfW, halfLen]
+    ];
+    for (const [px0, px1] of pierSpans) {
+      const pw = Math.max(0.2, px1 - px0);
+      const col = new THREE.Mesh(new THREE.BoxGeometry(pw, archZoneH, wallD + 0.06), mats.brickBrewery);
+      col.visible = false;
+      col.position.set((px0 + px1) / 2, archZoneH / 2, -wallD / 2);
+      col.userData.isBreweryCollider = true;
+      arcadeGroup.add(col);
     }
 
-    // Painted weathered cream symmetrical 4-corner scalloped signboard on Market-Square-facing gable wall (p1 -> p2)!
+    // Gauged warm-brick arch rings, limestone impost springer blocks, keystones & stone steps on BOTH open arches!
+    const archRingShape = new THREE.Shape();
+    archRingShape.absarc(0, 0, archHalfW + 0.24, 0, Math.PI, false);
+    archRingShape.absarc(0, 0, archHalfW - 0.01, Math.PI, 0, true);
+    archRingShape.closePath();
+    const archRingGeo = new THREE.ExtrudeGeometry(archRingShape, {
+      depth: 0.08, bevelEnabled: false, curveSegments: 24
+    });
+    const warmRingMat = mats.makeTiledMat(mats.sets.brickWarm, 0.65, 0.65, 0.88, 0.03);
+
+    for (const axLocal of [-archCenterOffset, archCenterOffset]) {
+      const ringMesh = new THREE.Mesh(archRingGeo, warmRingMat);
+      ringMesh.position.set(axLocal, springH, -0.02);
+      ringMesh.castShadow = true;
+      arcadeGroup.add(ringMesh);
+
+      // Limestone keystone at arch crown (cleanly clear of 1st-floor window sill!)
+      const keystone = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.30, 0.16), mats.stone);
+      keystone.position.set(axLocal, springH + archHalfW + 0.10, 0.02);
+      arcadeGroup.add(keystone);
+
+      // Limestone impost springer blocks on both jambs
+      for (const side of [-1, 1]) {
+        const impost = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.14, wallD + 0.10), mats.stone);
+        impost.position.set(axLocal + side * (archHalfW + 0.12), springH - 0.04, -wallD / 2 + 0.02);
+        arcadeGroup.add(impost);
+      }
+
+      // Recessed stone threshold sill flush with raised dry interior flagstone floor
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(archHalfW * 2 + 0.08, 0.20, wallD + 0.12), mats.stone);
+      sill.position.set(axLocal, floorTopY - 0.10, -wallD / 2);
+      sill.receiveShadow = true;
+      arcadeGroup.add(sill);
+
+      const stepAnchor = new THREE.Group();
+      const tStep = 0.5 - axLocal / ylen;
+      stepAnchor.position.set(y0[0] + ydx * tStep + ynx * 0.04, 0, y0[1] + ydz * tStep + ynz * 0.04);
+      stepAnchor.rotation.y = yRotY;
+      fitYardSteps(stepAnchor, archHalfW * 2 - 0.06, bhBaseY, brewGroundY, yardPavingHeight, mats);
+      bhGroup.add(stepAnchor);
+    }
+
+    // 4. VAULTED VICTORIAN BREWERY UNDERCROFT INTERIOR (visible & walkable straight through both open arches!)
+    {
+      const intD = 5.55; // Interior depth from front wall (z = -0.54) to back brick wall (z = -5.85)
+      const intW = ylen - wallThick * 2 + 0.12;
+      const intCenterZ = -wallD - (intD - wallD) / 2;
+
+      // Terrain-draped dry sheltered worn flagstone interior floor (always >= localTerrain + 0.07m so zero outdoor puddles bleed inside!)
+      const intLocalY = (lx, lz) => {
+        const wx = yMidX + lx * Math.cos(yRotY) + lz * Math.sin(yRotY);
+        const wz = yMidZ - lx * Math.sin(yRotY) + lz * Math.cos(yRotY);
+        return Math.max(floorTopY, (brewGroundY(wx, wz) - bhBaseY) + 0.07);
+      };
+      const floorGeo = new THREE.PlaneGeometry(intW + 0.5, intD + 0.4, 8, 8);
+      floorGeo.rotateX(-Math.PI / 2);
+      const fPos = floorGeo.attributes.position;
+      for (let i = 0; i < fPos.count; i++) {
+        const lx = fPos.getX(i);
+        const lz = fPos.getZ(i) - intD / 2 - 0.15;
+        fPos.setY(i, intLocalY(lx, lz));
+      }
+      floorGeo.computeVertexNormals();
+      const floorMat = mats.makeTiledMat(mats.sets.flagstone, 2.2, 2.2, 0.84, 0.04).clone();
+      floorMat.color = new THREE.Color('#b8ae9c');
+      floorMat.defines = { ...(floorMat.defines || {}), SITE_SHELTERED: 1 };
+      const intFloor = new THREE.Mesh(floorGeo, floorMat);
+      intFloor.position.set(0, 0, -intD / 2 - 0.15);
+      intFloor.receiveShadow = true;
+      arcadeGroup.add(intFloor);
+
+      const drainGrate = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.018, intD - 1.2), mats.ironDark);
+      drainGrate.position.set(0, intLocalY(0, intCenterZ) + 0.01, intCenterZ);
+      arcadeGroup.add(drainGrate);
+
+      // Aged limewashed lower interior brick lining (classic Victorian brewery hygiene & natural interior bounce!)
+      const limeBrickMat = mats.makeTiledMat(mats.sets.brickBrewery, 2.4, 1.4, 0.94, 0.028).clone();
+      limeBrickMat.color = new THREE.Color('#d8cfc0');
+      const backIntWall = new THREE.Mesh(new THREE.PlaneGeometry(intW + 0.1, archZoneH), limeBrickMat);
+      backIntWall.position.set(0, archZoneH / 2, -intD + 0.04);
+      backIntWall.receiveShadow = true;
+      arcadeGroup.add(backIntWall);
+
+      for (const side of [-1, 1]) {
+        const sideIntWall = new THREE.Mesh(new THREE.PlaneGeometry(intD, archZoneH), limeBrickMat);
+        sideIntWall.position.set(side * (intW / 2 - 0.04), archZoneH / 2, -intD / 2);
+        sideIntWall.rotation.y = -side * Math.PI / 2;
+        sideIntWall.receiveShadow = true;
+        arcadeGroup.add(sideIntWall);
+      }
+
+      // Solid timber-beamed & brick-soffit undercroft ceiling (y = 3.55 .. 3.70m)
+      const soffit = new THREE.Mesh(new THREE.PlaneGeometry(intW + 0.4, intD + 0.3), mats.brickBrewery);
+      soffit.rotation.x = Math.PI / 2;
+      soffit.position.set(0, archZoneH - 0.04, -intD / 2);
+      arcadeGroup.add(soffit);
+
+      for (let bx = -2.4; bx <= 2.45; bx += 1.2) {
+        const joist = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, intD - 0.1), mats.woodDark);
+        joist.position.set(bx, archZoneH - 0.17, -intD / 2);
+        arcadeGroup.add(joist);
+      }
+      const crossGirder = new THREE.Mesh(new THREE.BoxGeometry(intW + 0.1, 0.28, 0.28), mats.woodDark);
+      crossGirder.position.set(0, archZoneH - 0.22, -3.1);
+      arcadeGroup.add(crossGirder);
+
+      // Warm interior Victorian bulkhead gas lamp illuminating the vaulted undercroft so details shine from the yard!
+      const intLampShade = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.14, 12), mats.ironDark);
+      intLampShade.position.set(0, 3.05, -2.6);
+      arcadeGroup.add(intLampShade);
+      const intBulb = new THREE.Mesh(
+        new THREE.SphereGeometry(0.085, 10, 8),
+        new THREE.MeshBasicMaterial({ color: '#ffdf9e' })
+      );
+      intBulb.position.set(0, 2.96, -2.6);
+      arcadeGroup.add(intBulb);
+      const intLight = new THREE.PointLight(0xffcb82, 5.5, 11.5, 1.5);
+      intLight.position.set(0, 2.85, -2.45);
+      arcadeGroup.add(intLight);
+
+      // Burnished brewing copper material for the Victorian Lawrence wort refrigerator & racking pipes
+      const burnishedCopper = new THREE.MeshStandardMaterial({
+        color: '#c8723e', roughness: 0.30, metalness: 0.85
+      });
+
+      // --- WEST BAY (x = +archCenterOffset, right-hand arch viewed from yard): Oak Ale Cask Stillage & Racking ---
+      for (const sz of [-2.45, -3.25]) {
+        const bearer = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.18, 0.18), mats.woodDark);
+        bearer.position.set(archCenterOffset + 0.05, floorTopY + 0.40, sz);
+        arcadeGroup.add(bearer);
+        for (const px of [archCenterOffset - 0.90, archCenterOffset + 0.05, archCenterOffset + 1.00]) {
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.34, 0.24), mats.brickBrewery);
+          pier.position.set(px, floorTopY + 0.17, sz);
+          arcadeGroup.add(pier);
+        }
+      }
+      // 3 lying Lion Brewery oak hogsheads racked on the oak stillage + 3 upright casks against the rear brick wall!
+      for (const rx of [archCenterOffset - 0.72, archCenterOffset + 0.04, archCenterOffset + 0.80]) {
+        const cask = createBeerBarrel(mats, { scale: 1.02, lying: true });
+        cask.position.set(rx, floorTopY + 0.82, -2.85);
+        cask.rotation.y = Math.PI / 2;
+        arcadeGroup.add(cask);
+      }
+      for (const [ux, uz] of [[archCenterOffset - 0.65, -4.65], [archCenterOffset + 0.15, -4.75], [archCenterOffset + 0.88, -4.55]]) {
+        const uCask = createBeerBarrel(mats, { scale: 0.98 });
+        uCask.position.set(ux, floorTopY + 0.44, uz);
+        arcadeGroup.add(uCask);
+      }
+      // Overhead copper racking downpipe & brass tap descending from 1st-floor fermenting/brewing deck
+      const rackPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 2.15, 12), burnishedCopper);
+      rackPipe.position.set(archCenterOffset + 0.04, floorTopY + 2.50, -2.85);
+      arcadeGroup.add(rackPipe);
+      const rackValve = new THREE.Mesh(new THREE.TorusGeometry(0.11, 0.02, 8, 14), mats.brassBarrelCollar || mats.ironDark);
+      rackValve.position.set(archCenterOffset + 0.04, floorTopY + 1.54, -2.76);
+      arcadeGroup.add(rackValve);
+
+      // --- EAST BAY (x = -archCenterOffset, left-hand arch viewed from yard): Copper Wort Refrigerator (Ref. c) ---
+      const refX = -archCenterOffset - 0.05;
+      const refZ = -2.95;
+      const refBaseY = intLocalY(refX, refZ);
+      // Cast-iron end stanchions supporting the vertical corrugated copper cooler bank
+      for (const side of [-0.82, 0.82]) {
+        const st = new THREE.Mesh(new THREE.BoxGeometry(0.10, 2.15, 0.34), mats.ironDark);
+        st.position.set(refX + side, refBaseY + 1.28, refZ);
+        arcadeGroup.add(st);
+      }
+      // Hammered copper collecting trough beneath the wort refrigerator
+      const catchTrough = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.32, 0.62), burnishedCopper);
+      catchTrough.position.set(refX, refBaseY + 0.54, refZ);
+      arcadeGroup.add(catchTrough);
+      for (const lx of [-0.76, 0.76]) {
+        for (const lz of [-0.22, 0.22]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.42, 0.08), mats.ironDark);
+          leg.position.set(refX + lx, refBaseY + 0.21, refZ + lz);
+          arcadeGroup.add(leg);
+        }
+      }
+      // 12 stacked horizontal gleaming copper wort-cooling tubes
+      for (let tIdx = 0; tIdx < 12; tIdx++) {
+        const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.046, 1.58, 12), burnishedCopper);
+        tube.rotation.z = Math.PI / 2;
+        tube.position.set(refX, refBaseY + 0.80 + tIdx * 0.125, refZ);
+        arcadeGroup.add(tube);
+      }
+      // Twin copper wort & cold-liquor supply pipes ascending through ceiling beams to upper brewhouse floors
+      for (const [px, pz, pr] of [[refX - 0.55, refZ - 0.14, 0.062], [refX + 0.55, refZ - 0.14, 0.052]]) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(pr, pr, 1.55, 12), burnishedCopper);
+        pipe.position.set(px, refBaseY + 2.82, pz);
+        arcadeGroup.add(pipe);
+      }
+      // Heavy plank oak & iron-strapped doorway in the rear-east interior wall connecting to Engine Room (d1)
+      const engDoorY = intLocalY(refX, -intD + 0.09);
+      const engDoor = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.18, 0.09), mats.woodOak);
+      engDoor.position.set(refX, engDoorY + 1.09, -intD + 0.09);
+      arcadeGroup.add(engDoor);
+      for (const sy of [0.55, 1.68]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.06, 0.12), mats.ironDark);
+        strap.position.set(refX, engDoorY + sy, -intD + 0.09);
+        arcadeGroup.add(strap);
+      }
+    }
+
+    // 5. Painted weathered cream symmetrical 4-corner scalloped signboard on Market-Square-facing gable wall (p1 -> p2)!
     const g0 = bp[1], g1 = bp[2];
     const gdx = g1[0] - g0[0], gdz = g1[1] - g0[1];
     const glen = Math.hypot(gdx, gdz);
@@ -2048,9 +2320,9 @@ export function buildBreweryComplex(mats, colliders) {
     const signPanel = new THREE.Mesh(new THREE.PlaneGeometry(5.85, 3.20), mats.signBreweryGable);
     signPanel.rotation.y = gRotY;
     signPanel.position.set(gmx + gnx * 0.045, h - 1.82, gmz + gnz * 0.045);
-    bhExt.add(signPanel);
+    bhGroup.add(signPanel);
 
-    // Rooftop Wooden Louvred Steam Lantern Cupola
+    // 6. Rooftop Wooden Louvred Steam Lantern Cupola
     const lantern = new THREE.Group();
     lantern.position.set(cx, h + 2.75, cz);
     const lBody = new THREE.Mesh(new THREE.BoxGeometry(2.3, 1.22, 2.0), mats.woodDark);
@@ -2069,11 +2341,11 @@ export function buildBreweryComplex(mats, colliders) {
     rod.position.y = 3.1;
     lantern.add(rod);
     markDetailNoShadow(lantern);
-    bhExt.add(lantern);
+    bhGroup.add(lantern);
 
-    // Exterior Iron Sack-Hoist Beam & Pulley projecting out over Brewery Yard
+    // 7. Exterior Iron Sack-Hoist Beam & Pulley projecting out over Brewery Yard
     const hoist = new THREE.Group();
-    hoist.position.set((y0[0] + y1[0]) / 2, h - 0.75, (y0[1] + y1[1]) / 2);
+    hoist.position.set(yMidX, h - 0.75, yMidZ);
     hoist.rotation.y = yRotY;
     const beam = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 1.45), mats.ironDark);
     beam.position.set(0, 0, 0.68);
@@ -2089,16 +2361,16 @@ export function buildBreweryComplex(mats, colliders) {
     const rope = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 6.2, 6), mats.woodOak);
     rope.position.set(0, -3.3, 1.25);
     hoist.add(rope);
-    bhExt.add(hoist);
+    bhGroup.add(hoist);
 
-    // Wall gas lantern on Brewhouse facing yard (mounted on solid right-hand brick pier, clear of 1st-floor window & arches)
+    // 8. Wall gas lantern on Brewhouse facing yard (centered cleanly on the solid central brick pier between both arches & 1st-floor windows!)
     const cLamp = createGasLamp(mats, { isWallBracket: true });
-    cLamp.group.position.set(y0[0] + ydx * 0.80 + ynx * 0.05, 3.85, y0[1] + ydz * 0.80 + ynz * 0.05);
+    cLamp.group.position.set(y0[0] + ydx * 0.50 + ynx * 0.05, 3.65, y0[1] + ydz * 0.50 + ynz * 0.05);
     cLamp.group.rotation.y = yRotY;
-    bhExt.add(cLamp.group);
+    bhGroup.add(cLamp.group);
     lights.push(cLamp.light);
 
-    // Keep both flights clear by grouping the casks against the piers.
+    // 9. Keep both open archways clear by grouping the exterior casks cleanly against the 3 brick piers!
     for (const [t, offset] of [[0.055, 0.46], [0.5, 0.46], [0.5, 1.16], [0.945, 0.46]]) {
       const b = createBeerBarrel(mats, { scale: 0.96 });
       const bx = y0[0] + ydx * t + ynx * offset;

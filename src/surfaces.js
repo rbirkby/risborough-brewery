@@ -45,18 +45,23 @@ export const SCAN_TEXTURE_COUNT = new Set(Object.values(scans).map(([id]) => id)
 export async function loadScans(renderer, quality, onTexture = null) {
   const results = new Map();
   let loader;
-  await optionalAsset('Scanned surfaces', async signal => {
+  // A cold start can take longer than one asset timeout. Count inactivity,
+  // not the entire download and transcode time for all eleven scan pairs.
+  await optionalAsset('Scanned surfaces', async (signal, progress) => {
     const { KTX2Loader } = await import('three/addons/loaders/KTX2Loader.js');
     if (signal.aborted) return;
     const path = import.meta.resolve('three/addons/libs/basis/');
     loader = new KTX2Loader().detectSupport(renderer).setWorkerLimit(2).setTranscoderPath(path);
     await loader.init();
     if (signal.aborted) return;
+    progress();
 
     async function readMap(path) {
       const response = await fetch(new URL(path, assets), { signal });
       if (!response.ok) throw new Error(`${path} (HTTP ${response.status})`);
       const bytes = await response.arrayBuffer();
+      if (signal.aborted) throw signal.reason;
+      progress();
       return new Promise((resolve, reject) => loader.parse(bytes, resolve, reject));
     }
 
@@ -87,9 +92,10 @@ export async function loadScans(renderer, quality, onTexture = null) {
         tex.anisotropy = quality.name === 'mobile' ? 2 : 8;
       }
       results.set(id, pair);
+      progress();
       if (onTexture) onTexture(id, pair);
     }));
-  });
+  }, 60000);
   loader?.dispose();
   return results;
 }

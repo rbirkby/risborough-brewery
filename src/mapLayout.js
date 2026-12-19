@@ -848,10 +848,12 @@ export const SQUARE_BUILDINGS = {
   highStEast: [
     // Building 1 (OSM 186237873): Silver-grey vitrified-header Georgian house with red-brick quoins/lintels, tripartite sashes, blue pedimented door & front steps!
     { x: 29.398, z: 10.559, rotY: -0.8860, w: 13.725, d: 11.436, h: 6.35, brickType: 'brickSilverGrey', hasAwning: false, isRender: false, label: '439A' },
-    // Building 2 (OSM 186237885): Taller pale-cream 2.5-story Georgian terrace with twin dormers & canvas sun-awning
-    { x: 35.722, z: 21.298, rotY: -0.8503, w: 11.183, d: 7.870, h: 5.95, brickType: 'brickWarm', hasAwning: true, isRender: true, label: '439B' },
+    // Building 2 (OSM 186237885): Taller pale-cream 2.5-story Georgian terrace with twin dormers & raised entrance
+    { x: 35.722, z: 21.298, rotY: -0.8503, w: 11.183, d: 7.870, h: 5.95, brickType: 'brickWarm', hasAwning: false, isRender: true, label: '439B' },
     // Building 3 (OSM 186237897): The George & Dragon (74 High Street) — red-brick coaching inn with hanging sign & rear courtyard wing
-    { x: 45.462, z: 30.959, rotY: -0.8325, w: 16.361, d: 9.471, h: 5.25, brickType: 'brickRed', hasAwning: true, isRender: false, label: '436' }
+    { x: 45.462, z: 30.959, rotY: -0.8325, w: 16.361, d: 9.471, h: 5.55, brickType: 'brickRed', hasAwning: false, isRender: false, label: '436',
+      returnW: 3.70, projection: 1.35, shopExtension: 4.45 // estimated from the High Street photographs
+    }
   ],
 
   // Duke Street West & East frontages heading NNW from Market Square (aligned to 1897 OS!)
@@ -922,6 +924,21 @@ export const CHURCH_STREET_EDGE = [
   ...osOutline([115, 518], [108, 514], [102, 512], [96, 512], [90, 515],
     [80, 523], [32, 576], [9, 600], [3, 605], [-4, 609], [-13, 612]),
   [-108, 25.35], [-112, 25.5]
+];
+
+// Keep the surveyed hotel anchor fixed while extending the projecting
+// shop row down High Street. Share its outline with the plan and skirt.
+const george = SQUARE_BUILDINGS.highStEast[2];
+function georgePoint(x,z) {
+  const c = Math.cos(george.rotY), s = Math.sin(george.rotY);
+  return [george.x+x*c+z*s, george.z-x*s+z*c];
+}
+const west = -george.w/2, join = george.w/2 - george.returnW;
+const shopEnd = george.w/2 + george.shopExtension, wall = george.d/2;
+george.polyWorld = [
+  georgePoint(west,-wall), georgePoint(shopEnd,-wall),
+  georgePoint(shopEnd,wall+george.projection), georgePoint(join,wall+george.projection),
+  georgePoint(join,wall), georgePoint(west,wall)
 ];
 
 // Helper: generate a raised stone flagstone pavement flush along the front (+Z) face of any building!
@@ -1006,6 +1023,30 @@ function toMapPair([x, z]) {
   return [p.px, p.py];
 }
 
+// Indicative continuation beyond the surveyed frontages. Measure both
+// sides along the inn's frontage so the street fades at one cross-section.
+const eastShopEnd = georgePoint(shopEnd, wall);
+const westTerraceEnd = [26.92, 39.70];
+const alongX = Math.cos(george.rotY), alongZ = -Math.sin(george.rotY);
+export const highStreetRun = (x, z) =>
+  (x - eastShopEnd[0]) * alongX + (z - eastShopEnd[1]) * alongZ;
+export const highStreetLength = 70;
+// Keep background planting off the extended carriageway and both walks.
+export function clearHighStreet(x,z) {
+  const run = highStreetRun(x,z);
+  if (run < 0 || run > highStreetLength + 2) return [x,z];
+  const across = (z-eastShopEnd[1])*alongX - (x-eastShopEnd[0])*alongZ;
+  const width = (westTerraceEnd[1]-eastShopEnd[1])*alongX - (westTerraceEnd[0]-eastShopEnd[0])*alongZ;
+  if (across < -1 || across > width+1) return [x,z];
+  const shift = across < width/2 ? -2 - 1.4*across : width+2 + .4*(width-across) - across;
+  return [x-shift*alongZ, z+shift*alongX];
+}
+
+function streetEnd([x,z], across = 0) {
+  const run = highStreetLength - highStreetRun(x,z);
+  return [x + run*alongX - across*alongZ, z + run*alongZ + across*alongX];
+}
+
 export const ROAD_POLYGONS_PX = {
   // Continuous road network: Market Square + Duke Street + High Street + Church End
   mainRoads: [
@@ -1027,9 +1068,9 @@ export const ROAD_POLYGONS_PX = {
     [370, 358],
     [457, 355],
     [502, 368],
-    [588, 466],
+    toMapPair(streetEnd(westTerraceEnd, -3.6)),
     // Across High Street to East curb heading North -> Lion Arch -> Duke Street East building line (all the way to z = -98m!)
-    [662, 422],
+    toMapPair(streetEnd(eastShopEnd, 3.8)),
     [612, 354],
     [564, 282],
     [527, 220],
@@ -1094,31 +1135,35 @@ export const PAVEMENT_RIBBONS = [
     name: 'LionArchSouth_to_HighStE',
     width: 4.00,
     // Building edge follows the Brewery Cottages facade (right of Lion Arch), then High Street East
-    widths: [4.20, 4.15, 4.10, 3.90, 3.80, 3.80],
+    endReturn: 0,
+    widths: [4.20, 4.15, 4.10, 3.90, 3.80, 3.80, 3.80],
     pts: [
       [17.89, -2.15],   // Brewery Front Cottages FL (Lion Arch side)
       [21.37, 6.28],    // Brewery Front Cottages FR — pavement runs the full cottage frontage
       [20.63, 8.86],    // High St East #1 (439A) NW corner (clear promenade past the 4 front steps)
       [29.31, 19.49],   // 439A / 439B seam
       [36.45, 28.10],   // 439B / George & Dragon (436) seam
-      [47.47, 40.20]    // George & Dragon (436) SE end (exact OSM 186237897)
+      eastShopEnd, // retain the kerb alignment past the projecting bays
+      streetEnd(eastShopEnd)
     ],
-    radii: [1.6, 4.8, 4.5, 4.5]
+    radii: [1.6, 4.8, 4.5, 4.5, 0]
   },
   {
     name: 'HighStW_to_SouthSquare_to_TownFarm',
     width: 4.40,
     // Broad Square / High St West promenade tapering smoothly to Town Farm's west gatepost (curbs return cleanly for cart entrance!)
-    widths: [3.60, 4.20, 4.60, 4.60, 4.30, 2.25],
+    startReturn: 0,
+    widths: [3.60, 3.60, 4.20, 4.60, 4.60, 4.30, 2.25],
     pts: [
-      [26.92, 39.70],   // High Street West 555 SE end (exact OSM 311833860)
+      streetEnd(westTerraceEnd),
+      westTerraceEnd,   // High Street West 555 SE end (exact OSM 311833860)
       [13.31, 26.71],   // High Street West 555 / 544 bend (exact OSM corner)
       [2.01, 23.32],    // Broad sweeping curve from High St West 544 into South Market Square!
       [-6.65, 22.98],   // Fish & Chips / Whiteleaf seam
       [-19.84, 24.58],  // Whiteleaf / Town Farm seam
       [-31.90, 27.94]   // Town Farm west corner (left gatepost of Town Farm cart entrance)
     ],
-    radii: [8.0, 8.0, 8.0, 8.0],
+    radii: [14, 8.0, 8.0, 8.0, 8.0],
     endReturn: 0.85,
     skipEndGutter: true
   },

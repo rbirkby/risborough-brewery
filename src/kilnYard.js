@@ -23,7 +23,7 @@ function rod(g, mat, a, b, radius) {
 }
 
 // Upright roadster, with the two wheel axles along local Z.
-function roadster(mats) {
+export function roadster(mats) {
   const bike = new THREE.Group();
   const black = mats.ironDark;
   const steel = new THREE.MeshStandardMaterial({ color: 0x98978e, metalness: 0.56, roughness: 0.39 });

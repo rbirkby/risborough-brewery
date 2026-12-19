@@ -502,7 +502,8 @@
         '436': 'George & Dragon (74 High St)'
       };
       for (const h of SQUARE_BUILDINGS.highStEast) {
-        town.push({ name: highStEastLabels[h.label] || `High St East (${h.label})`, category: 'town', pts: rectPoly(h.x, h.z, h.rotY, h.w, h.d) });
+        const pts = h.polyWorld || rectPoly(h.x, h.z, h.rotY, h.w, h.d);
+        town.push({ name: highStEastLabels[h.label] || `High St East (${h.label})`, category: 'town', pts });
       }
       SQUARE_BUILDINGS.dukeWest.forEach((b, i) => {
         town.push({ name: `Duke St West #${i + 1}`, category: 'town', pts: b.polyWorld ? b.polyWorld : rectPoly(b.x, b.z, b.rotY, b.w, b.d) });
