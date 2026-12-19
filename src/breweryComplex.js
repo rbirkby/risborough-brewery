@@ -6,6 +6,7 @@ import {
   createDoor,
   createGableRoof,
   createChimneyStack,
+  openBrickFlue,
   createDownpipe,
   createGasLamp,
   setShadow,
@@ -1980,14 +1981,11 @@ export function buildBreweryComplex(mats, colliders) {
     topParapet.position.y = crownY + 1.02;
     ch.add(topParapet);
 
-    // Flat weathered stone top coping + dark recessed square flue opening
-    const topCoping = new THREE.Mesh(new THREE.BoxGeometry(1.34, 0.08, 1.34), mats.stone);
-    topCoping.position.y = crownY + 1.21;
-    ch.add(topCoping);
-
-    const flue = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.06, 0.84), mats.ironDark);
-    flue.position.y = crownY + 1.24;
-    ch.add(flue);
+    // Retain the stepped silhouette and the original square bore.
+    const topCourse = createBrickBox(1.34, .08, 1.34, mats, 'brickChimney');
+    topCourse.position.y = crownY + 1.21;
+    ch.add(topCourse);
+    openBrickFlue([step1, step2, mainCrown, corniceLedge, topParapet, topCourse], .84, .84, mats);
 
     setShadow(ch, true, true);
     root.add(ch);
@@ -2135,9 +2133,10 @@ export function buildBreweryComplex(mats, colliders) {
         arcadeGroup.add(impost);
       }
 
-      // Recessed stone threshold sill flush with raised dry interior flagstone floor
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(archHalfW * 2 + 0.08, 0.20, wallD + 0.12), mats.stone);
-      sill.position.set(axLocal, floorTopY - 0.10, -wallD / 2);
+      // Recessed stone threshold sill (5 mm proud of interior flagstones so it never z-fights with intFloor)
+      const sillDepth = wallD + 0.08;
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(archHalfW * 2 + 0.08, 0.20, sillDepth), mats.stone);
+      sill.position.set(axLocal, floorTopY + 0.005 - 0.10, -wallD / 2 + 0.02);
       sill.receiveShadow = true;
       arcadeGroup.add(sill);
 
@@ -2155,18 +2154,20 @@ export function buildBreweryComplex(mats, colliders) {
       const intW = ylen - wallThick * 2 + 0.12;
       const intCenterZ = -wallD - (intD - wallD) / 2;
 
-      // Terrain-draped dry sheltered worn flagstone interior floor (always >= localTerrain + 0.07m so zero outdoor puddles bleed inside!)
+      // Terrain-draped dry sheltered worn flagstone interior floor (starts at inner wall face z = -wallD so zero coplanar overlap with arch stone sills!)
       const intLocalY = (lx, lz) => {
         const wx = yMidX + lx * Math.cos(yRotY) + lz * Math.sin(yRotY);
         const wz = yMidZ - lx * Math.sin(yRotY) + lz * Math.cos(yRotY);
         return Math.max(floorTopY, (brewGroundY(wx, wz) - bhBaseY) + 0.07);
       };
-      const floorGeo = new THREE.PlaneGeometry(intW + 0.5, intD + 0.4, 8, 8);
+      const floorSpanD = intD - wallD + 0.25;
+      const floorCenterZ = -wallD - floorSpanD / 2;
+      const floorGeo = new THREE.PlaneGeometry(intW + 0.5, floorSpanD, 8, 8);
       floorGeo.rotateX(-Math.PI / 2);
       const fPos = floorGeo.attributes.position;
       for (let i = 0; i < fPos.count; i++) {
         const lx = fPos.getX(i);
-        const lz = fPos.getZ(i) - intD / 2 - 0.15;
+        const lz = fPos.getZ(i) + floorCenterZ;
         fPos.setY(i, intLocalY(lx, lz));
       }
       floorGeo.computeVertexNormals();
@@ -2174,7 +2175,7 @@ export function buildBreweryComplex(mats, colliders) {
       floorMat.color = new THREE.Color('#b8ae9c');
       floorMat.defines = { ...(floorMat.defines || {}), SITE_SHELTERED: 1 };
       const intFloor = new THREE.Mesh(floorGeo, floorMat);
-      intFloor.position.set(0, 0, -intD / 2 - 0.15);
+      intFloor.position.set(0, 0, floorCenterZ);
       intFloor.receiveShadow = true;
       arcadeGroup.add(intFloor);
 

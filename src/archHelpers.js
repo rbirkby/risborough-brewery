@@ -775,6 +775,61 @@ export function createHipRoof({
   return g;
 }
 
+// Aligned brick boxes, ordered from the shaft to the top course. The
+// narrower courses can leave exposed shoulders, so retain their ledges.
+export function openBrickFlue(layers, width, depth, mats) {
+  const head = layers.at(-1);
+  const top = head.position.y + head.geometry.parameters.height / 2;
+  const flue = new THREE.Group();
+  flue.position.set(head.position.x, top, head.position.z);
+  head.parent.add(flue);
+  const brick = mats.makeScaledBrick(mats.sets.brickChimney, .75, .75, .94);
+  const a = width / 2, b = depth / 2;
+  for (const part of layers) {
+    const geo = part.geometry;
+    const { width: w, depth: d, height: h } = geo.parameters;
+    // BoxGeometry slot 2 is the upward face. Keep the undersides of
+    // projecting corbels visible from the street.
+    if (!Array.isArray(part.material)) part.material = Array(6).fill(part.material);
+    geo.groups = geo.groups.filter(group => group.materialIndex !== 2);
+    const x = w / 2, z = d / 2;
+    const rim = new THREE.Shape();
+    rim.moveTo(-x,-z).lineTo(-x,z).lineTo(x,z).lineTo(x,-z).closePath();
+    const opening = new THREE.Path();
+    opening.moveTo(-a,-b).lineTo(a,-b).lineTo(a,b).lineTo(-a,b).closePath();
+    rim.holes.push(opening);
+    const ledge = new THREE.Mesh(new THREE.ShapeGeometry(rim), brick);
+    ledge.rotation.x = -Math.PI / 2;
+    ledge.position.y = part.position.y + h / 2 - top;
+    flue.add(ledge);
+  }
+
+  // Darken the internal brick courses below the lip. Stop in deep
+  // shadow before the roof ridge can be seen on vertical flyovers.
+  const drop = Math.min(1.1, (top - layers[0].position.y + layers[0].geometry.parameters.height / 2) * .7);
+  const lining = new THREE.BoxGeometry(width, drop, depth, 1, 6, 1);
+  lining.groups = lining.groups.filter(group => group.materialIndex !== 2 && group.materialIndex !== 3);
+  const colors = [];
+  for (let i = 0; i < lining.attributes.position.count; i++) {
+    const below = drop / 2 - lining.attributes.position.getY(i);
+    const value = .012 + .48 * Math.exp(-below * 9);
+    colors.push(value, value, value);
+  }
+  lining.setAttribute('color', new THREE.Float32BufferAttribute(colors, 3));
+  const soot = brick.clone();
+  soot.side = THREE.BackSide;
+  soot.vertexColors = true;
+  const inner = new THREE.Mesh(lining, Array(6).fill(soot));
+  inner.name = 'Open brick flue';
+  inner.position.y = -drop / 2;
+  flue.add(inner);
+  const shadow = new THREE.Mesh(new THREE.PlaneGeometry(width, depth),
+    new THREE.MeshBasicMaterial({ color: 0x050403 }));
+  shadow.rotation.x = -Math.PI / 2;
+  shadow.position.y = -drop;
+  flue.add(shadow);
+}
+
 // Traditional Brick Chimney Stack with Corbelled Crown & Terracotta Chimney Pots
 export function createChimneyStack({ w = 1.0, d = 0.75, h = 2.1, pots = 2, mats }) {
   const g = new THREE.Group();
@@ -790,6 +845,8 @@ export function createChimneyStack({ w = 1.0, d = 0.75, h = 2.1, pots = 2, mats 
   const c2 = createBrickBox(w + 0.24, 0.16, d + 0.24, mats, 'brickChimney');
   c2.position.y = h;
   g.add(c2);
+
+  if (pots === 0) openBrickFlue([shaft, c1, c2], w - .24, d - .24, mats);
 
   // Terracotta pots
   for (let i = 0; i < pots; i++) {

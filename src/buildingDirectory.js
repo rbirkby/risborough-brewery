@@ -143,7 +143,9 @@ const ridleyAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[1]);
 const tappingAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[0]);
 const belmontAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[3]);
 const highStWestAnchor = rectFrontAnchor(SQUARE_BUILDINGS.southAndChurchEnd[4]);
-const georgeAnchor = rectFrontAnchor(SQUARE_BUILDINGS.highStEast[2]);
+const george = SQUARE_BUILDINGS.highStEast[2];
+const georgeAnchor = edgeAnchor(george.polyWorld[5], george.polyWorld[4], george.rotY);
+const georgeShopsAnchor = edgeAnchor(george.polyWorld[3], george.polyWorld[2], george.rotY);
 const jonesDraperAnchor = rectFrontAnchor(SQUARE_BUILDINGS.highStEast[1]);
 const surgeonAnchor = rectFrontAnchor(SQUARE_BUILDINGS.highStEast[0]);
 const barnardAnchor = rectFrontAnchor(SQUARE_BUILDINGS.frontCottages);
@@ -446,6 +448,23 @@ export const MARKET_BUILDINGS = [
       { label: 'Architecture', text: 'Upper floor rebuilt in 1824 by John Grubb; served historically as the Town Council Chamber.' }
     ],
     source: 'Kelly’s Directory (1903, 1907) • Historic England'
+  }),
+  makeBuilding({
+    id: 'george-shops',
+    shortName: 'Castle & Hickman',
+    zone: 'HIGH STREET • EAST SIDE',
+    title: 'Castle’s Bootmakers & Hickman’s',
+    subtitle: 'Twin High Street Shops South of The George & Dragon',
+    anchor: georgeShopsAnchor,
+    targetH: 3.3,
+    viewDist: 8.5,
+    facts: [
+      { label: '1901 Census (Sched. 31)', text: 'Left shop (4 rooms, adjoining the George & Dragon): Joseph Farrington Castle (61), Boot Maker (b. Aylesbury), with wife Jane (43, b. Highgate).' },
+      { label: '1901 Census (Sched. 30B)', text: 'Right shop (4 rooms): Herbert Hickman (25), Green Fruit Dealer, with wife Julia (28), daughter Emma (2) and widowed mother Ann Hickman (64), Green Fruit Shopkeeper.' },
+      { label: 'Kelly’s 1899–1907', text: 'Castle moved from High Street (1899) to Parkfield by 1903, when Duke St clothier Charles Bloss briefly listed a High Street boot shop; Mrs. Ann Hickman kept her High Street greengrocer’s / shop through 1907 while Herbert took The Rising Sun P.H., Church Street.' },
+      { label: 'Next South (Sched. 30A)', text: 'Immediately beyond stood baker Owen James West (31, listed in Kelly’s 1899–1911), adjoining the Cross Keys Hotel (Sched. 29).' }
+    ],
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
   }),
   makeBuilding({
     id: 'george-hotel',

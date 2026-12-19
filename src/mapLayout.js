@@ -1108,15 +1108,33 @@ export const PAVEMENT_RIBBONS = [
     name: 'NW_MarketSq_to_DukeStW',
     width: 2.35,
     // Historically, the raised pavement ended at the Post Office (W. M. Harris, Stratfords, Old Vicarage & Church St North had no pavement!)
+    // Along Duke Street West from the Wheatsheaf drainpipe corner to the yard entrance on the left, archival photography shows only a ~0.42m stone verge.
+    widths: [2.35, 2.35, 2.35, 0.62, 0.42, 0.42, 0.42, 0.42],
     pts: [
       [-11.80, -7.20],  // Post Office SW corner (pavement ends cleanly at the Post Office / W. M. Harris seam!)
       [-4.18, -13.97],  // Post Office / Commercial Hotel seam
-      [4.76, -22.58],   // Commercial Hotel / Duke St West corner (sweeping corner curve!)
-      [3.67, -28.42],   // Commercial Hotel / Duke Street West #1 seam
-      [0.65, -44.65],   // Duke Street West #2 north end
-      [-8.12, -78.91]   // Duke Street West north end
+      [3.65, -21.51],   // Commercial Hotel front just past the gas lamp (keeps full 2.35m Market Square width)
+      [4.76, -22.58],   // Commercial Hotel / Duke St West drainpipe corner
+      [4.28, -25.15],   // Commercial Hotel Duke Street side wall (narrow 0.42m stone verge)
+      [3.67, -28.42],   // Commercial Hotel / Duke Street West #0 seam
+      [2.38, -36.20],   // Duke Street West #0 / #1 seam
+      [1.02, -44.47]    // Duke Street West #1 north corner (stops cleanly at yard entrance on the left)
     ],
-    radii: [3.0, 3.0, 2.8, 2.8]
+    radii: [3.0, 0.0, 1.5, 0.0, 1.0, 1.0],
+    endReturn: 0.42
+  },
+  {
+    name: 'DukeStW_North_of_Entrance',
+    width: 1.85,
+    // Wider raised pavement beginning with a curved corner return immediately past the yard entrance on the left
+    pts: [
+      [0.48, -50.27],   // Duke Street West #2 south corner (curved return north of yard entrance)
+      [-2.23, -59.78],  // Duke Street West #2 / #3 seam
+      [-4.65, -68.22],  // Duke Street West #3 / #4 seam
+      [-7.75, -79.67]   // Duke Street West north end
+    ],
+    radii: [2.0, 2.0],
+    startReturn: 1.65
   },
   {
     name: 'DukeStE_to_LionArchNorth',
@@ -1125,8 +1143,9 @@ export const PAVEMENT_RIBBONS = [
       [2.96, -82.89],   // Duke Street East north end (exact OSM 311838164)
       [8.47, -55.59],   // Duke Street East mid bend
       [11.73, -30.79],  // Duke Street East south end (exact OSM 186237896)
-      [11.72, -19.91],  // Manager's Residence NW corner
-      [14.70, -11.19],  // Manager's Residence SW corner
+      // Follow the rotated Manager's Residence front wall directly so the 2.10 m pavement never tapers
+      (({ x, z }) => [x, z])(breweryLocalToWorld(...BREWERY_PLAN_POLYS.residence.pts[2])), // Manager's Residence NW corner
+      (({ x, z }) => [x, z])(breweryLocalToWorld(...BREWERY_PLAN_POLYS.residence.pts[1])), // Manager's Residence SW corner
       [15.37, -8.29]    // Return onto the north pier face beyond the curved iron railing
     ],
     radii: [3.2, 2.8, 2.4, 1.8]

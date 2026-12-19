@@ -11,6 +11,7 @@ import {
   ensureCW_XZ,
   createQuadGableRoof,
   createChimneyStack,
+  openBrickFlue,
   createDownpipe,
   createIvyCluster,
   createPicketFence,
@@ -1186,8 +1187,9 @@ function createFlowerWindowBox({
   return g;
 }
 
-// Shared Commercial Hotel ridge chimney metrics (both ends match; Post Office tall stack top matches this)
-// createChimneyStack pot rims finish CHIMNEY_POT_TOP_EXTRA above the brick shaft.
+// The Wheatsheaf stacks end at the brick cap. In createChimneyStack the
+// 160 mm cap straddles the shaft top, while pot rims finish 710 mm above it.
+const CHIMNEY_CAP_TOP_EXTRA = 0.08;
 const CHIMNEY_POT_TOP_EXTRA = 0.71;
 const HOTEL_TOP_SASH = { y: 7.72, height: 1.32 };
 // Allow for the tile overhang dropping ~12 cm below the wall head.
@@ -1197,9 +1199,9 @@ const COMMERCIAL_HOTEL_CHIMNEY = {
   w: 0.76,
   d: 0.58,
   shaftH: 1.15,
-  pots: 1,
+  pots: 0,
   baseY: HOTEL_EAVES + HOTEL_PITCH - 0.18,
-  get topY() { return this.baseY + this.shaftH + CHIMNEY_POT_TOP_EXTRA; }
+  get topY() { return this.baseY + this.shaftH + CHIMNEY_CAP_TOP_EXTRA; }
 };
 
 // 2. HISTORIC 3-STORY COMMERCIAL HOTEL (NW corner of Market Square & Duke Street — exact obtuse Duke Street side wall!)
@@ -1828,7 +1830,7 @@ function buildBankLinkBuilding(mats) {
   }
 
   // Tall multi-pot stack on the right (Commercial Hotel) end of the Post Office ridge —
-  // pot rims rise to the same height as the Commercial Hotel chimney tops
+  // retain its four pots and align their rims with the Wheatsheaf brick caps.
   const poTallShaftH = COMMERCIAL_HOTEL_CHIMNEY.topY - poChimBaseY - CHIMNEY_POT_TOP_EXTRA;
   const poTallChim = createChimneyStack({
     w: 1.18, d: 0.78, h: poTallShaftH, pots: 4, mats
@@ -2917,6 +2919,7 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
     const c3 = createBrickBox(1.66, 0.14, 1.06, mats, 'brickChimney');
     c3.position.set(cx, cy + 4.02, cz);
     g.add(c3);
+    openBrickFlue([shaft, c1, c2, c3], .98, .48, mats);
   }
 
   // 8. LOW WROUGHT-IRON FRONT RAILINGS WITH ENTRANCE GATE IN FRONT OF THE TUDOR HOUSE (stopping cleanly BEFORE the W. M. Harris trap opening!)
@@ -6092,7 +6095,8 @@ function buildHighStEast439B(w, d, mats) {
   }
   box(iron,left,3.17,.154,.112,.29,.11);
   const pole = place(new THREE.Mesh(new THREE.CylinderGeometry(.014,.022,2.08,8),mats.woodOak),left,3.17,.18);
-  const direction = new THREE.Vector3(.48,.73,.65).normalize();
+  // Keep the pole in the vertical plane normal to the frontage.
+  const direction = new THREE.Vector3(0, .73, .808).normalize();
   pole.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),direction);
   pole.position.addScaledVector(direction,1.04);
 
@@ -6443,6 +6447,7 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
     const cap = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.16, 1.04), chMat);
     cap.position.y = 2.78;
     chL.add(cap);
+    openBrickFlue([shaft, cap], .74, .48, mats);
     chL.position.set(-5.55, h + pitchH - 0.72, 0.15);
     g.add(chL);
     const tinyPot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 10), mats.terracotta);
@@ -6462,6 +6467,7 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
     const corb2 = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.14, 0.94), chMat);
     corb2.position.y = 2.31;
     chR.add(corb2);
+    openBrickFlue([shaft, corb1, corb2], .46, .36, mats);
     chR.position.set(3.55, h + pitchH - 0.72, -0.15);
     g.add(chR);
   }
@@ -6811,6 +6817,7 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
     const corb2 = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 1.14), chMat);
     corb2.position.y = 2.52;
     chG.add(corb2);
+    openBrickFlue([shaft, corb1, corb2], .34, .58, mats);
     chG.position.set(-w / 2 + 0.56, h + pitchH - 0.72, -0.25);
     g.add(chG);
   }
@@ -8917,6 +8924,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
     const rawRoadLoop = [
       [-10.4, -98.0],
+      ...(gutterByRibbon.get('DukeStW_North_of_Entrance') || []).slice().reverse(),
+      [-4.8, -48.7], [-2.8, -44.1], // Duke Street West yard entrance mouth between dukeWest[1] and dukeWest[2]
       ...(gutterByRibbon.get('NW_MarketSq_to_DukeStW') || []).slice().reverse(),
       [-12.5, -8.7], [-22.9, 0.8], [-16.3, 5.9], [-27.3, 16.6],
       ...CHURCH_STREET_EDGE,
