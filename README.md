@@ -34,6 +34,8 @@ Open [Market Square](http://127.0.0.1:8000/) or [the Grand Tour in golden light]
 
 Touch devices default to Mobile. Desktop defaults to Photographic, or Standard when the browser reports reduced data use or at most 4 GB of device memory. Selecting a profile preserves the current camera, lighting and tour.
 
+After two seconds without interaction, the viewer redraws at about 5 fps to save power without changing graphics quality. Interaction restores full speed immediately. The Grand Tour and transitions stay at full speed.
+
 Every profile uses scanned materials, terrain-relative weathering, cached shadows, a sky panorama, environment lighting, baked sky visibility and ACES tone mapping. Wet ground changes colour and roughness in every profile.
 
 Photographic and Cinematic add screen-space ambient occlusion, wet reflections, sunlit haze, highlight diffusion, a colour grade and camera motion blur during the tour. Reduced-motion preferences disable motion blur. Screen-space reflections fade at the edge of the view. For smoother movement on slower devices, choose Standard.

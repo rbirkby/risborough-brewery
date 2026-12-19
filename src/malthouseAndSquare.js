@@ -6401,14 +6401,13 @@ function buildHighStWestTerrace555(terrace, mats) {
   body.userData.isSquareCollider = true;
   g.add(body);
 
-  // Distinctive horizontal brickwork colour change part way up the upper storey on the twin-gablet section (matching photo):
-  // warmer red brick below y = 4.22m transitioning cleanly into darker weathered brown-plum brickwork up to the eaves!
+  // The twin-gablet frontage has slightly darker, weathered brickwork up to the eaves.
   {
     const bandY0 = 4.22;
     const bandH = h - bandY0;
     const bandW = w / 2 - seamX;
     const darkUpperBrickMat = mats.makeScaledBrick(mats.sets.brickBrewery, bandW / 2.2, bandH / 2.2, 0.94).clone();
-    darkUpperBrickMat.color = new THREE.Color('#8a685b');
+    darkUpperBrickMat.color.set('#f5eae5');
     const upperBand = new THREE.Mesh(new THREE.BoxGeometry(bandW, bandH, 0.018), darkUpperBrickMat);
     upperBand.position.set(seamX + bandW / 2, bandY0 + bandH / 2, frontZ + 0.008);
     upperBand.receiveShadow = true;

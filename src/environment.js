@@ -367,6 +367,7 @@ export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPo
         sp.material.opacity = fadeIn * fadeOut * (currentMode === 'dusk' ? 0.16 : 0.34);
       }
     }
+    return changing || skies.uniforms.progress.value < 1;
   }
 
   sunLight.shadow.autoUpdate = false;

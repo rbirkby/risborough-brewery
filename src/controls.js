@@ -627,6 +627,12 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   window.addEventListener('keyup', (e) => {
     keys.delete(e.code);
   });
+  window.addEventListener('blur', () => {
+    keys.clear();
+    isDragging = false;
+    lookTouch.active = false;
+    resetJoystick();
+  });
 
   // Mouse drag look + Pointer Lock support (desktop)
   domElement.addEventListener('mousedown', (e) => {
@@ -1011,6 +1017,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     getMode: () => mode,
     isTourRunning: () => mode === 'tour' && !transition,
     isTransitioning: () => Boolean(transition),
+    isInteracting: () => isDragging || lookTouch.active || joystick.active || keys.size > 0,
     getYaw: () => yaw
   };
 }

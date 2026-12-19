@@ -736,9 +736,26 @@ window.__lionBrewery = {
 // Main Cinematic Render Loop
 const clock = new THREE.Clock();
 let elapsed = 0;
+const idleDelayMs = 2000;
+const idleFrameMs = 1000 / 5;
+let activeUntil = performance.now() + idleDelayMs;
+let lastRender = -Infinity;
 
-function animate() {
+function wakeRenderer() {
+  activeUntil = performance.now() + idleDelayMs;
+}
+
+for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'change', 'resize']) {
+  window.addEventListener(event, wakeRenderer, { capture: true, passive: true });
+}
+document.addEventListener('visibilitychange', () => {
+  clock.start();
+  wakeRenderer();
+});
+
+function animate(now) {
   requestAnimationFrame(animate);
+  if (document.hidden) return;
   const dt = Math.min(0.05, clock.getDelta());
   elapsed += dt;
 
@@ -747,8 +764,16 @@ function animate() {
   const lionMoving = lionArch.update(dt);
   const stablesMoving = stablesAcrossBackLane.update(dt, elapsed);
   squareAndMalthouse.update(dt, elapsed);
-  env.update(dt, elapsed, lionMoving || stablesMoving);
+  const lightingChanging = env.update(dt, elapsed, lionMoving || stablesMoving);
   easterEgg.update(dt, elapsed);
+
+  // Keep simulation time independent of drawing: a clamped 200 ms step would slow animations.
+  if (controller.isInteracting() || controller.isTransitioning() || controller.isTourRunning() ||
+      lionMoving || stablesMoving || lightingChanging || easterEgg.isActive()) {
+    activeUntil = now + idleDelayMs;
+  }
+  if (now >= activeUntil && now - lastRender < idleFrameMs - 1) return;
+  lastRender = now;
 
   easterEgg.applyShake();
   renderFrame();
@@ -756,4 +781,4 @@ function animate() {
   buildingDirectory.update(false);
 }
 
-animate();
+animate(performance.now());
