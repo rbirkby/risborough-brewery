@@ -20,7 +20,10 @@ import {
   evenEdgeParams,
   createTerrainPlaneGeometry,
   subdivideAndDrapeShapeGeo,
-  createFoundationSkirt
+  createFoundationSkirt,
+  attachWindowRecess,
+  getPortalBackingMat,
+  RECESSED_WINDOW_ORDER
 } from './archHelpers.js';
 import {
   BREWERY_PLAN_POLYS,
@@ -498,7 +501,8 @@ export function buildBreweryComplex(mats, colliders) {
   }
 
   // Authentic 3D Georgian/Victorian vertical sliding sash window helper for Manager's Residence & Kitchen Wing:
-  // Features box-sash casing, stepped upper & lower sliding sashes, bold overlapping meeting rail, sash horns & fine astragal glazing bars!
+  // Features recessed box-sash casing (~2 cm inset behind brick reveal), stepped upper & lower sliding sashes,
+  // bold overlapping meeting rail, sash horns, fine astragal glazing bars & proud stone sill!
   const residenceCurtainMat = (mats.windowCurtainVariants && mats.windowCurtainVariants[1]) || mats.windowCurtainBacking;
   const createTrueSashWindow = ({
     w = 1.24,
@@ -508,106 +512,108 @@ export function buildBreweryComplex(mats, colliders) {
     hasCurtains = false,
     hasBlinds = false,
     hasWhiteSill = true,
-    hasBrickLintel = false
+    hasBrickLintel = false,
+    skipRecess = false,
+    zOffset = 0
   }) => {
     const g = new THREE.Group();
-    const frameT = 0.072;
-    const depth = 0.14;
+    const frameT = 0.070;
+    const depth = 0.024;
+    const frameZ = -0.052 + zOffset; // front face at -0.040 -> ~2 cm inset behind brick face for +0.02 callers!
+    const addRec = (mesh) => {
+      mesh.renderOrder = RECESSED_WINDOW_ORDER;
+      g.add(mesh);
+      return mesh;
+    };
 
-    // Outer white-painted timber box-sash casing
-    const topC = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, frameT, depth), mats.whitePaint);
-    topC.position.set(0, h / 2 - frameT / 2, 0.02);
-    g.add(topC);
-    const botC = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, frameT, depth), mats.whitePaint);
-    botC.position.set(0, -h / 2 + frameT / 2, 0.02);
-    g.add(botC);
-    for (const side of [-1, 1]) {
-      const sideC = new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), mats.whitePaint);
-      sideC.position.set(side * (w / 2 - frameT / 2), 0, 0.02);
-      g.add(sideC);
-    }
-
-    // Recessed interior / draped curtain backing + reflective glass pane
+    // Stencil-portal recessed brick reveal & interior / curtain backing
     const innerW = w - frameT * 2;
     const innerH = h - frameT * 2;
-    const backing = new THREE.Mesh(
-      new THREE.PlaneGeometry(innerW + 0.02, innerH + 0.02),
-      hasCurtains ? (residenceCurtainMat || mats.windowInteriorBacking) : mats.windowInteriorBacking
-    );
-    backing.position.set(0, 0, 0.006);
-    backing.userData.isWindowBacking = true;
-    g.add(backing);
+    if (!skipRecess) {
+      attachWindowRecess(g, {
+        w,
+        h,
+        backingMat: hasCurtains ? (residenceCurtainMat || mats.windowInteriorBacking) : mats.windowInteriorBacking,
+        apertureZ: 0.002,
+        recessDepth: 0.092
+      });
+    }
+
+    // Recessed painted wooden box-sash casing
+    const topC = addRec(new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, frameT, depth), mats.whitePaint));
+    topC.position.set(0, h / 2 - frameT / 2, frameZ);
+    const botC = addRec(new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, frameT, depth), mats.whitePaint));
+    botC.position.set(0, -h / 2 + frameT / 2, frameZ);
+    for (const side of [-1, 1]) {
+      const sideC = addRec(new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), mats.whitePaint));
+      sideC.position.set(side * (w / 2 - frameT / 2), 0, frameZ);
+    }
 
     // Optional subtle Venetian blind slats behind glass (matches rear upper-left photo window!)
     if (hasBlinds) {
       const slatCount = Math.max(8, Math.round(innerH / 0.11));
       for (let i = 0; i < slatCount; i++) {
         const sy = -innerH / 2 + 0.06 + (i / (slatCount - 1)) * (innerH - 0.12);
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(innerW - 0.06, 0.022, 0.012), mats.whitePaint);
-        slat.position.set(0, sy, 0.020);
-        g.add(slat);
+        const slat = addRec(new THREE.Mesh(new THREE.BoxGeometry(innerW - 0.06, 0.022, 0.006), mats.whitePaint));
+        slat.position.set(0, sy, frameZ - 0.028);
       }
     }
 
     const glass = new THREE.Mesh(new THREE.PlaneGeometry(innerW, innerH), mats.windowGlassSash);
-    glass.position.set(0, 0, 0.036);
+    glass.position.set(0, 0, frameZ - 0.020);
     g.add(glass);
 
-    // Stepped Upper Sliding Sash (z = 0.058, sits prouder than lower sash) + Lower Sliding Sash (z = 0.044)
+    // Recessed stepped Upper & Lower wooden sliding sashes tucked inside the brickwork reveal
     const sashH = innerH / 2 + 0.025;
-    const stileT = 0.038;
+    const stileT = 0.036;
     const buildSashLeaf = (yCenter, zPos, isUpper) => {
       const sg = new THREE.Group();
       sg.position.set(0, yCenter, zPos);
-      // Stile & rail perimeter of this sliding sash leaf
+      const addPart = (mesh) => {
+        mesh.renderOrder = RECESSED_WINDOW_ORDER;
+        sg.add(mesh);
+        return mesh;
+      };
       for (const side of [-1, 1]) {
-        const stile = new THREE.Mesh(new THREE.BoxGeometry(stileT, sashH, 0.024), mats.whitePaint);
+        const stile = addPart(new THREE.Mesh(new THREE.BoxGeometry(stileT, sashH, 0.012), mats.whitePaint));
         stile.position.set(side * (innerW / 2 - stileT / 2), 0, 0);
-        sg.add(stile);
-        // Classic Victorian sash horns projecting below the upper sash stiles!
         if (isUpper) {
-          const horn = new THREE.Mesh(new THREE.BoxGeometry(stileT * 0.9, 0.055, 0.024), mats.whitePaint);
+          const horn = addPart(new THREE.Mesh(new THREE.BoxGeometry(stileT * 0.9, 0.052, 0.012), mats.whitePaint));
           horn.position.set(side * (innerW / 2 - stileT / 2), -sashH / 2 - 0.022, 0);
-          sg.add(horn);
         }
       }
-      const topRail = new THREE.Mesh(new THREE.BoxGeometry(innerW, isUpper ? 0.042 : 0.048, 0.026), mats.whitePaint);
-      topRail.position.set(0, sashH / 2 - 0.022, 0);
-      sg.add(topRail);
-      const botRail = new THREE.Mesh(new THREE.BoxGeometry(innerW, isUpper ? 0.054 : 0.052, 0.030), mats.whitePaint);
-      botRail.position.set(0, -sashH / 2 + 0.024, 0);
-      sg.add(botRail);
+      const topRail = addPart(new THREE.Mesh(new THREE.BoxGeometry(innerW, isUpper ? 0.040 : 0.046, 0.014), mats.whitePaint));
+      topRail.position.set(0, sashH / 2 - 0.020, 0);
+      const botRail = addPart(new THREE.Mesh(new THREE.BoxGeometry(innerW, isUpper ? 0.050 : 0.048, 0.014), mats.whitePaint));
+      botRail.position.set(0, -sashH / 2 + 0.022, 0);
 
-      // Fine Georgian/Victorian astragal glazing bars dividing this sash into cols x rowsPerSash panes
       const clearW = innerW - stileT * 2;
       const clearH = sashH - 0.08;
       for (let c = 1; c < cols; c++) {
         const vx = -clearW / 2 + (c / cols) * clearW;
-        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.022, clearH, 0.022), mats.whitePaint);
-        vBar.position.set(vx, 0, 0.002);
-        sg.add(vBar);
+        const vBar = addPart(new THREE.Mesh(new THREE.BoxGeometry(0.020, clearH, 0.010), mats.whitePaint));
+        vBar.position.set(vx, 0, 0.001);
       }
       for (let r = 1; r < rowsPerSash; r++) {
         const hy = -clearH / 2 + (r / rowsPerSash) * clearH;
-        const hBar = new THREE.Mesh(new THREE.BoxGeometry(clearW, 0.020, 0.022), mats.whitePaint);
-        hBar.position.set(0, hy, 0.002);
-        sg.add(hBar);
+        const hBar = addPart(new THREE.Mesh(new THREE.BoxGeometry(clearW, 0.018, 0.010), mats.whitePaint));
+        hBar.position.set(0, hy, 0.001);
       }
       g.add(sg);
     };
 
-    buildSashLeaf(innerH / 4, 0.058, true);   // Upper sliding sash (outer track)
-    buildSashLeaf(-innerH / 4, 0.044, false); // Lower sliding sash (inner track)
+    buildSashLeaf(innerH / 4, frameZ - 0.004, true);
+    buildSashLeaf(-innerH / 4, frameZ - 0.012, false);
 
-    // Crisp projecting white sill
+    // Projecting proud stone sill
     if (hasWhiteSill) {
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.20, 0.095, 0.20), mats.whitePaint);
-      sill.position.set(0, -h / 2 - 0.04, 0.068);
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.20, 0.095, 0.22), mats.stone);
+      sill.position.set(0, -h / 2 - 0.04, 0.045);
       g.add(sill);
     }
     if (hasBrickLintel) {
-      const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.22, 0.05), mats.brickWarm);
-      lintel.position.set(0, h / 2 + 0.11, 0.015);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.22, 0.020), mats.brickWarm);
+      lintel.position.set(0, h / 2 + 0.11, -0.024);
       g.add(lintel);
     }
 
@@ -710,22 +716,33 @@ export function buildBreweryComplex(mats, colliders) {
     // Helper: Lofty Victorian 1st-Floor Sliding Sash Window with Signature White-Painted Scalloped Ogee-Arch Surround & Red-Brick Soldier Arch!
     const createScallopedFirstFloorWindow = (winW, winH) => {
       const wg = new THREE.Group();
-      // True 3D 6-over-6 vertical sliding sash seated cleanly behind the scalloped ogee surround!
+      const outerW = winW + 0.18;
+      const outerH = winH + 0.16;
+      const hw = outerW / 2, hh = outerH / 2;
+
+      // Single recessed stencil-portal aperture spanning the scalloped surround & sash behind it
+      attachWindowRecess(wg, {
+        w: outerW,
+        h: outerH,
+        backingMat: residenceCurtainMat || mats.windowInteriorBacking,
+        apertureZ: 0.002,
+        recessDepth: 0.105
+      });
+
+      // True 3D 6-over-6 vertical sliding sash seated cleanly deeper inside the recess behind the scalloped ogee surround!
       const sashCore = createTrueSashWindow({
         w: winW,
         h: winH,
         cols: 3,
         rowsPerSash: 2,
         hasCurtains: true,
-        hasWhiteSill: false
+        hasWhiteSill: false,
+        skipRecess: true,
+        zOffset: -0.016
       });
-      sashCore.position.z = -0.008;
       wg.add(sashCore);
 
-      // Signature Extruded White-Painted Victorian Scalloped / Ogee-Arched Timber Canopy Surround!
-      const outerW = winW + 0.18;
-      const outerH = winH + 0.16;
-      const hw = outerW / 2, hh = outerH / 2;
+      // Signature Extruded White-Painted Victorian Scalloped / Ogee-Arched Timber Canopy Surround (inset ~2 cm behind brick face!)
       const jamb = 0.11;
       const sShape = new THREE.Shape();
       // Outer rectangle
@@ -752,22 +769,20 @@ export function buildBreweryComplex(mats, colliders) {
       hole.closePath();
       sShape.holes.push(hole);
 
-      const surGeo = new THREE.ExtrudeGeometry(sShape, { depth: 0.10, bevelEnabled: false, curveSegments: 10 });
+      const surGeo = new THREE.ExtrudeGeometry(sShape, { depth: 0.020, bevelEnabled: false, curveSegments: 10 });
       const surround = new THREE.Mesh(surGeo, mats.whitePaint);
-      surround.position.z = 0.01;
+      surround.position.z = -0.060; // front face at -0.040 -> ~2 cm inset behind brick face!
+      surround.renderOrder = RECESSED_WINDOW_ORDER;
       wg.add(surround);
 
-      // Moulded white top cornice cap & projecting white painted sill
-      const topMold = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.08, 0.07, 0.15), mats.whitePaint);
-      topMold.position.set(0, hh + 0.02, 0.07);
-      wg.add(topMold);
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.12, 0.09, 0.18), mats.whitePaint);
-      sill.position.set(0, -hh - 0.03, 0.08);
+      // Projecting proud stone sill
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.14, 0.095, 0.22), mats.stone);
+      sill.position.set(0, -hh - 0.03, 0.052);
       wg.add(sill);
 
-      // Flat splayed gauged red-brick soldier arch lintel directly above the white header!
-      const brickArch = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.22, 0.24, 0.05), mats.brickWarm);
-      brickArch.position.set(0, hh + 0.18, 0.015);
+      // Flush flat splayed gauged red-brick soldier arch lintel directly above the header
+      const brickArch = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.22, 0.24, 0.020), mats.brickWarm);
+      brickArch.position.set(0, hh + 0.14, -0.024);
       wg.add(brickArch);
 
       markDetailNoShadow(wg);
@@ -872,7 +887,7 @@ export function buildBreweryComplex(mats, colliders) {
     for (const wz of [-1.75, 1.45]) {
       const f1Win = createScallopedFirstFloorWindow(1.56, 2.18);
       f1Win.rotation.y = -Math.PI / 2;
-      f1Win.position.set(-w / 2 - 0.01, 4.48, wz);
+      f1Win.position.set(-w / 2 - 0.02, 4.48, wz);
       bh.add(f1Win);
     }
 
@@ -989,7 +1004,7 @@ export function buildBreweryComplex(mats, colliders) {
 
       // Tall Georgian 6-over-6 sliding sash window/door opening from 1st-floor Drawing Room onto the balcony
       const balDoor = createTrueSashWindow({ w: 1.42, h: 2.02, cols: 3, rowsPerSash: 2, hasCurtains: true, hasWhiteSill: false });
-      balDoor.position.set(-bW * 0.25, 1.08, -bD / 2 + 0.03);
+      balDoor.position.set(-bW * 0.25, 1.08, -bD / 2 + 0.02);
       bal.add(balDoor);
 
       bh.add(bal);
@@ -1115,29 +1130,19 @@ export function buildBreweryComplex(mats, colliders) {
       bh.add(nicheGroup);
     }
 
-    // North / Duke Street (-Z) side windows across 3 stories — authentic 3D sliding sashes with upstairs curtains!
-    for (const wx of [-2.1, 0.2, 2.4]) {
-      for (const wy of [1.85, 4.55, 7.05]) {
-        const sw = createTrueSashWindow({
-          w: 1.12,
-          h: wy > 6 ? 1.28 : 1.52,
-          cols: wy > 6 ? 2 : 3,
-          rowsPerSash: 2,
-          hasCurtains: wy > 3.0,
-          hasWhiteSill: true,
-          hasBrickLintel: true
-        });
-        sw.rotation.y = Math.PI;
-        sw.position.set(wx, wy, -d / 2 - 0.02);
-        bh.add(sw);
-      }
-    }
+    // North / Duke Street (-Z) gable wall has no windows (abuts adjoining Duke Street East cottages)
 
     // Apply the Manager's Residence's own muted sage-olive curtain variant across its upstairs windows
     if (residenceCurtainMat) {
+      const portalCurtainMat = getPortalBackingMat(mats.windowCurtainBacking);
+      const portalResidenceMat = getPortalBackingMat(residenceCurtainMat);
       bh.traverse((obj) => {
-        if (obj.isMesh && obj.userData && obj.userData.isWindowBacking && obj.material === mats.windowCurtainBacking) {
-          obj.material = residenceCurtainMat;
+        if (obj.isMesh && obj.userData && obj.userData.isWindowBacking) {
+          if (obj.userData.isPortalBacking && obj.material === portalCurtainMat) {
+            obj.material = portalResidenceMat;
+          } else if (obj.material === mats.windowCurtainBacking) {
+            obj.material = residenceCurtainMat;
+          }
         }
       });
     }
@@ -1274,7 +1279,7 @@ export function buildBreweryComplex(mats, colliders) {
     const elen = Math.hypot(edx, edz) || 1;
     const enx = edz / elen, enz = -edx / elen;
     const eRotY = Math.atan2(enx, enz);
-    const placeOnWall = (t, y, off = 0.025) => [
+    const placeOnWall = (t, y, off = 0.02) => [
       p0[0] + edx * t + enx * off,
       y,
       p0[1] + edz * t + enz * off

@@ -250,13 +250,14 @@ function shadeSurface(shader, uniforms) {
             float fringe = .04 + min(.12, fwidth(inset));
             float edge = abs(inset - 1.92) + .055 * wear;
             float margin = smoothstep(.80 - fringe, .80 + fringe, edge);
-            float endDist = min(run - 12.7, 30.1 - run) + .14 * wear;
+            float endDist = (30.1 - run) + .14 * wear;
             float corner = smoothstep(-.12, .12, endDist);
-            // Keep a 1.44 m strip of setts through both gravel margins
-            // at the corner shop and the neighbouring terrace entrance.
+            // Keep a 1.44 m strip of setts through both margins at the
+            // corner shop (Belmont House) and all three High Street West doorways.
             vec3 point = vec3(site.xz, 1.);
             vec3 doors = abs(vec3(dot(point, SHOP_AXIS)) - SHOP_DOORS);
-            float entry = min(min(doors.x, doors.y), min(doors.z, abs(dot(point, TERRACE_ENTRY))));
+            vec3 tDoors = abs(vec3(dot(point, TERRACE_AXIS)) - TERRACE_DOORS);
+            float entry = min(min(min(doors.x, doors.y), doors.z), min(min(tDoors.x, tDoors.y), tDoors.z));
             margin *= smoothstep(.72 - fringe, .72 + fringe, entry + .045 * wear);
             // The Town Farm walk narrows towards the cart entrance. Leave
             // a full strip of granite from the kerb to the front steps.

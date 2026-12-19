@@ -191,7 +191,186 @@ export function createBrickBox(w, h, d, mats, brickType = 'brickRed') {
   return mesh;
 }
 
-// Recessed Architectural Window (sash or diamond-leaded brewery 3-light!)
+// Stencil-portal recessed window system: punches a true 3D depth recess behind any flat solid wall so
+// non-bay wooden window frames sit genuinely inset ~2 cm behind the brickwork with real parallax reveals,
+// while respecting all foreground occluders and keeping proud stone sills outside the opening.
+let _nextWindowPortalId = 0;
+export const RECESSED_WINDOW_ORDER = 5000;
+
+const _portalMarkMat = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: false,
+  depthTest: true,
+  polygonOffset: true,
+  polygonOffsetFactor: -1,
+  polygonOffsetUnits: -1,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.AlwaysStencilFunc,
+  stencilFail: THREE.KeepStencilOp,
+  stencilZFail: THREE.KeepStencilOp,
+  stencilZPass: THREE.ReplaceStencilOp
+});
+
+const _portalResetMat = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: false,
+  depthTest: false,
+  stencilWrite: true,
+  stencilRef: 0,
+  stencilFunc: THREE.AlwaysStencilFunc,
+  stencilFail: THREE.ReplaceStencilOp,
+  stencilZFail: THREE.ReplaceStencilOp,
+  stencilZPass: THREE.ReplaceStencilOp
+});
+
+const _portalBackingCache = new WeakMap();
+export function getPortalBackingMat(baseMat) {
+  if (!baseMat) return baseMat;
+  let cached = _portalBackingCache.get(baseMat);
+  if (cached) return cached;
+  cached = baseMat.clone();
+  cached.depthTest = true;
+  cached.depthFunc = THREE.AlwaysDepth;
+  cached.depthWrite = true;
+  cached.stencilWrite = true;
+  cached.stencilRef = 1;
+  cached.stencilFunc = THREE.EqualStencilFunc;
+  cached.stencilFail = THREE.KeepStencilOp;
+  cached.stencilZFail = THREE.KeepStencilOp;
+  cached.stencilZPass = THREE.KeepStencilOp;
+  _portalBackingCache.set(baseMat, cached);
+  return cached;
+}
+
+const _portalRevealCache = new WeakMap();
+function getPortalRevealMat(baseMat) {
+  if (!baseMat) return baseMat;
+  let cached = _portalRevealCache.get(baseMat);
+  if (cached) return cached;
+  cached = baseMat.clone();
+  cached.depthTest = true;
+  cached.depthFunc = THREE.LessEqualDepth;
+  cached.depthWrite = true;
+  cached.stencilWrite = true;
+  cached.stencilRef = 1;
+  cached.stencilFunc = THREE.EqualStencilFunc;
+  cached.stencilFail = THREE.KeepStencilOp;
+  cached.stencilZFail = THREE.KeepStencilOp;
+  cached.stencilZPass = THREE.KeepStencilOp;
+  _portalRevealCache.set(baseMat, cached);
+  return cached;
+}
+
+function makeApertureGeo(w, h, pad = 0, arched = false) {
+  if (!arched) return new THREE.PlaneGeometry(w + pad * 2, h + pad * 2);
+  const hw = w / 2 + pad;
+  const hh = h / 2;
+  const r = w / 2 + pad;
+  const shape = new THREE.Shape();
+  shape.moveTo(-hw, -hh - pad);
+  shape.lineTo(hw, -hh - pad);
+  shape.lineTo(hw, hh);
+  shape.absarc(0, hh, r, 0, Math.PI, false);
+  shape.closePath();
+  return new THREE.ShapeGeometry(shape, 24);
+}
+
+const _defaultRevealMat = new THREE.MeshStandardMaterial({
+  color: '#6b4536',
+  roughness: 0.94,
+  metalness: 0.0
+});
+
+export function attachWindowRecess(g, {
+  w,
+  h,
+  backingMat,
+  revealMat = null,
+  apertureZ = 0.002,
+  recessDepth = 0.082,
+  x = 0,
+  y = 0,
+  arched = false,
+  markBacking = true
+}) {
+  const order = 200 + (_nextWindowPortalId++) * 4;
+  const rMat = getPortalRevealMat(revealMat || _defaultRevealMat);
+
+  // 1. Mark visible aperture pixels in stencil buffer (respects all foreground occluders!)
+  const mark = new THREE.Mesh(makeApertureGeo(w, h, 0, arched), _portalMarkMat);
+  mark.position.set(x, y, apertureZ);
+  mark.renderOrder = order;
+  mark.castShadow = false;
+  mark.receiveShadow = false;
+  g.add(mark);
+
+  // 2. Push depth buffer back to recess backplane & draw interior/curtains ONLY inside stencil == 1
+  const backing = new THREE.Mesh(
+    makeApertureGeo(w, h, 0.04, arched),
+    getPortalBackingMat(backingMat)
+  );
+  backing.position.set(x, y, apertureZ - recessDepth);
+  backing.renderOrder = order + 1;
+  backing.castShadow = false;
+  backing.receiveShadow = false;
+  if (markBacking) {
+    backing.userData.isWindowBacking = true;
+    backing.userData.isPortalBacking = true;
+  }
+  g.add(backing);
+
+  // 3. Inward-facing masonry reveal walls (stencil-clipped to aperture == 1 so zero outward protrusion!)
+  const midZ = apertureZ - recessDepth * 0.5;
+  const leftRev = new THREE.Mesh(new THREE.PlaneGeometry(recessDepth, h), rMat);
+  leftRev.rotation.y = Math.PI / 2;
+  leftRev.position.set(x - w / 2, y, midZ);
+  leftRev.renderOrder = order + 2;
+  g.add(leftRev);
+
+  const rightRev = new THREE.Mesh(new THREE.PlaneGeometry(recessDepth, h), rMat);
+  rightRev.rotation.y = -Math.PI / 2;
+  rightRev.position.set(x + w / 2, y, midZ);
+  rightRev.renderOrder = order + 2;
+  g.add(rightRev);
+
+  if (arched) {
+    const rMatBack = rMat.clone();
+    rMatBack.side = THREE.BackSide;
+    const archSoffit = new THREE.Mesh(
+      new THREE.CylinderGeometry(w / 2, w / 2, recessDepth, 24, 1, true, -Math.PI / 2, Math.PI),
+      rMatBack
+    );
+    archSoffit.rotation.x = -Math.PI / 2;
+    archSoffit.position.set(x, y + h / 2, midZ);
+    archSoffit.renderOrder = order + 2;
+    g.add(archSoffit);
+  } else {
+    const topRev = new THREE.Mesh(new THREE.PlaneGeometry(w, recessDepth), rMat);
+    topRev.rotation.x = Math.PI / 2;
+    topRev.position.set(x, y + h / 2, midZ);
+    topRev.renderOrder = order + 2;
+    g.add(topRev);
+  }
+
+  const botRev = new THREE.Mesh(new THREE.PlaneGeometry(w, recessDepth), rMat);
+  botRev.rotation.x = -Math.PI / 2;
+  botRev.position.set(x, y - h / 2, midZ);
+  botRev.renderOrder = order + 2;
+  g.add(botRev);
+
+  // 4. Immediately clear stencil to 0 so no other window can ever see stale stencil bits
+  const reset = new THREE.Mesh(makeApertureGeo(w, h, 0.02, arched), _portalResetMat);
+  reset.position.set(x, y, apertureZ);
+  reset.renderOrder = order + 3;
+  reset.castShadow = false;
+  reset.receiveShadow = false;
+  g.add(reset);
+
+  return backing;
+}
+
+// Recessed Architectural Window (wooden frame genuinely inset ~2 cm behind brickwork reveal, with proud stone sill!)
 export function createWindow({
   w = 1.15,
   h = 1.65,
@@ -205,77 +384,78 @@ export function createWindow({
   const g = new THREE.Group();
   const fMat = frameMat || (style === 'diamond' ? mats.woodDark : mats.whitePaint);
   const glassMat = style === 'diamond' ? mats.windowGlassDiamond : mats.windowGlassSash;
-  const depth = 0.14;
 
-  // Recessed frame surround
-  const frameT = 0.08;
-  const topBar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, frameT, depth), fMat);
-  topBar.position.set(0, h / 2 - frameT / 2, 0.02);
-  g.add(topBar);
+  // Recessed interior backing & 3D brick reveal (frame sits genuinely inset ~2 cm behind wall face!)
+  const backingMat = style === 'louvre'
+    ? mats.ironDark
+    : (hasCurtains
+      ? (mats.windowCurtainBacking || mats.windowInteriorBacking || mats.ironDark)
+      : (mats.windowInteriorBacking || mats.ironDark));
+  attachWindowRecess(g, {
+    w,
+    h,
+    backingMat,
+    apertureZ: 0.002,
+    recessDepth: 0.082,
+    markBacking: style !== 'louvre'
+  });
 
-  const botBar = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, frameT, depth), fMat);
-  botBar.position.set(0, -h / 2 + frameT / 2, 0.02);
-  g.add(botBar);
+  // Wooden frame inset ~2 cm behind brick face (front face at z = -0.040 -> exact 2 cm inset for +0.02 callers!)
+  const frameT = 0.075;
+  const depth = 0.022;
+  const frameZ = -0.051; // front face at -0.040, back at -0.062
+  const addRecessed = (mesh) => {
+    mesh.renderOrder = RECESSED_WINDOW_ORDER;
+    g.add(mesh);
+    return mesh;
+  };
 
-  const leftBar = new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), fMat);
-  leftBar.position.set(-w / 2 + frameT / 2, 0, 0.02);
-  g.add(leftBar);
+  const topBar = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, frameT, depth), fMat));
+  topBar.position.set(0, h / 2 - frameT / 2, frameZ);
 
-  const rightBar = new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), fMat);
-  rightBar.position.set(w / 2 - frameT / 2, 0, 0.02);
-  g.add(rightBar);
+  const botBar = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(w + 0.01, frameT, depth), fMat));
+  botBar.position.set(0, -h / 2 + frameT / 2, frameZ);
 
-  // Projecting stone sill
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.24, 0.11, 0.22), mats.stone);
-  sill.position.set(0, -h / 2 - 0.04, 0.06);
+  const leftBar = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), fMat));
+  leftBar.position.set(-w / 2 + frameT / 2, 0, frameZ);
+
+  const rightBar = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), fMat));
+  rightBar.position.set(w / 2 - frameT / 2, 0, frameZ);
+
+  // Projecting proud stone sill (intentionally stands clear of the brickwork & tucks cleanly under inset frame)
+  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.105, 0.22), mats.stone);
+  sill.position.set(0, -h / 2 - 0.048, 0.045);
   g.add(sill);
 
-  // Segmental brick arch / stone lintel above
+  // Flush segmental brick arch / stone lintel above opening
   if (hasArchLintel) {
     const lintelMat = style === 'diamond' ? mats.brickChimney : mats.stone;
-    const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.18, 0.12), lintelMat);
-    lintel.position.set(0, h / 2 + 0.08, 0.04);
+    const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 0.20, 0.18, 0.020), lintelMat);
+    lintel.position.set(0, h / 2 + 0.088, -0.024);
     g.add(lintel);
   }
 
-  // Interior glazing or louvres
+  // Interior glazing or recessed louvres
   if (style === 'louvre') {
-    const back = new THREE.Mesh(new THREE.BoxGeometry(w - 0.1, h - 0.1, 0.04), mats.ironDark);
-    back.position.set(0, 0, -0.02);
-    g.add(back);
     const slats = Math.max(6, Math.round(h / 0.14));
     for (let i = 0; i < slats; i++) {
       const sy = -h / 2 + 0.12 + (i / (slats - 1)) * (h - 0.24);
-      const slat = new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.08, 0.05), mats.woodDark);
-      slat.position.set(0, sy, 0.04);
+      const slat = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(w - 0.12, 0.075, 0.022), mats.woodDark));
+      slat.position.set(0, sy, -0.050);
       slat.rotation.x = 0.42;
-      g.add(slat);
     }
   } else {
-    // Recessed warm dim room interior (or draped Edwardian curtains for upstairs house windows) behind the semi-transparent glass!
-    const backingMat = hasCurtains
-      ? (mats.windowCurtainBacking || mats.windowInteriorBacking || mats.ironDark)
-      : (mats.windowInteriorBacking || mats.ironDark);
-    const backing = new THREE.Mesh(
-      new THREE.PlaneGeometry(w - 0.10, h - 0.10),
-      backingMat
-    );
-    backing.position.set(0, 0, 0.004);
-    backing.userData.isWindowBacking = true;
-    g.add(backing);
-
-    // Semi-transparent reflective glass pane seated 4cm proud of the recessed interior for real visible depth
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, h - 0.12), glassMat);
-    pane.position.set(0, 0, 0.044);
+    // Semi-transparent reflective glass pane seated cleanly inside the recessed wooden frame
+    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.10, h - 0.10), glassMat);
+    pane.position.set(0, 0, -0.062);
     g.add(pane);
 
-    // Extra vertical mullions for multi-light windows (e.g., 3-light brewery window in 016.png!)
+    // Extra vertical wooden mullions for multi-light windows (inset inside frame)
     if (lights > 1) {
       for (let i = 1; i < lights; i++) {
         const mx = -w / 2 + (i / lights) * w;
-        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.075, h - 0.06, 0.11), fMat);
-        mullion.position.set(mx, 0, 0.048);
-        g.add(mullion);
+        const mullion = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(0.068, h - 0.04, 0.020), fMat));
+        mullion.position.set(mx, 0, -0.052);
       }
     }
   }
@@ -353,7 +533,7 @@ export function placeOpeningsAlongEdges(group, edges, items, mats, groundFn = nu
       if (dist <= s.start + s.len) { seg = s; break; }
     }
     const local = (dist - seg.start) / seg.len;
-    const offset = item.offset ?? 0.03;
+    const offset = item.offset ?? (item.kind === 'grating' ? 0.03 : 0.018);
     const x = seg.p0[0] + seg.dx * local + seg.nx * offset;
     const z = seg.p0[1] + seg.dz * local + seg.nz * offset;
     const rotY = Math.atan2(seg.nx, seg.nz);

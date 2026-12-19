@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBrickBox, createDoor, createGableRoof, createChimneyStack, createWindow,
-  createIvyCluster, createGasLamp, setShadow } from './archHelpers.js';
+  createIvyCluster, createGasLamp, setShadow, attachWindowRecess, RECESSED_WINDOW_ORDER } from './archHelpers.js';
 import { roadster } from './kilnYard.js';
 import { getTerrainHeight } from './terrainData.js';
 
@@ -243,7 +243,8 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   const pane = mats.windowGlassPlain.clone();
   pane.opacity = .34;
   pane.emissiveIntensity = .045;
-  // Sashes with dark outer cases and a round head over the hotel entrance.
+  // Recessed sashes (~2 cm inset behind brick face) with dark outer wooden cases, round head over entrance & proud stone sills.
+  const rec = (mesh) => { mesh.renderOrder = RECESSED_WINDOW_ORDER; return mesh; };
   for (const x of [-6.47,entry,-.50,gate]) {
     for (const y of [1.68,4.08]) {
       if (y<2 && (x===gate || x===entry)) continue;
@@ -251,35 +252,54 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
       const width = arched ? .87 : 1.24;
       const height = arched ? 1.18 : y<2 ? 1.58 : 1.49;
       const cy = arched ? 4.13 : y;
-      box(oak,x,cy,.025,width+.14,height+.16,.05);
-      box(shade,x,cy,.063,width,height,.018);
-      if (y < 2) panel(lace,x,cy-height*.32,.085,width-.08,height*.31);
-      panel(pane,x,cy,.101,width,height);
+      const outerW = width + .10;
+      const outerH = height + .10;
+      attachWindowRecess(front, {
+        w: outerW,
+        h: arched ? height + .04 : outerH,
+        x,
+        y: cy,
+        arched,
+        backingMat: shade,
+        apertureZ: .002,
+        recessDepth: .072,
+        markBacking: false
+      });
+      // Recessed dark oak outer casing (front face at z = -0.020 -> exact 2 cm inset behind brick wall!)
+      const caseT = .052;
       for (const side of [-1,1]) {
-        box(white,x+side*width/2,cy,.12,.043,height,.056);
-        box(white,x,cy+side*height/2,.12,width+.04,.046,.056);
+        rec(box(oak, x + side * (outerW / 2 - caseT / 2), cy, -.028, caseT, outerH, .016));
+      }
+      rec(box(oak, x, cy - outerH / 2 + caseT / 2, -.028, outerW, caseT, .016));
+      if (!arched) rec(box(oak, x, cy + outerH / 2 - caseT / 2, -.028, outerW, caseT, .016));
+      if (y < 2) rec(panel(lace, x, cy - height * .32, -.058, width - .08, height * .31));
+      panel(pane, x, cy, -.048, width, height);
+      for (const side of [-1,1]) {
+        rec(box(white, x + side * width / 2, cy, -.034, .043, height, .014));
+        rec(box(white, x, cy + side * height / 2, -.034, width + .04, .046, .014));
       }
       const cols = arched ? 2 : 4;
-      for (let i=1;i<cols;i++) box(white,x+width*(i/cols-.5),cy,.12,.022,height,.03);
+      for (let i=1;i<cols;i++) rec(box(white, x + width * (i / cols - .5), cy, -.038, .022, height, .012));
       for (const offset of [-.20,.065,.285]) {
-        box(white,x,cy+offset*height,.12,width,offset<0?.05:.022,.04);
+        rec(box(white, x, cy + offset * height, -.036, width, offset < 0 ? .046 : .022, .014));
       }
-      box(oak,x,cy-height/2-.056,.102,width+.22,.10,.21);
+      // Projecting proud stone sill
+      box(stone, x, cy - height / 2 - .056, .072, width + .22, .10, .22);
       if (y>2) {
         const planter = createFlowerWindowBox({
           w:width+.13, h:.145, d:.205, mats, boxMat:oak, palette:'hotel',
           seed: 436 + Math.round(x*100)
         });
-        place(planter,x,cy-height/2-.01,.21);
+        place(planter,x,cy-height/2-.01,.16);
       }
-      if (arched) panelTop(x,cy+height/2,width/2);
+      if (arched) panelTop(x, cy + height / 2, width / 2);
     }
   }
   function panelTop(x,y,r) {
-    place(new THREE.Mesh(new THREE.CircleGeometry(r,32,0,Math.PI),pane),x,y,.10);
-    place(new THREE.Mesh(new THREE.TorusGeometry(r,.04,6,28,Math.PI),oak),x,y,.116);
+    place(new THREE.Mesh(new THREE.CircleGeometry(r,32,0,Math.PI),pane),x,y,-.048);
+    rec(place(new THREE.Mesh(new THREE.TorusGeometry(r,.026,6,28,Math.PI),oak),x,y,-.032));
     for (const angle of [-.69,0,.69]) {
-      box(white,x-r/2*Math.sin(angle),y+r/2*Math.cos(angle),.14,.024,r,.03).rotation.z=angle;
+      rec(box(white,x-r/2*Math.sin(angle),y+r/2*Math.cos(angle),-.038,.022,r,.012)).rotation.z=angle;
     }
   }
   // Narrow windows on the exposed gable return look back towards the inn.
@@ -288,7 +308,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   place(gable,end,0,projection/2);
   for (const [y,height] of [[1.58,.91],[3.54,1.28]]) {
     const sash = createWindow({w:.68,h:height,style:'sash',mats,hasArchLintel:false});
-    sash.position.set(0,y,.026);
+    sash.position.set(0,y,.02);
     gable.add(sash);
   }
   // The reverse view along High Street shows a single upper sash, then
@@ -299,14 +319,28 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   const back = projection;
   for (const x of [end+2.25,seam+1.58,seam+3.04]) {
     const cy=4.04;
-    box(trim,x,cy,back+.04,1.14,1.89,.09);
-    box(blind,x,cy,back+.094,1.01,1.73,.026);
-    panel(pane,x,cy,back+.117,1.01,1.73);
-    for (const dx of [-.17,.17]) box(white,x+dx,cy,back+.136,.015,1.73,.021);
-    for (const dy of [-.55,-.27,0,.31,.59]) {
-      box(dy===0?trim:white,x,cy+dy,back+.14,1.04,dy===0?.044:.016,.024);
+    const fw = 1.14, fh = 1.89, ft = .065;
+    attachWindowRecess(front, {
+      w: fw,
+      h: fh,
+      x,
+      y: cy,
+      backingMat: blind,
+      apertureZ: back + .002,
+      recessDepth: .072,
+      markBacking: false
+    });
+    // Recessed dark timber outer frame (front face at back - 0.020 -> exact 2 cm inset!)
+    for (const side of [-1, 1]) {
+      rec(box(trim, x + side * (fw / 2 - ft / 2), cy, back - .028, ft, fh, .016));
+      rec(box(trim, x, cy + side * (fh / 2 - ft / 2), back - .028, fw, ft, .016));
     }
-    box(stone,x,cy-.95,back+.095,1.25,.076,.24);
+    panel(pane, x, cy, back - .048, 1.01, 1.73);
+    for (const dx of [-.17,.17]) rec(box(white, x + dx, cy, back - .036, .015, 1.73, .012));
+    for (const dy of [-.55,-.27,0,.31,.59]) {
+      rec(box(dy === 0 ? trim : white, x, cy + dy, back - .035, 1.04, dy === 0 ? .044 : .016, .014));
+    }
+    box(stone, x, cy - .95, back + .065, 1.25, .08, .22);
   }
   box(iron,seam,2.59,back+.077,.099,5.14,.112);
   box(iron,end+shopWidth/2,5.02,back+.21,shopWidth,.09,.12);

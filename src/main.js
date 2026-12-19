@@ -49,7 +49,8 @@ const renderer = new THREE.WebGLRenderer({
   canvas,
   antialias: !quality.isMobile,
   powerPreference: 'high-performance',
-  alpha: false
+  alpha: false,
+  stencil: true
 });
 renderer.setPixelRatio(pixelRatio(quality, window.innerWidth, window.innerHeight));
 renderer.setSize(window.innerWidth, window.innerHeight);

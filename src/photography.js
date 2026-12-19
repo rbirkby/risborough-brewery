@@ -162,8 +162,12 @@ export function createPhotography(renderer, camera, env, quality) {
 
   const gl = renderer.getContext();
   const samples = gl.getInternalformatParameter(gl.RENDERBUFFER, gl.RGBA16F, gl.SAMPLES);
+  const depthTexture = new THREE.DepthTexture(1, 1, THREE.UnsignedInt248Type);
+  depthTexture.format = THREE.DepthStencilFormat;
   const frame = new THREE.WebGLRenderTarget(1, 1, {
-    type: THREE.HalfFloatType, depthTexture: new THREE.DepthTexture(1, 1),
+    type: THREE.HalfFloatType,
+    stencilBuffer: true,
+    depthTexture,
     samples: samples?.includes(4) ? 4 : 0
   });
   const lighting = new THREE.WebGLRenderTarget(1, 1, { type: THREE.HalfFloatType, depthBuffer: false });
