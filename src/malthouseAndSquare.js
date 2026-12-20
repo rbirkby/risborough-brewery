@@ -7036,6 +7036,255 @@ function buildHighStWestTerrace555(terrace, mats) {
   return g;
 }
 
+// Shop samples face along the window. Each horizontal section measures
+// height, toe, back and half-width in metres, from the sole upwards.
+function tappingFootwear() {
+  const finish = (color,roughness=.48) => new THREE.MeshStandardMaterial({color,roughness});
+  const black = finish('#292323',.29), tan = finish('#b46c37'), oxblood = finish('#7d3022',.34);
+  const calf = finish('#623820'), cream = finish('#dbbe8d'), elastic = finish('#322827',.95);
+  const sole = finish('#211915'), welt = finish('#b38452'), lining = finish('#120e0b',.98);
+  const button = new THREE.MeshStandardMaterial({color:'#edc184',metalness:.46,roughness:.31});
+  const styles = {
+    riding: [black,.027,[[.134,.042,.143,.044],[.24,.038,.15,.056],[.37,.024,.16,.068],[.43,.026,.16,.067]]],
+    button: [oxblood,.046,[[.125,.046,.139,.04],[.19,.05,.141,.041],[.27,.035,.155,.053]]],
+    work: [tan,.023,[[.12,.029,.149,.054],[.182,.027,.152,.057]]],
+    elastic: [calf,.027,[[.118,.039,.145,.046],[.168,.04,.147,.046]]],
+    oxford: [oxblood,.021,[]],
+    slipper: [black,.054,[]]
+  };
+  function sample(style, facing) {
+    const shoe = new THREE.Group();
+    shoe.name = 'Tapping — '+style;
+    const [leather,heel,shaft] = styles[style];
+    // Lift the waist of the sole over the stacked heel and curl up the toe.
+    function point([y,lo,hi,r],angle) {
+      const c = Math.cos(angle);
+      const x = lo+(hi-lo)*(.5+.5*c);
+      const rise = heel*THREE.MathUtils.smoothstep(x,-.042,.085);
+      const toe = .012*(1-THREE.MathUtils.smoothstep(x,-.16,-.095));
+      const width = r*Math.sin(angle)*(shaft.length && y>.102 ? 1 : 1-.13*c+.12*c*c);
+      return new THREE.Vector3(x,y+rise+toe,width);
+    }
+    function loft(rows,mat,flat=false) {
+      const pos=[], idx=[], n=20;
+      rows.forEach((row,i)=>{
+        for(let j=0;j<n;j++) {
+          const p=point(row,2*Math.PI*j/n);
+          pos.push(p.x,flat?row[0]:p.y,p.z);
+          if(i===0) continue;
+          const a=(i-1)*n+j, b=(i-1)*n+(j+1)%n;
+          idx.push(a,a+n,b,b,a+n,b+n);
+        }
+      });
+      const geo=new THREE.BufferGeometry();
+      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
+      geo.setIndex(idx);
+      geo.computeVertexNormals();
+      shoe.add(new THREE.Mesh(geo,mat));
+    }
+    function cord(points,r,mat) {
+      const curve=new THREE.CatmullRomCurve3(points);
+      shoe.add(new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(4,points.length),r,5),mat));
+    }
+    const base = [.018,-.157,.148,.056];
+    loft([[0,.067,.147,.041],[heel+.01,.059,.15,.045]],sole,true);
+    loft([[0,-.158,.15,.058],[.012,-.163,.154,.06]],sole);
+    loft([[.012,-.163,.154,.06],base],welt);
+    const low = style==='slipper';
+    const throat = low ? [.051,-.044,.146,.049] : [.086,.02,.147,.05];
+    const vamp = [base,[.033,-.156,.149,.056],[.048,-.136,.15,.054],
+      low ? [.05,-.09,.15,.051] : [.061,-.076,.151,.053],throat];
+    const top = shaft.at(-1) || throat;
+    const [y,l,h,r] = top;
+    loft(style==='button' ? vamp : [...vamp,...shaft],leather);
+    const inside = [y,l+.008,h-.008,r-.007];
+    loft([top,[y+.005,l,h,r],inside],style==='riding'?tan:welt);
+    loft([inside,[y-.025,(l+h)/2-.001,(l+h)/2+.001,.001]],lining);
+    if (style==='riding') loft([[.375,.022,.162,.069],[.427,.024,.162,.069]],tan);
+    if (style==='button') {
+      loft([throat,...shaft],cream);
+      const seam=shaft.map(row=>point(row,1.98*facing));
+      cord(seam,.003,calf);
+      for(let i=0;i<6;i++) {
+        const stud=new THREE.Mesh(new THREE.SphereGeometry(.007,8,6),black);
+        stud.position.copy(new THREE.CatmullRomCurve3(seam).getPoint(i/5));
+        shoe.add(stud);
+      }
+    }
+    if (style==='elastic') {
+      const gore=new THREE.Mesh(new THREE.PlaneGeometry(.043,.074),elastic);
+      gore.position.set(.092,.155,.047*facing);
+      if (facing<0) gore.rotation.y = Math.PI;
+      shoe.add(gore);
+    }
+    if (low) {
+      const buckle=new THREE.Mesh(new THREE.TorusGeometry(.012,.003,5,12),button);
+      buckle.position.set(-.066,.054,0);
+      buckle.rotation.x=-Math.PI/2;
+      shoe.add(buckle);
+    }
+    if (style==='work'||style==='oxford') {
+      const line = [vamp[3],throat,...shaft];
+      const count = shaft.length ? 8 : 4;
+      const edge = side => new THREE.CatmullRomCurve3(line.map(row=>point(row,Math.PI+side*.42)));
+      const edges = [edge(-1),edge(1)], centre=edge(0);
+      for(let i=0;i<count;i++) {
+        const t=.26+i*.68/count;
+        const mid=centre.getPoint(t+.03);
+        mid.x-=.003;
+        mid.y+=.003;
+        cord([edges[i%2].getPoint(t),mid,edges[1-i%2].getPoint(t+.06)],.0024,shaft.length?black:welt);
+      }
+    }
+    return shoe;
+  }
+  return sample;
+}
+
+// No. 2 Market Square, immediately beside Ridley's chemist. The photograph
+// cuts off on the left, so preserve the original left bay and entrance.
+function buildTappingShop({ w, d, h }, mats) {
+  const g = new THREE.Group();
+  const front = new THREE.Group();
+  front.position.z = d/2;
+  g.add(front);
+  function place(obj,x,y,z) {
+    obj.position.set(x,y,z);
+    front.add(obj);
+    return obj;
+  }
+  function box(mat,x,y,z,width,height,depth) {
+    return place(new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),mat),x,y,z);
+  }
+  function panel(mat,x,y,z,width,height) {
+    return place(new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat),x,y,z);
+  }
+
+  const lime = new THREE.MeshStandardMaterial({color:'#e7e1d2',roughness:.94});
+  const body = createBrickBox(w,h,d,mats,'brickWarm');
+  body.material[4] = lime;
+  body.position.y = h/2;
+  body.userData.isSquareCollider = true;
+  g.add(body);
+  const roof = createGableRoof({width:d,length:w,pitchHeight:2.6,mats,roofSet:'clayTile',gableBrickType:'brickWarm'});
+  roof.rotation.y = Math.PI/2;
+  roof.position.y = h;
+  g.add(roof);
+  const stack = createChimneyStack({w:.85,d:.65,h:1.85,pots:2,mats});
+  stack.position.set(w*.25,h+2.6*.68,0);
+  g.add(stack);
+  const left = -w/4;
+  for (const x of [left, .63, 2.96]) {
+    place(createWindow({w:1.15,h:1.42,style:'sash',mats}),x,h-1.45,.02);
+  }
+  place(createDoor({w:1.05,h:2.15,mats,doorMat:mats.woodGreen,hasStep:false}),left,.26,.03);
+  box(mats.stone,left,.156,.25,1.29,.21,.50);
+
+  const dark = mats.woodDark, white = mats.whitePaint;
+  const recess = new THREE.MeshStandardMaterial({color:'#171412',roughness:.9});
+  const glass = mats.windowGlassPlain.clone();
+  glass.opacity = .41;
+  glass.emissiveIntensity = .03;
+  box(mats.ironDark,0,h-.09,.14,w,.11,.14);
+  box(mats.ironDark,w/2-.08,h/2,.09,.087,h,.085);
+
+  // A continuous moulded fascia above a multipane display and a
+  // shadowed doorway. The lettering is inferred from the directory.
+  const start = -1.03, end = w/2-.14, mid = (start+end)/2, span = end-start;
+  box(dark,mid,2.94,.214,span,.35,.428);
+  box(dark,mid,3.15,.26,span+.14,.085,.53);
+  box(mats.ironDark,mid,3.206,.29,span+.18,.032,.59);
+  box(dark,mid,2.74,.25,span+.08,.064,.51);
+  const fascia = new THREE.MeshStandardMaterial({map:mats.createSignTexture(['R. TAPPING     BOOT & SHOE MAKER'],{
+    w:1536,h:104,bg:'#42372b',border:null,textColor:'#d4c39e',fontMain:'bold 65px Georgia, serif'
+  })});
+  panel(fascia,mid,2.94,.431,span-.12,.32);
+  const lining = new THREE.MeshStandardMaterial({color:'#d1c1a2',emissive:'#78684a',emissiveIntensity:.39});
+  const doorX = end-.63;
+  box(recess,doorX,1.49,.056,1.26,2.49,.09);
+  const door = createDoor({w:.97,h:2.02,doorMat:dark,mats,hasStep:false});
+  door.traverse(o=>{ if (o.material===white) o.material=dark; });
+  place(door,doorX,.255,.094);
+  box(mats.stone,doorX,.159,.28,1.26,.193,.56);
+  panel(glass,doorX,2.525,.19,1.02,.28);
+  box(dark,end-.065,1.48,.20,.13,2.54,.4);
+  const sample = tappingFootwear();
+  for (const [a,b] of [[start,.99],[.99,end-1.26]]) {
+    const x=(a+b)/2, width=b-a;
+    box(lining,x,1.63,.06,width,2.22,.10);
+    box(dark,x,.37,.23,width,.56,.46).userData.isSquareCollider=true;
+    box(dark,x,.66,.25,width,.075,.52);
+    panel(glass,x,1.68,.397,width,2.03);
+    for (const edge of [a,b]) box(dark,edge,1.47,.23,.115,2.52,.46);
+    for (let i=1;i<3;i++) box(dark,a+i*width/3,1.68,.414,.045,2.05,.046);
+    for (const y of [1.43,2.13,2.66]) box(dark,x,y,.418,width,.064,.055);
+    // Lift the low shoes above the leaning boards. Centre each sample
+    // in a pane so that a glazing bar never cuts across the shoe.
+    const stock = a===start
+      ? [['oxford','slipper','elastic'],['riding','work','button']]
+      : [['slipper','oxford','work'],['elastic','button','riding']];
+    for (const [row,styles] of stock.entries()) {
+      const y = row===0 ? 1.205 : 1.54;
+      box(mats.woodOak,x,y,.24,width-.1,.035,.24);
+      styles.forEach((style,i)=>{
+        const facing = a===start ? 1 : -1;
+        const shoe = place(sample(style,facing),a+(i+.5)*width/3,y+.0175,.25);
+        const angle = style==='work' || style==='oxford' ? .54 : .21;
+        shoe.rotation.y = facing===1 ? angle : Math.PI-angle;
+        if (row===0 && (style==='work' || style==='elastic')) shoe.scale.setScalar(.76);
+      });
+    }
+  }
+  // The crop shows pale boards, but their artwork is conjectural.
+  const cards = ['#503527','#373f44','#68372d'].map((ink,i)=>{
+    const card = document.createElement('canvas');
+    card.width = 256;
+    card.height = 336;
+    const ctx = card.getContext('2d');
+    ctx.fillStyle = '#d8ceb0';
+    ctx.fillRect(0,0,256,336);
+    ctx.fillStyle = ctx.strokeStyle = ink;
+    ctx.lineWidth = 4;
+    ctx.strokeRect(11,11,234,314);
+    ctx.textAlign = 'center';
+    ctx.font = 'bold 32px Georgia, serif';
+    ctx.fillText('R. TAPPING',128,61);
+    ctx.font = 'bold 28px Georgia, serif';
+    ctx.fillText(['BOOTS','SHOES','REPAIRS'][i],128,295);
+    ctx.fillRect(39,78,178,2);
+    ctx.fillRect(39,252,178,2);
+    ctx.save();
+    if (i===2) { ctx.translate(256,0); ctx.scale(-1,1); }
+    const ankle = i===1 ? 167 : 106;
+    ctx.beginPath();
+    ctx.moveTo(143,ankle);
+    ctx.lineTo(203,ankle+3);
+    ctx.lineTo(206,228);
+    ctx.lineTo(161,228);
+    ctx.lineTo(158,214);
+    ctx.bezierCurveTo(123,216,98,240,48,222);
+    ctx.quadraticCurveTo(35,196,72,194);
+    ctx.quadraticCurveTo(132,187,143,ankle);
+    ctx.fill();
+    ctx.restore();
+    const map = new THREE.CanvasTexture(card);
+    map.colorSpace = THREE.SRGBColorSpace;
+    return new THREE.MeshStandardMaterial({map,roughness:.98});
+  });
+  for (let i=0;i<5;i++) {
+    const height = .95+.06*Math.sin(i*2);
+    const board = place(new THREE.Group(),-.72+i*.805,.17+height*.478,.65);
+    board.rotation.x = -.29;
+    board.rotation.z = .027*Math.cos(i*3);
+    board.add(new THREE.Mesh(new THREE.BoxGeometry(.77,height,.052),dark));
+    const inset = new THREE.Mesh(new THREE.PlaneGeometry(.694,height-.08),cards[i%3]);
+    inset.position.z=.028;
+    board.add(inset);
+  }
+  setShadow(g,true,true);
+  return g;
+}
+
 // South Market Square (immediately left/east of Town Farm): Historic 1905 Ivy-Clad Georgian House & Chemist & Stationer ("Whiteleaf")
 // Exact match to archival Market Square photograph:
 //   - Weathered brick/masonry body (exact OSM trapezoid polyLocal, h = 5.45m eaves) under steep clay-tile roof
@@ -7094,7 +7343,7 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
   g.add(gutter);
 
   // Two historic weathered brick chimney stacks matching the archival skyline!
-  // (a) Tall chunky brick party-wall stack on the far left (-X) + small flue pot peeking on the ridge beside it
+  // (a) Stack at the right edge of the chemist, where the shop meets the house.
   {
     const chL = new THREE.Group();
     const chMat = mats.makeScaledBrick(mats.sets.brickWarm, 1.1, 2.2, 0.92);
@@ -7105,10 +7354,10 @@ function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
     cap.position.y = 2.78;
     chL.add(cap);
     openBrickFlue([shaft, cap], .74, .48, mats);
-    chL.position.set(-5.55, h + pitchH - 0.72, 0.15);
+    chL.position.set(-1.80, h + pitchH - 0.72, 0.15);
     g.add(chL);
     const tinyPot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 10), mats.terracotta);
-    tinyPot.position.set(-4.35, h + pitchH + 0.18, 0.05);
+    tinyPot.position.set(chL.position.x + 1.20, h + pitchH + 0.18, 0.05);
     g.add(tinyPot);
   }
   // (b) Slender corbelled brick ridge chimney stack over the right-hand house section
@@ -8699,8 +8948,106 @@ function addChurchEndTimothyEastPair(root, mats) {
   }
 }
 
+// South end of the Duke Street row, next to Adcock's. The photograph
+// shows a narrow brick shop with splayed glazing behind two turned posts.
+function addJackmanFront(g, w, d, h, mats) {
+  const front = new THREE.Group();
+  front.name = 'Duke Street — Jackman shopfront';
+  front.position.z = d/2;
+  g.add(front);
+  function place(obj,x,y,z,parent=front) {
+    obj.position.set(x,y,z);
+    parent.add(obj);
+    return obj;
+  }
+  function box(mat,x,y,z,width,height,depth,parent) {
+    return place(new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),mat),x,y,z,parent);
+  }
+  const timber = mats.woodDark, iron = mats.ironDark;
+  const enamel = new THREE.MeshStandardMaterial({color:'#302621',roughness:.5});
+  const shade = new THREE.MeshStandardMaterial({color:'#191619',roughness:.9});
+  const glass = mats.windowGlassPlain.clone();
+  const backing = new THREE.MeshStandardMaterial({color:'#302821',roughness:.87});
+  glass.color.set('#b2c4cc');
+  glass.metalness = .42;
+  glass.opacity = .48;
+  glass.emissiveIntensity = .08;
+  const right = w/2, shopW = 3.14, cx = right-shopW/2-.13;
+  const brick = (x,y,z,bw,bh,bd) => place(createBrickBox(bw,bh,bd,mats,'brickWarm'),x,y,z);
+  brick(right/2,h/2,.03,right,h,.12);
+  // The two-light sash stands proud of the eaves in a shallow parapet.
+  brick(cx,4.41,.17,shopW+.15,2.50,.28);
+  box(mats.stone,cx,5.68,.22,shopW+.28,.09,.45);
+  box(iron,cx,5.75,.24,shopW+.38,.06,.51);
+  box(iron,right-.06,2.85,.34,.082,5.55,.09);
+  box(iron,(cx-shopW/2)/2,h-.1,.16,cx-shopW/2,.09,.13);
+  const curtain = box(mats.windowCurtainBacking,cx,4.40,.322,1.56,1.65,.018);
+  curtain.userData.isWindowBacking = true;
+  box(glass,cx,4.40,.34,1.55,1.64,.009);
+  for (const side of [-1,1]) {
+    box(mats.whitePaint,cx+side*.77,4.40,.364,.065,1.70,.066);
+    box(mats.whitePaint,cx,4.40+side*.82,.364,1.58,.061,.066);
+  }
+  box(mats.whitePaint,cx,4.40,.371,.088,1.64,.076);
+  box(mats.whitePaint,cx,4.40,.38,1.52,.042,.055);
+  box(mats.stone,cx,3.515,.394,1.76,.094,.21);
+  const narrowX = (cx-shopW/2)/2+.28;
+  place(createWindow({w:.94,h:1.41,style:'sash',mats}),narrowX,4.01,.11);
+  place(createDoor({w:1.0,h:2.14,doorMat:timber,hasStep:false,mats}),narrowX,.25,.11);
+  box(mats.stone,narrowX,.15,.29,1.28,.2,.59);
+
+  // Glazed entrance, shallow threshold and angled side windows.
+  const sill = .315, head = 2.65, postZ = .78;
+  box(shade,cx,1.49,.12,shopW,2.53,.05);
+  box(mats.stone,cx,.215,.47,shopW,.20,.79).userData.isSquareCollider = true;
+  box(timber,cx,1.46,.19,1.03,2.29,.09);
+  box(backing,cx,1.59,.243,.82,1.53,.016);
+  box(glass,cx,1.59,.255,.82,1.53,.009);
+  box(enamel,cx,.564,.248,.8,.32,.031);
+  box(enamel,cx,1.0,.274,.84,.066,.046);
+  box(iron,cx,2.47,.25,.87,.16,.04);
+  place(new THREE.Mesh(new THREE.SphereGeometry(.036,10,8),mats.bronzeBell),cx+.445,1.12,.29);
+  for (const side of [-1,1]) {
+    const outer = cx+side*(shopW/2-.10);
+    const inner = cx+side*.54;
+    const paneW = Math.hypot(outer-inner,postZ-.25);
+    const bay = place(new THREE.Group(),(inner+outer)/2,0,(postZ+.25)/2);
+    bay.rotation.y = -side*Math.atan2(postZ-.25,Math.abs(outer-inner));
+    box(timber,0,.515,0,paneW,.40,.088,bay);
+    box(backing,0,1.67,-.056,paneW,1.96,.025,bay);
+    box(glass,0,1.67,.003,paneW,1.96,.01,bay);
+    for (const y of [.691,2.38,2.60]) box(enamel,0,y,.021,paneW,.063,.066,bay);
+    box(enamel,0,.98,.021,paneW,.046,.06,bay);
+    box(mats.woodOak,0,.524,.016,paneW-.13,.256,.078,bay);
+    box(timber,inner,1.48,.26,.088,head-sill,.13);
+    box(enamel,outer,1.53,.435,.185,2.55,.70);
+    const profile = [[.095,0],[.095,.17],[.114,.20],[.114,.24],[.08,.27],
+      [.066,.35],[.061,2.14],[.082,2.19],[.081,2.25],[.115,2.29],[.115,2.41]];
+    const turned = new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),12);
+    place(new THREE.Mesh(turned,enamel),outer,.19,postZ+.035);
+    box(timber,outer,2.89,.56,.225,.70,.68);
+    box(enamel,outer,3.255,.57,.28,.088,.73);
+    place(new THREE.Mesh(new THREE.SphereGeometry(.094,12,8),enamel),outer,3.36,.67);
+  }
+  // The lettering is inferred from the neighbouring households in the directory.
+  const sign = new THREE.MeshStandardMaterial({map:mats.createSignTexture(['W. E. JACKMAN'],{
+    w:1024,h:156,bg:'#45332a',textColor:'#dec6a2',border:null,fontMain:'bold 100px Georgia, serif'
+  })});
+  box(timber,cx,2.868,.573,shopW-.18,.47,.51);
+  place(new THREE.Mesh(new THREE.PlaneGeometry(shopW-.46,.398),sign),cx,2.86,.835);
+  for (const [y,bh,bz] of [[2.62,.074,.87],[3.098,.076,.875],[3.172,.083,.96]]) {
+    box(enamel,cx,y,(bz+.31)/2,shopW-.13,bh,bz-.31);
+  }
+  // Central iron crest flanked by shopfront finials.
+  for (const side of [-1,1]) {
+    const curl = [[.43,3.22],[.28,3.24],[.17,3.41],[.08,3.49],[0,3.44],[.04,3.38],[.10,3.4]];
+    const path = new THREE.CatmullRomCurve3(curl.map(([x,y])=>new THREE.Vector3(side*x,y,0)));
+    place(new THREE.Mesh(new THREE.TubeGeometry(path,22,.018,6),iron),cx,0,.77);
+  }
+}
+
 // Generic charming Buckinghamshire Edwardian cottage/shopfront for perimeter & Duke Street
-function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = 'brickWarm', roofSet = 'clayTile', hasAwning = false, isRender = false, polyLocal = null, mats }) {
+function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = 'brickWarm', roofSet = 'clayTile', hasAwning = false, isRender = false, polyLocal = null, jackman = false, mats }) {
   const g = new THREE.Group();
   if (polyLocal && polyLocal.length === 4) {
     const body = createPolygonPrism(polyLocal, h, mats, brickType, 0.0);
@@ -8743,11 +9090,13 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
   }
 
   const chim = createChimneyStack({ w: 0.85, d: 0.65, h: 1.85, pots: 2, mats });
-  chim.position.set(w * 0.25, h + pitchH * 0.68, 0);
+  chim.position.set(jackman ? w/2-.55 : w * 0.25, h + pitchH * 0.68, 0);
   g.add(chim);
 
   const bays = Math.max(2, Math.floor(w / 3.1));
-  for (let i = 0; i < bays; i++) {
+  if (jackman) addJackmanFront(g, w, d, h, mats);
+  const regularBays = jackman ? bays / 2 : bays;
+  for (let i = 0; i < regularBays; i++) {
     const wx = -w / 2 + ((i + 0.5) / bays) * w;
     const uw = createWindow({ w: 1.15, h: 1.42, style: 'sash', mats });
     uw.position.set(wx, h - 1.45, d / 2 + 0.02);
@@ -8766,9 +9115,9 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
 
   if (hasAwning) {
     // Edwardian canvas shopfront awning (visible down Duke Street in Photo 1!)
-    const awning = new THREE.Mesh(new THREE.BoxGeometry(w * 0.62, 0.09, 1.45), mats.awningStripe);
+    const awning = new THREE.Mesh(new THREE.BoxGeometry(jackman ? 3.26 : w * 0.62, 0.09, 1.45), mats.awningStripe);
     awning.rotation.x = 0.42;
-    awning.position.set(w * 0.12, 2.55, d / 2 + 0.68);
+    awning.position.set(jackman ? -w/8 : w * 0.12, 2.55, d / 2 + 0.68);
     awning.castShadow = true;
     g.add(awning);
   }
@@ -10018,7 +10367,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const th = buildTownhouse({
       w: ds.w, d: ds.d, h: ds.h, pitchH: 2.5,
       brickType: 'brickWarm', roofSet: 'clayTile',
-      hasAwning: ds.hasAwning, isRender: ds.isRender, polyLocal, mats
+      hasAwning: ds.hasAwning, isRender: ds.isRender, polyLocal, mats,
+      jackman: ds === SQUARE_BUILDINGS.dukeEast[0]
     });
     seatBuildingOnTerrain(th, ds, { polyLocal, brickType: 'brickWarm' });
     root.add(th);
@@ -10058,7 +10408,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
               ? buildChurchStTwinGables(ss.w, ss.d, mats)
               : ss.label === 'CE-S-West'
                 ? buildChurchStCarriageRange(ss.w, ss.d, mats)
-                : buildTownhouse({
+                : ss.label === 'FishChips'
+                  ? buildTappingShop(ss, mats)
+                  : buildTownhouse({
                   w: ss.w, d: ss.d, h: ss.h, pitchH: ss.isChurchStBrickCorner ? 3.25 : 2.6,
                   brickType: ss.isChurchStBrickCorner ? 'brickBrewery' : 'brickRed',
                   roofSet: 'clayTile',
@@ -10191,8 +10543,11 @@ export function buildMalthouseAndSquare(mats, colliders) {
     // Commercial Hotel — pavement in front of the ground-floor window immediately right of the main doorway
     { swIdx: 0, along: 0.33, inset: 0.36 },
     { swIdx: 8, along: -0.40, inset: 0.38 },  // Steep-roofed cottage right of Lion Arch — on the LEFT of the building near Lion Arch pier!
+    // Jackman, Busby, Lacey & Bloss, Duke Street east. The kerb here is
+    // 25 cm beyond the nominal sidewalk, leaving 35 cm to the lamp centre.
+    { swIdx: 17, along: 0, inset: 0.10 },
     { swIdx: 22, along: -0.38, inset: 0.36 }, // South Market Square NE corner (Princes Fish & Chips) turning into High St
-    { worldPos: [-31.08, 25.92] }             // South Market Square SW corner (Town Farm) — 0.51m inside the curved Church St South curb
+    { worldPos: [-21.77, 21.36] }             // Town Farm, left end facing the house, near the Whiteleaf boundary
   ];
   for (const spec of pavementLampSpecs) {
     let lp;

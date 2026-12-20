@@ -706,9 +706,10 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 38)', text: 'Samuel Adcock (60), Grocer, Stationer & Postmaster, at Post Office, Market Square — with wife Annie (61) and sister Martha (63).' },
       { label: 'Kelly’s 1899–1911', text: 'Post Office, Market place (1899–1901); grocer & stationer, Duke street (1903–07, after Post Office moved across to William Wright); Market place (1911).' },
-      { label: 'Neighbours', text: 'Directly south of William Ed Jackman (butcher) and Charles Busby (plumber) on Duke Street East.' }
+      { label: 'Neighbours', text: 'Directly south of William Ed Jackman (butcher) and Charles Busby (plumber) on Duke Street East.' },
+      { label: 'Henry Taunt, 1908', text: 'Photograph of Mr and Mrs Samuel Adcock (Historic England Archive)', href: 'https://historicengland.org.uk/images-books/photos/item/HT13825' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911) • Historic England HT13825'
   }),
   makeBuilding({
     id: 'bloss-hillsden',
@@ -1002,7 +1003,16 @@ export function createBuildingPopoverController({
         const dt = document.createElement('dt');
         dt.textContent = fact.label;
         const dd = document.createElement('dd');
-        dd.textContent = fact.text;
+        if (fact.href) {
+          const link = document.createElement('a');
+          link.href = fact.href;
+          link.target = '_blank';
+          link.rel = 'noopener';
+          link.textContent = fact.text;
+          dd.appendChild(link);
+        } else {
+          dd.textContent = fact.text;
+        }
         row.append(dt, dd);
         factsEl.appendChild(row);
       }

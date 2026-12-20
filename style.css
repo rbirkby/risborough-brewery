@@ -857,6 +857,17 @@ body.hud-hidden #building-popover {
   color: var(--text-ivory);
 }
 
+.bp-fact dd a {
+  color: var(--accent-gold);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.bp-fact dd a:hover,
+.bp-fact dd a:focus-visible {
+  color: var(--text-ivory);
+}
+
 .bp-footer {
   display: flex;
   justify-content: space-between;
