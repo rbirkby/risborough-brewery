@@ -224,6 +224,21 @@ const _portalResetMat = new THREE.MeshBasicMaterial({
   stencilZPass: THREE.ReplaceStencilOp
 });
 
+// Pushes the depth buffer back across the full stencil aperture even at steep
+// downward or oblique viewing angles (where the curtain backing quad would be missed).
+const _portalDepthClearMat = new THREE.MeshBasicMaterial({
+  colorWrite: false,
+  depthWrite: true,
+  depthTest: true,
+  depthFunc: THREE.AlwaysDepth,
+  stencilWrite: true,
+  stencilRef: 1,
+  stencilFunc: THREE.EqualStencilFunc,
+  stencilFail: THREE.KeepStencilOp,
+  stencilZFail: THREE.KeepStencilOp,
+  stencilZPass: THREE.KeepStencilOp
+});
+
 const _portalBackingCache = new WeakMap();
 export function getPortalBackingMat(baseMat) {
   if (!baseMat) return baseMat;
@@ -294,17 +309,35 @@ export function finishWindowReveals(scene, mats) {
   const sources = new Set(Object.entries(mats.sets)
     .filter(([key]) => key.startsWith('brick')).map(([,set]) => set.map.source));
   const isWall = mat => sources.has(mat.map?.source) || /^(brick|creamRender)/.test(mat.userData.finish);
-  const walls = [], windows = [];
+  const walls = [], windows = [], sills = [];
+  scene.updateMatrixWorld(true);
   scene.traverse(obj => {
     if (windowFrames.has(obj)) windows.push(obj);
+    if (obj.isMesh && obj.userData.isStoneSill) {
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      const sBounds = obj.geometry.boundingBox.clone().applyMatrix4(obj.matrixWorld);
+      const sOut = new THREE.Vector3().setFromMatrixColumn(obj.matrixWorld, 2).normalize();
+      sills.push({ obj, bounds: sBounds.expandByScalar(0.065), out: sOut });
+    }
     if (!obj.isMesh || !obj.geometry.attributes.uv) return;
     if (!obj.userData.isWindowWall && ![].concat(obj.material).some(isWall)) return;
     if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
     const bounds = obj.geometry.boundingBox.clone().applyMatrix4(obj.matrixWorld);
     walls.push({obj,bounds:bounds.expandByScalar(.1)});
   });
+  const extendBottom = (mesh, hSpan, drop) => {
+    const pos = mesh.geometry.attributes.position;
+    if (!pos) return;
+    const thresh = -hSpan * 0.25;
+    for (let i = 0; i < pos.count; i++) {
+      const py = pos.getY(i);
+      if (py < thresh) pos.setY(i, py - drop);
+    }
+    pos.needsUpdate = true;
+    mesh.geometry.computeBoundingBox();
+  };
   for (const mark of windows) {
-    const {parts,reveals,faceZ,apertureZ,backing,reset} = windowFrames.get(mark);
+    const {parts,reveals,botRev,w:winW,h:winH,faceZ,apertureZ,depthClear,backing,reset} = windowFrames.get(mark);
     const centre = new THREE.Vector3().setFromMatrixPosition(mark.matrixWorld);
     const out = new THREE.Vector3().setFromMatrixColumn(mark.matrixWorld,2);
     const scale = out.length();
@@ -318,9 +351,43 @@ export function finishWindowReveals(scene, mats) {
     // Keep a millimetre of clearance for the stencil depth test.
     if (hit) {
       const shift = wallZ + .001/scale - apertureZ;
-      for (const mesh of [mark,reset,backing,...reveals]) {
+      for (const mesh of [mark,reset,depthClear,backing,...reveals]) {
         mesh.position.z += shift;
         mesh.updateMatrixWorld(true);
+      }
+    }
+
+    // If this recessed opening rests on a stone window cill, let the 3D stone cill itself form
+    // the entire base of the opening (no brick bottom reveal beneath the recessed wooden frame!).
+    const outDir = new THREE.Vector3().setFromMatrixColumn(mark.matrixWorld, 2).normalize();
+    const botWorld = new THREE.Vector3(0, -winH / 2, 0).applyMatrix4(mark.matrixWorld);
+    const matchedSills = sills.filter(s =>
+      (s.obj.parent === mark.parent && Math.abs(s.obj.position.y - (mark.position.y - winH / 2)) < 0.16) ||
+      (s.out.dot(outDir) > 0.9 && s.bounds.containsPoint(botWorld))
+    );
+    let activeReveals = reveals;
+    if (matchedSills.length > 0 && botRev) {
+      botRev.visible = false;
+      activeReveals = reveals.filter(r => r !== botRev);
+      // Extend the opening & side jamb reveals slightly into the stone cill thickness so no
+      // sliver of brick wall shows between the recessed window frame and the sloped cill top.
+      const padBot = 0.036 / scale;
+      extendBottom(mark, winH, padBot);
+      extendBottom(reset, winH, padBot);
+      extendBottom(backing, winH, padBot);
+      for (const rev of activeReveals) {
+        if (rev.rotation.y) extendBottom(rev, winH, padBot);
+      }
+      for (const { obj: sillObj } of matchedSills) {
+        sillObj.renderOrder = RECESSED_WINDOW_ORDER;
+        if (sillObj.userData.alignOut != null && sillObj.parent === mark.parent) {
+          const dims = sillObj.userData.sillDims;
+          if (hit) {
+            sillObj.position.z = wallZ - (dims.d / 2 - sillObj.userData.alignOut) / scale;
+          }
+          sillObj.position.y = mark.position.y - winH / 2 - (dims.h / 2 - 0.003) / scale;
+          sillObj.updateMatrixWorld(true);
+        }
       }
     }
     if (!hit?.uv) continue;
@@ -337,7 +404,7 @@ export function finishWindowReveals(scene, mats) {
     const coords = indices.map(i => new THREE.Vector2().fromBufferAttribute(uv,i));
     const inverse = mark.matrixWorld.clone().invert();
     const p = new THREE.Vector3(), tex = new THREE.Vector2();
-    for (const rev of reveals) {
+    for (const rev of activeReveals) {
       // The arch soffit uses the inside of a cylinder, unlike the flat jambs.
       const finish = getPortalRevealMat(wall);
       if (rev.material.side === THREE.BackSide) {
@@ -385,7 +452,18 @@ export function attachWindowRecess(g, {
   mark.receiveShadow = false;
   g.add(mark);
 
-  // 2. Push depth buffer back to recess backplane & draw interior/curtains ONLY inside stencil == 1
+  // 2. Push depth buffer back across the full stencil aperture (even at steep angles),
+  //    then draw interior/curtains ONLY inside stencil == 1
+  const depthClear = new THREE.Mesh(
+    makeApertureGeo(w, h, 0.85, false),
+    _portalDepthClearMat
+  );
+  depthClear.position.set(x, y, apertureZ - recessDepth - 0.002);
+  depthClear.renderOrder = order + 1;
+  depthClear.castShadow = false;
+  depthClear.receiveShadow = false;
+  g.add(depthClear);
+
   const backing = new THREE.Mesh(
     makeApertureGeo(w, h, 0.04, arched),
     getPortalBackingMat(backingMat)
@@ -457,7 +535,7 @@ export function attachWindowRecess(g, {
   return (faceZ = apertureZ-.022, proppedOpen = false) => {
     const parts = proppedOpen ? [] : g.children.slice(start).filter(o =>
       o.isGroup || o.renderOrder === RECESSED_WINDOW_ORDER || o.material?.transparent);
-    windowFrames.set(mark,{parts, reveals, faceZ, apertureZ, backing, reset});
+    windowFrames.set(mark,{parts, reveals, botRev, w, h, faceZ, apertureZ, depthClear, backing, reset});
   };
 }
 
@@ -470,7 +548,8 @@ export function createWindow({
   lights = 1,
   frameMat = null,
   hasArchLintel = true,
-  hasCurtains = false
+  hasCurtains = false,
+  hasSill = true
 }) {
   const g = new THREE.Group();
   const fMat = frameMat || (style === 'diamond' ? mats.woodDark : mats.whitePaint);
@@ -512,10 +591,13 @@ export function createWindow({
   const rightBar = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(frameT, h, depth), fMat));
   rightBar.position.set(w / 2 - frameT / 2, 0, frameZ);
 
-  // Projecting proud stone sill (intentionally stands clear of the brickwork & tucks cleanly under inset frame)
-  const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.22, 0.105, 0.22), mats.stone);
-  sill.position.set(0, -h / 2 - 0.048, 0.045);
-  g.add(sill);
+  // Deep weathered stone window cill forming the full base of the window opening
+  // (extends 16 cm back into the wall beneath the recessed wooden frame & projects 10 cm proud)
+  if (hasSill) {
+    const sill = createStoneSill(w + 0.22, 0.105, 0.26, mats, { alignOut: 0.10 });
+    sill.position.set(0, -h / 2 - 0.050, -0.030);
+    g.add(sill);
+  }
 
   // Flush segmental brick arch / stone lintel above opening
   if (hasArchLintel) {
@@ -732,6 +814,58 @@ export function evenEdgeParams(count, inset = 0.08) {
     out.push(inset + (i / (count - 1)) * (1 - 2 * inset));
   }
   return out;
+}
+
+const _stoneSillGeoCache = new Map();
+
+// A weathered, rain-worn limestone window cill forming the structural base beneath
+// the window: level rear seat under the recessed wooden frame, sloping cleanly downward
+// from the frame out through the masonry reveal to a weathered front drip nose.
+export function createStoneSill(w, h, d, mats, { mat = null, alignOut = null } = {}) {
+  const key = `${Math.round(w * 200)}_${Math.round(h * 200)}_${Math.round(d * 200)}`;
+  let geo = _stoneSillGeoCache.get(key);
+  if (!geo) {
+    geo = new THREE.BoxGeometry(w, h, d, 14, 3, 8);
+    const { position, uv, normal } = geo.attributes;
+    const radius = Math.min(0.013, h * 0.18, d * 0.10);
+    const half = new THREE.Vector3(w / 2, h / 2, d / 2);
+    const core = half.clone().subScalar(radius);
+    const min = core.clone().negate();
+    const p = new THREE.Vector3(), q = new THREE.Vector3();
+    const splayDrop = Math.min(0.044, h * 0.42);
+    for (let i = 0; i < position.count; i++) {
+      p.fromBufferAttribute(position, i);
+      const top = p.y / h + 0.5;
+      for (const axis of ['x', 'y', 'z']) {
+        const t = p[axis] / half[axis];
+        p[axis] = Math.sign(t) * half[axis] * (1 - (1 - Math.abs(t)) ** 2);
+      }
+      q.copy(p).clamp(min, core);
+      p.sub(q).setLength(radius).add(q);
+      // Level seat at the back (along <= 0.30) under the recessed wooden window frame,
+      // then a continuous downward weathering slope all the way to the front drip nose.
+      const along = THREE.MathUtils.clamp(p.z / d + 0.5, 0, 1);
+      const tSlope = Math.max(0, (along - 0.30) / 0.70);
+      const span = Math.exp(-Math.pow((p.x + 0.025 * Math.sin(9 * w)) / Math.min(0.45, w * 0.36), 2));
+      const rainWash = span * THREE.MathUtils.smoothstep(along, 0.38, 1.0);
+      const grain = Math.sin(47 * p.x + 11 * w) * Math.cos(p.z * 59) + 0.45 * Math.sin(83 * p.x - 37 * p.z);
+      p.y -= top * (tSlope * splayDrop + rainWash * Math.min(0.007, h * 0.08) + 0.0016 * grain);
+      p.z -= top * along * (0.0035 * rainWash + 0.0014 * grain);
+      position.setXYZ(i, p.x, p.y, p.z);
+      const u = Math.abs(normal.getX(i)) > 0.5 ? p.z : p.x;
+      const v = Math.abs(normal.getY(i)) > 0.5 ? -p.z : p.y;
+      uv.setXY(i, u * 1.42 + w, v * 1.42 + d);
+    }
+    geo.computeVertexNormals();
+    _stoneSillGeoCache.set(key, geo);
+  }
+  const sill = new THREE.Mesh(geo, mat || mats.wornStone);
+  sill.castShadow = true;
+  sill.receiveShadow = true;
+  sill.userData.isStoneSill = true;
+  sill.userData.sillDims = { w, h, d };
+  if (alignOut != null) sill.userData.alignOut = alignOut;
+  return sill;
 }
 
 // A limestone tread with a rounded nosing and a shallow hollow where

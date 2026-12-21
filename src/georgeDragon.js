@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBrickBox, createDoor, createGableRoof, createChimneyStack, createWindow,
-  createStoneStep, addIronGutter, createDownpipe, createIvyCluster, createGasLamp, setShadow, attachWindowRecess, RECESSED_WINDOW_ORDER } from './archHelpers.js';
+  createStoneStep, createStoneSill, addIronGutter, createDownpipe, createIvyCluster, createGasLamp, setShadow, attachWindowRecess, RECESSED_WINDOW_ORDER } from './archHelpers.js';
 import { roadster } from './kilnYard.js';
 import { getTerrainHeight } from './terrainData.js';
 
@@ -285,8 +285,8 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt
       }
       if (arched) panelTop(x, cy + height / 2, width / 2);
       seatFrame();
-      // Projecting proud stone sill
-      box(stone, x, cy - height / 2 - .056, .072, width + .22, .10, .22);
+      // Deep weathered stone window cill extending back beneath the recessed sash frame
+      place(createStoneSill(width + .22, .10, .26, mats), x, cy - height / 2 - .048, -.015);
       if (y>2) {
         const planter = createFlowerWindowBox({
           w:width+.13, h:.145, d:.205, mats, boxMat:oak, palette:'hotel',
@@ -341,7 +341,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt
       rec(box(dy === 0 ? trim : white, x, cy + dy, back - .035, 1.04, dy === 0 ? .044 : .016, .014));
     }
     seatFrame();
-    box(stone, x, cy - .95, back + .065, 1.25, .08, .22);
+    place(createStoneSill(1.25, .085, .26, mats), x, cy - .985, back - .015);
   }
   addIronGutter(front,mats,[end,5.12,back+.27],[end+shopWidth,5.12,back+.27]);
   place(createDownpipe(5.12,mats,.19),seam,0,back+.08);

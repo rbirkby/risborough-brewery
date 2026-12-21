@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { createBeerBarrel } from './breweryComplex.js';
+import { createStoneSill } from './archHelpers.js';
 import { MALTHOUSE_LAYOUT, maltLocalToWorld } from './mapLayout.js';
 import { getTerrainHeight } from './terrainData.js';
 
@@ -90,9 +91,9 @@ function addKilnWindow(face, mats, glass) {
     Math.PI / 2 - angle, 2 * angle);
   part(sash, band, arch, 0, outerH / 2 + .045 + rise - radius, .012);
 
-  const sill = mats.stone.clone();
-  sill.color.set('#fff9ea');
-  box(sash, sill, 0, -outerH / 2 - .045, .10, outerW + .16, .09, .20);
+  const sill = createStoneSill(outerW + .16, .09, .24, mats);
+  sill.position.set(0, -outerH / 2 - .043, .010);
+  sash.add(sill);
   box(sash, arch, 0, -outerH / 2 - .105, .014, outerW + .12, .03, .028);
 }
 
@@ -123,8 +124,10 @@ export function buildKilnYard(mats, hallY, windowFrame, glass) {
   hopper.position.set(-7.95, 6.55, -9.33);
   hopper.rotation.x = -0.61;
   yard.add(hopper);
-  const sill = box(yard, mats.stone, -7.95, 6.20, -9.45, 1.39, 0.09, 0.27);
+  const sill = createStoneSill(1.39, 0.09, 0.26, mats);
+  sill.position.set(-7.95, 6.20, -9.52);
   sill.rotation.x = 0.08;
+  yard.add(sill);
   box(yard, iron, -8.32, 7.42, -9.39, 3.3, 0.09, 0.12);
 
   // Oak casks on their bilges and one upright by the doorway.

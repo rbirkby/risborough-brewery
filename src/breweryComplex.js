@@ -3,7 +3,7 @@ import { gardenPlants } from './gardenPlants.js';
 import {
   createBrickBox,
   createWindow,
-  createDoor, createStoneStep,
+  createDoor, createStoneStep, createStoneSill,
   createGableRoof,
   createChimneyStack,
   openBrickFlue,
@@ -607,10 +607,10 @@ export function buildBreweryComplex(mats, colliders) {
     buildSashLeaf(-innerH / 4, frameZ - 0.012, false);
     seatFrame?.(-.040);
 
-    // Projecting proud stone sill
+    // Deep weathered stone window cill extending beneath the recessed sash frame
     if (hasWhiteSill) {
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(w + 0.20, 0.095, 0.22), mats.stone);
-      sill.position.set(0, -h / 2 - 0.04, 0.045);
+      const sill = createStoneSill(w + 0.20, 0.095, 0.26, mats, { alignOut: 0.10 });
+      sill.position.set(0, -h / 2 - 0.045, -0.030);
       g.add(sill);
     }
     if (hasBrickLintel) {
@@ -903,9 +903,9 @@ export function buildBreweryComplex(mats, colliders) {
       wg.add(surround);
       seatFrame(-.040);
 
-      // Projecting proud stone sill
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.14, 0.095, 0.22), mats.stone);
-      sill.position.set(0, -hh - 0.03, 0.052);
+      // Deep weathered stone window cill extending beneath the scalloped surround & sash
+      const sill = createStoneSill(outerW + 0.14, 0.095, 0.26, mats, { alignOut: 0.105 });
+      sill.position.set(0, -hh - 0.045, -0.025);
       wg.add(sill);
 
       // Flush flat splayed gauged red-brick soldier arch lintel directly above the header
