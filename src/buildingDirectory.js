@@ -63,6 +63,15 @@ function lionBreweryFrontAnchor() {
   };
 }
 
+// Listing names can reflect later uses of the same premises.
+function historicEngland(number, name, grade = 'II') {
+  return {
+    label: 'Historic England • Grade ' + grade,
+    text: `${name} (list entry ${number})`,
+    href: `https://historicengland.org.uk/listing/the-list/list-entry/${number}`
+  };
+}
+
 function makeBuilding(spec) {
   const { anchor, targetH = 3.5, viewDist = 8.5, targetPos, viewPos, ...rest } = spec;
   return {
@@ -205,7 +214,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 90)', text: 'William Martin Harris (38), Saddler & Harness Maker, with wife Alice, four children (Mabel, Martin, Dorothy & Leslie) and domestic servant Ethel Rixon (15).' },
       { label: 'Kelly’s 1903 & 1907', text: 'William Martin Harris, saddler & harness maker & fly proprietor, Market place (“Horses & Traps for Hire”).' },
-      { label: 'Heritage Note', text: '17th-century twin-gabled timber-framed house with coach archway leading to rear stables and cart sheds.' }
+      { label: 'Heritage Note', text: '17th-century twin-gabled timber-framed house with coach archway leading to rear stables and cart sheds.' },
+      historicEngland(1332052, 'The Gables')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -220,7 +230,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 91)', text: 'Dr. Joseph Boyle Mackay (37), Physician & Surgeon (b. Ireland), with housekeeper Hannah Alcock (23) and servant Annie Cook (16).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Dr. John Thomson Bell, surgeon, Medical Officer & Public Vaccinator (5th District, Wycombe Union) — Market place (1903), Old Vicarage (1907).' },
-      { label: 'Practice', text: 'Also medical officer to Bledlow Union Schools and Princes Risborough Post Office.' }
+      { label: 'Practice', text: 'Also medical officer to Bledlow Union Schools and Princes Risborough Post Office.' },
+      historicEngland(1159733, 'Premises of JB Heath Limited and The Corner Shop')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -236,7 +247,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 92)', text: 'Henry Horton (75), Road Labourer, with wife Emma, stepsons Walter (28, farm carter) & Herbert Dowler (19, fruiterer’s carman), and children Alice & James — first house west of Old Vicarage.' },
       { label: 'Kelly’s 1903–07', text: 'Church Street trades included Herbert Hickman (Rising Sun P.H.), Albert Woods (shoemaker) & James Floyd (nurseryman).' },
-      { label: 'Architecture', text: 'Pale ashlar-rendered gable house carrying the historic enamel “Church Street” nameplate.' }
+      { label: 'Architecture', text: 'Pale ashlar-rendered gable house carrying the historic enamel “Church Street” nameplate.' },
+      historicEngland(1125829, 'Trev Childrens Wear')
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
@@ -252,7 +264,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 93–97)', text: 'Working cottages: Henry Clark (41, farm labourer, with 6 children), dressmaker Sarah Barr (56) & carpenter boarder Charles Wright, and laundress Lydia Fox (65) with grandson George Bowden; two cottages unoccupied (#95, #97).' },
       { label: 'Kelly’s 1899–1911', text: 'Neighbouring Church Street beerhouses & trades included Rising Sun P.H. (H. Hickman 1903–07), The Star P.H. (J. Rogers), beer retailer H. Talbot (1907) & R. Wood (dairyman, 1907).' },
-      { label: 'Heritage Note', text: 'Grade II listed 15th-century jettied timber-framed and brick cottage range with catslide dormers; later the town library.' }
+      { label: 'Heritage Note', text: 'Grade II listed 15th-century jettied timber-framed and brick cottage range with catslide dormers; later the town library.' },
+      historicEngland(1125817, 'Library')
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
@@ -280,24 +293,25 @@ export const MARKET_BUILDINGS = [
   }),
   makeBuilding({
     id: 'church-end-tudor',
-    shortName: 'Church End Cottage',
+    shortName: 'Corner Cottage',
     zone: 'CHURCH END • SOUTH SIDE',
-    title: 'Church End Cottages & Rising Sun',
+    title: 'Corner Cottage',
     subtitle: 'Timber-Framed Cottages West of Timothy East',
     anchor: churchEndTudorAnchor,
     targetH: 3.3,
     viewDist: 6.8,
     facts: [
       { label: '1901 Census (Sched. 103–104)', text: 'Immediately west of Timothy East (Sched. 105): painter & decorator Henry Busby (61) with wife Maria, and The Rising Sun P.H. (uninhabited on census night, marked “In Occupation”).' },
-      { label: 'Kelly’s 1899–1907', text: 'Rising Sun P.H. kept by H. Mansbridge (1899) and Herbert Hickman (1903–07); Edwin Law was listed as a Church End beer retailer in 1899.' }
+      { label: 'Kelly’s 1899–1907', text: 'Rising Sun P.H. kept by H. Mansbridge (1899) and Herbert Hickman (1903–07); Edwin Law was listed as a Church End beer retailer in 1899.' },
+      historicEngland(1125818, 'Corner Cottage')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1907)'
   }),
   makeBuilding({
     id: 'timothy-east',
-    shortName: 'Timothy East',
+    shortName: 'The Old Garden Centre',
     zone: 'CHURCH END • SOUTH SIDE',
-    title: 'Timothy East',
+    title: 'The Old Garden Centre',
     subtitle: 'Coal, Manure & Railway Carting Agent',
     anchor: timothyEastAnchor,
     targetH: 3.4,
@@ -305,7 +319,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 105)', text: 'Timothy East (55), Coal Merchant (Employer), with wife Ann (49) and eight children — including coal assistant Rupert (24), schoolmistress Ruth (19), clerk Clement (16) and draper’s assistant Constance (14).' },
       { label: 'Kelly’s 1899–1907', text: 'The only Private Resident listed on Church Street; coal, hide, skin & manure merchant, plus G.W. & G.C. Joint Railway Carting Agent from 1906.' },
-      { label: 'Kelly’s 1911', text: 'Expanded into wool & offal merchant (Telephone No. 4 Princes Risborough); Grade II 17th-c. range (later Old Garden Centre).' }
+      { label: 'Kelly’s 1911', text: 'Expanded into wool & offal merchant (Telephone No. 4 Princes Risborough); Grade II 17th-c. range (later Old Garden Centre).' },
+      historicEngland(1159544, 'The Old Garden Centre')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
   }),
@@ -321,7 +336,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 106–108)', text: 'East of Timothy East stood two unoccupied cottages (#106–107) and John Bernard Bailey (59) — the 1901 census enumerator himself — Assistant Overseer, Tax Collector, Clerk, Sexton, Carpenter & Painter, with wife Maria & five children.' },
       { label: 'Kelly’s 1899–1911', text: 'John B. Bailey & dressmaker daughter Miss Maria Bailey (37) served Church Street for decades; son Francis (16, gardener in 1901) became a Church Street florist by 1911.' },
-      { label: 'Heritage Note', text: 'Grade II listed 16th/17th-century timber-framed pair famed for the mature grapevine climbing its east gable.' }
+      { label: 'Heritage Note', text: 'Grade II listed 16th/17th-century timber-framed pair famed for the mature grapevine climbing its east gable.' },
+      historicEngland(1125819, 'Vine House')
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1899–1911) • Historic England'
   }),
@@ -336,15 +352,16 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.2,
     facts: [
       { label: '1901 Census (Sched. 109–111)', text: 'The Star P.H. (Jesse Rogers, 31, general labourer, with wife Annie & 2 sons), coal carter Peter Rogers (46, with wheelwright’s labourer son Francis), and agricultural labourer/carman Harry Fox (57).' },
-      { label: 'Kelly’s 1903–11', text: 'Working terrace along Church Street South, near Albert Woods (shoemaker), Rupert Wood (dairyman) and Jesse Rogers (beer retailer, 1903).' }
+      { label: 'Kelly’s 1903–11', text: 'Working terrace along Church Street South, near Albert Woods (shoemaker), Rupert Wood (dairyman) and Jesse Rogers (beer retailer, 1903).' },
+      historicEngland(1159549, 'The Close and The Old Star')
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903–1911)'
   }),
   makeBuilding({
     id: 'wheelwright-house',
-    shortName: 'Church St Yard House',
+    shortName: 'Cromwell House',
     zone: 'CHURCH STREET • SOUTH SIDE',
-    title: 'Church Street Yard House',
+    title: 'Cromwell House',
     subtitle: 'Simeon Stone & Emma Stanley • West of Town Farm',
     anchor: wheelwrightAnchor,
     targetH: 3.5,
@@ -352,7 +369,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 112)', text: 'Simeon Stone (40), Coal Carter / Carman, with wife Louisa, three children and railway carman brother Fred Stone (33).' },
       { label: '1901 Census (Sched. 113)', text: 'Immediately west of Town Farm (Sched. 114): widow Emma Stanley (63) with young boarders May Gourcoth (13, Camberwell) and Alice Rice (12).' },
-      { label: 'Architecture', text: '2.5-storey weathered red-brick house flanked by wide timber yard gates opening onto Church Street.' }
+      { label: 'Architecture', text: '2.5-storey weathered red-brick house flanked by wide timber yard gates opening onto Church Street.' },
+      historicEngland(1125820, 'Cromwell House')
     ],
     source: '1901 Census RG13/1352 • 1897 OS Survey'
   }),
@@ -366,7 +384,8 @@ export const MARKET_BUILDINGS = [
     targetH: 3.5,
     facts: [
       { label: '1901 Census (Sched. 114)', text: 'Daniel Walker Cook (59), Farmer, with wife Emily (62) and boarder Charles Joseph Seed (37), Managing Brewer (Employer) of Lion Brewery — immediately west of Horace Ridley’s chemist.' },
-      { label: 'Kelly’s 1903 & 1907', text: 'Arthur Ives, farmer, served as Secretary of the Princes Risborough Society for the Protection of Property.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Arthur Ives, farmer, served as Secretary of the Princes Risborough Society for the Protection of Property.' },
+      historicEngland(1159566, 'Town Farmhouse')
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
   }),
@@ -381,7 +400,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 115)', text: 'Horace Ridley (59), Chemist & Druggist (Employer, b. Bury St Edmunds), with wife Annie (69) and sister-in-law Julia Cassmore (68).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Horace Ridley, chemist & stationer, & agent for W. & A. Gilbey Limited, wine & spirit merchants, Market place.' },
-      { label: 'Heritage Note', text: 'Later became The Whiteleaf Cross pub; Ridley served as secretary of the Princes Risborough Literary Institute.' }
+      { label: 'Heritage Note', text: 'Later became The Whiteleaf Cross pub; Ridley served as secretary of the Princes Risborough Literary Institute.' },
+      historicEngland(1310903, 'The Whiteleaf Cross')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907) • PRAHS'
   }),
@@ -396,7 +416,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 116)', text: 'Richard Tapping (43), Bootmaker / Shoemaker, with wife Emily, five children and three London building-trade lodgers (bricklayer, painter & builder’s foreman) — immediately east of Horace Ridley.' },
       { label: 'Kelly’s 1903 & 1907', text: 'Richard Tapping, boot maker, Market place (moved from Longwick before 1900).' },
-      { label: 'Heritage Note', text: 'Grade II listed c. 1840 whitewashed building beside Horace Ridley’s chemist shop.' }
+      { label: 'Heritage Note', text: 'Grade II listed c. 1840 whitewashed building beside Horace Ridley’s chemist shop.' },
+      historicEngland(1125828, '2 Market Square')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -445,7 +466,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: 'Kelly’s 1903 & 1907', text: '“Built by John Grubb esq., a former lord of the manor, and has a clock erected by the subscription of the inhabitants.”' },
       { label: 'Markets & Fairs', text: 'Weekly Thursday market beneath the open brick arcades; annual fairs on 6 May and 21 October.' },
-      { label: 'Architecture', text: 'Upper floor rebuilt in 1824 by John Grubb; served historically as the Town Council Chamber.' }
+      { label: 'Architecture', text: 'Upper floor rebuilt in 1824 by John Grubb; served historically as the Town Council Chamber.' },
+      historicEngland(1159718, 'Market House', 'II*')
     ],
     source: 'Kelly’s Directory (1903, 1907) • Historic England'
   }),
@@ -478,7 +500,8 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 32)', text: 'Herbert Robert Button (54, widower), Licensed Victualler / Publican (b. Ashfield, Suffolk), with barmaid daughter Annie Blanch Beatrice (19) and daughter Violet (12).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Herbert Robert Button (1903) followed by Walter J. Clark (1907), proprietors of the George Hotel, Assembly Rooms and Lecture Hall.' },
-      { label: 'Town Role', text: 'Joint host with the Cross Keys (Sched. 29, Fred Hargreaves Wright) of the Agricultural Association’s annual October dinner.' }
+      { label: 'Town Role', text: 'Joint host with the Cross Keys (Sched. 29, Fred Hargreaves Wright) of the Agricultural Association’s annual October dinner.' },
+      historicEngland(1125826, 'The George and Dragon')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -508,22 +531,24 @@ export const MARKET_BUILDINGS = [
     targetH: 3.6,
     facts: [
       { label: '1901 Census (Sched. 35)', text: 'Dr. Frank Spencer Watson (45), Medical Practitioner / Surgeon (b. South Somercotes, Lincs), with daughters Ada Maud (12, b. St Helena, South Africa) & Katharine (5) and domestic servant Annie Saw (16).' },
-      { label: 'Position & Architecture', text: 'Vitrified silver-grey header brickwork with red-brick quoins, tripartite sashes and pedimented doorway — immediately south of Mrs. Emma Barnard’s drapery shop (Sched. 36).' }
+      { label: 'Position & Architecture', text: 'Vitrified silver-grey header brickwork with red-brick quoins, tripartite sashes and pedimented doorway — immediately south of Mrs. Emma Barnard’s drapery shop (Sched. 36).' },
+      historicEngland(1332030, 'Former Barclays Bank')
     ],
     source: '1901 Census RG13/1352 • Conservation Survey'
   }),
   makeBuilding({
     id: 'emma-barnard',
-    shortName: 'Emma Barnard',
+    shortName: 'Friars Cottage',
     zone: 'MARKET PLACE • EAST SIDE',
-    title: 'Mrs. Emma Barnard — Draper',
+    title: 'Friars Cottage',
     subtitle: 'Draper, Dressmaker & Milliner',
     anchor: barnardAnchor,
     targetH: 3.5,
     facts: [
       { label: '1901 Census (Sched. 36)', text: 'Emma Barnard (63), Draper & Dressmaker (Employer), with sister Rebecca Elizabeth Barnard (56), Housekeeper.' },
       { label: 'Kelly’s 1903 & 1907', text: 'Barnard Emma (Mrs.), draper & dress maker, Market place.' },
-      { label: 'Position', text: 'Immediately south of Lion Brewery (Sched. 37) on the east side of Market Square.' }
+      { label: 'Position', text: 'Immediately south of Lion Brewery (Sched. 37) on the east side of Market Square.' },
+      historicEngland(1332053, 'Friars Cottage')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),

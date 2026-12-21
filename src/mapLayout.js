@@ -876,8 +876,11 @@ export const SQUARE_BUILDINGS = {
   ],
   // Duke Street East shop/terrace (left of Manager's Residence) filling the trapezoidal gap to dukeEast[0]!
   dukeEastCottages: {
-    x: 14.977, z: -25.346, rotY: -1.5719, w: 10.885, d: 6.50,
-    polyWorld: [[18.181, -31.638], [18.181, -22.151], [11.721, -19.907], [11.733, -30.792]]
+    // Keep the Jackman end fixed. The right jamb sits one foot along the
+    // residence's north wall from its modelled front corner (11.686, -19.872).
+    x: 15.00766, z: -25.43618, rotY: -1.547682, w: 10.86015, d: 6.30,
+    bayProjection: 0.3048,
+    polyWorld: [[18.181, -31.638], [18.181, -21.238], [11.984, -19.935], [11.733, -30.792]]
   },
 
   // Plot 451 range directly north of Brewery NW range & B.M. 358.2 lane (aligned to 1897 OS ink lines!)
@@ -1139,12 +1142,13 @@ export const PAVEMENT_RIBBONS = [
   {
     name: 'DukeStE_to_LionArchNorth',
     width: 2.10,
+    // Carry the paving under the recessed shopfront while keeping the kerb in line.
+    widths: [2.10, 2.10, 2.10, 2.10 + SQUARE_BUILDINGS.dukeEastCottages.bayProjection, 2.10, 2.10],
     pts: [
       [2.96, -82.89],   // Duke Street East north end (exact OSM 311838164)
       [8.47, -55.59],   // Duke Street East mid bend
       [11.73, -30.79],  // Duke Street East south end (exact OSM 186237896)
-      // Follow the rotated Manager's Residence front wall directly so the 2.10 m pavement never tapers
-      (({ x, z }) => [x, z])(breweryLocalToWorld(...BREWERY_PLAN_POLYS.residence.pts[2])), // Manager's Residence NW corner
+      SQUARE_BUILDINGS.dukeEastCottages.polyWorld[2],
       (({ x, z }) => [x, z])(breweryLocalToWorld(...BREWERY_PLAN_POLYS.residence.pts[1])), // Manager's Residence SW corner
       [15.37, -8.29]    // Return onto the north pier face beyond the curved iron railing
     ],

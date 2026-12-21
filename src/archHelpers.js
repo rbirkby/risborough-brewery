@@ -192,7 +192,7 @@ export function createBrickBox(w, h, d, mats, brickType = 'brickRed') {
 }
 
 // Stencil-portal recessed window system: punches a true 3D depth recess behind any flat solid wall so
-// non-bay wooden window frames sit genuinely inset ~2 cm behind the brickwork with real parallax reveals,
+// non-bay wooden window frames sit genuinely inset 7.5 cm behind the brickwork with real parallax reveals,
 // while respecting all foreground occluders and keeping proud stone sills outside the opening.
 let _nextWindowPortalId = 0;
 export const RECESSED_WINDOW_ORDER = 5000;
@@ -250,7 +250,11 @@ function getPortalRevealMat(baseMat) {
   if (cached) return cached;
   cached = baseMat.clone();
   cached.depthTest = true;
-  cached.depthFunc = THREE.LessEqualDepth;
+  // At an oblique angle the backing no longer covers the full aperture.
+  // Replace the remaining wall depth wherever the stencil admits a jamb.
+  // Only the inward faces can be visible from outside the opening.
+  cached.side = THREE.FrontSide;
+  cached.depthFunc = THREE.AlwaysDepth;
   cached.depthWrite = true;
   cached.stencilWrite = true;
   cached.stencilRef = 1;
@@ -277,10 +281,86 @@ function makeApertureGeo(w, h, pad = 0, arched = false) {
 }
 
 const _defaultRevealMat = new THREE.MeshStandardMaterial({
-  color: '#6b4536',
+  color: '#a19989',
   roughness: 0.94,
   metalness: 0.0
 });
+
+const windowFrames = new WeakMap();
+
+// Match each opening to its actual wall after assembling the street. Different
+// builders position their window groups slightly proud of the masonry.
+export function finishWindowReveals(scene, mats) {
+  const sources = new Set(Object.entries(mats.sets)
+    .filter(([key]) => key.startsWith('brick')).map(([,set]) => set.map.source));
+  const isWall = mat => sources.has(mat.map?.source) || /^(brick|creamRender)/.test(mat.userData.finish);
+  const walls = [], windows = [];
+  scene.traverse(obj => {
+    if (windowFrames.has(obj)) windows.push(obj);
+    if (!obj.isMesh || !obj.geometry.attributes.uv) return;
+    if (!obj.userData.isWindowWall && ![].concat(obj.material).some(isWall)) return;
+    if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+    const bounds = obj.geometry.boundingBox.clone().applyMatrix4(obj.matrixWorld);
+    walls.push({obj,bounds:bounds.expandByScalar(.1)});
+  });
+  for (const mark of windows) {
+    const {parts,reveals,faceZ,apertureZ,backing,reset} = windowFrames.get(mark);
+    const centre = new THREE.Vector3().setFromMatrixPosition(mark.matrixWorld);
+    const out = new THREE.Vector3().setFromMatrixColumn(mark.matrixWorld,2);
+    const scale = out.length();
+    out.normalize();
+    const ray = new THREE.Raycaster(centre.clone().addScaledVector(out,.04),out.negate(),0,.14);
+    const nearby = walls.filter(w => w.bounds.containsPoint(centre)).map(w => w.obj);
+    const hit = ray.intersectObjects(nearby,false)[0];
+    const wallZ = hit ? apertureZ + (.04-hit.distance)/scale : faceZ+.02;
+    for (const part of parts) part.position.z += wallZ - .075/scale - faceZ;
+    // Start the cut at the wall, independent of the builder's group offset.
+    // Keep a millimetre of clearance for the stencil depth test.
+    if (hit) {
+      const shift = wallZ + .001/scale - apertureZ;
+      for (const mesh of [mark,reset,backing,...reveals]) {
+        mesh.position.z += shift;
+        mesh.updateMatrixWorld(true);
+      }
+    }
+    if (!hit?.uv) continue;
+
+    // Unfold the jambs onto the facade triangle so the brick courses and
+    // mortar joints turn the corner without stretching or restarting.
+    const material = hit.object.material;
+    const wall = Array.isArray(material) ? material[hit.face.materialIndex] : material;
+    if (!hit.object.userData.isWindowWall && !isWall(wall)) continue;
+    const {position,uv} = hit.object.geometry.attributes;
+    const indices = [hit.face.a,hit.face.b,hit.face.c];
+    const vertices = indices.map(i => new THREE.Vector3().fromBufferAttribute(position,i)
+      .applyMatrix4(hit.object.matrixWorld));
+    const coords = indices.map(i => new THREE.Vector2().fromBufferAttribute(uv,i));
+    const inverse = mark.matrixWorld.clone().invert();
+    const p = new THREE.Vector3(), tex = new THREE.Vector2();
+    for (const rev of reveals) {
+      // The arch soffit uses the inside of a cylinder, unlike the flat jambs.
+      const finish = getPortalRevealMat(wall);
+      if (rev.material.side === THREE.BackSide) {
+        rev.material = finish.clone();
+        rev.material.side = THREE.BackSide;
+      } else {
+        rev.material = finish;
+      }
+      const attr = rev.geometry.attributes;
+      const local = inverse.clone().multiply(rev.matrixWorld);
+      for (let i=0;i<attr.position.count;i++) {
+        p.fromBufferAttribute(attr.position,i).applyMatrix4(local);
+        const depth = wallZ-mark.position.z-p.z;
+        if (rev.rotation.y) p.x += Math.sign(p.x)*depth;
+        else p.y += Math.sign(p.y)*depth;
+        p.z = wallZ-mark.position.z;
+        p.applyMatrix4(mark.matrixWorld);
+        THREE.Triangle.getInterpolation(p,...vertices,...coords,tex);
+        attr.uv.setXY(i,tex.x,tex.y);
+      }
+    }
+  }
+}
 
 export function attachWindowRecess(g, {
   w,
@@ -288,7 +368,7 @@ export function attachWindowRecess(g, {
   backingMat,
   revealMat = null,
   apertureZ = 0.002,
-  recessDepth = 0.082,
+  recessDepth = .19,
   x = 0,
   y = 0,
   arched = false,
@@ -334,6 +414,7 @@ export function attachWindowRecess(g, {
   rightRev.renderOrder = order + 2;
   g.add(rightRev);
 
+  const reveals = [leftRev,rightRev];
   if (arched) {
     const rMatBack = rMat.clone();
     rMatBack.side = THREE.BackSide;
@@ -345,12 +426,14 @@ export function attachWindowRecess(g, {
     archSoffit.position.set(x, y + h / 2, midZ);
     archSoffit.renderOrder = order + 2;
     g.add(archSoffit);
+    reveals.push(archSoffit);
   } else {
     const topRev = new THREE.Mesh(new THREE.PlaneGeometry(w, recessDepth), rMat);
     topRev.rotation.x = Math.PI / 2;
     topRev.position.set(x, y + h / 2, midZ);
     topRev.renderOrder = order + 2;
     g.add(topRev);
+    reveals.push(topRev);
   }
 
   const botRev = new THREE.Mesh(new THREE.PlaneGeometry(w, recessDepth), rMat);
@@ -367,10 +450,18 @@ export function attachWindowRecess(g, {
   reset.receiveShadow = false;
   g.add(reset);
 
-  return backing;
+  // Capture only the joinery and glazing added by this window builder.
+  // Projecting sills, lintels and flower boxes stay at the facade.
+  reveals.push(botRev);
+  const start = g.children.length;
+  return (faceZ = apertureZ-.022, proppedOpen = false) => {
+    const parts = proppedOpen ? [] : g.children.slice(start).filter(o =>
+      o.isGroup || o.renderOrder === RECESSED_WINDOW_ORDER || o.material?.transparent);
+    windowFrames.set(mark,{parts, reveals, faceZ, apertureZ, backing, reset});
+  };
 }
 
-// Recessed Architectural Window (wooden frame genuinely inset ~2 cm behind brickwork reveal, with proud stone sill!)
+// Recessed Architectural Window (wooden frame genuinely inset 7.5 cm behind brickwork reveal, with proud stone sill!)
 export function createWindow({
   w = 1.15,
   h = 1.65,
@@ -385,25 +476,24 @@ export function createWindow({
   const fMat = frameMat || (style === 'diamond' ? mats.woodDark : mats.whitePaint);
   const glassMat = style === 'diamond' ? mats.windowGlassDiamond : mats.windowGlassSash;
 
-  // Recessed interior backing & 3D brick reveal (frame sits genuinely inset ~2 cm behind wall face!)
+  // Recessed interior backing & 3D brick reveal (frame sits genuinely inset 7.5 cm behind wall face!)
   const backingMat = style === 'louvre'
     ? mats.ironDark
     : (hasCurtains
       ? (mats.windowCurtainBacking || mats.windowInteriorBacking || mats.ironDark)
       : (mats.windowInteriorBacking || mats.ironDark));
-  attachWindowRecess(g, {
+  const seatFrame = attachWindowRecess(g, {
     w,
     h,
     backingMat,
     apertureZ: 0.002,
-    recessDepth: 0.082,
     markBacking: style !== 'louvre'
   });
 
-  // Wooden frame inset ~2 cm behind brick face (front face at z = -0.040 -> exact 2 cm inset for +0.02 callers!)
+  // Wooden frame inset 7.5 cm behind brick face
   const frameT = 0.075;
   const depth = 0.022;
-  const frameZ = -0.051; // front face at -0.040, back at -0.062
+  const frameZ = -0.051;
   const addRecessed = (mesh) => {
     mesh.renderOrder = RECESSED_WINDOW_ORDER;
     g.add(mesh);
@@ -460,6 +550,7 @@ export function createWindow({
     }
   }
 
+  seatFrame(-.040);
   markDetailNoShadow(g);
   return g;
 }
@@ -574,6 +665,42 @@ export function evenEdgeParams(count, inset = 0.08) {
     out.push(inset + (i / (count - 1)) * (1 - 2 * inset));
   }
   return out;
+}
+
+// A limestone tread with a rounded nosing and a shallow hollow where
+// footsteps cross it. Leave the back level where it meets the door.
+export function createStoneStep(w,h,d,mats) {
+  const geo = new THREE.BoxGeometry(w,h,d,24,4,10);
+  const {position,uv,normal} = geo.attributes;
+  const radius = Math.min(.023,h*.28,d*.1);
+  const half = new THREE.Vector3(w/2,h/2,d/2);
+  const core = half.clone().subScalar(radius);
+  const min = core.clone().negate();
+  const p = new THREE.Vector3(), q = new THREE.Vector3();
+  for (let i=0;i<position.count;i++) {
+    p.fromBufferAttribute(position,i);
+    const along = p.z/d+.5, top = p.y/h+.5;
+    const path = Math.exp(-Math.pow((p.x+.035*Math.sin(7*w))/Math.min(.37,w*.32),2));
+    const wear = path*THREE.MathUtils.smoothstep(along,.12,.96);
+    // Concentrate edge loops on the arris before rounding the box.
+    for (const axis of ['x','y','z']) {
+      const t = p[axis]/half[axis];
+      p[axis] = Math.sign(t)*half[axis]*(1-(1-Math.abs(t))**2);
+    }
+    q.copy(p).clamp(min,core);
+    p.sub(q).setLength(radius).add(q);
+    const grain = Math.sin(43*p.x+9*w)*Math.cos(p.z*53)+.5*Math.sin(79*p.x-34*p.z);
+    p.y -= top*(wear*Math.min(.024,h*.24)+.0019*grain);
+    p.z -= top*along*(.009*wear+.002*grain);
+    position.setXYZ(i,p.x,p.y,p.z);
+    const u = Math.abs(normal.getX(i))>.5 ? p.z : p.x;
+    const v = Math.abs(normal.getY(i))>.5 ? -p.z : p.y;
+    uv.setXY(i,u*1.42+w,v*1.42+d);
+  }
+  geo.computeVertexNormals();
+  const step = new THREE.Mesh(geo,mats.wornStone);
+  step.receiveShadow = true;
+  return step;
 }
 
 // Recessed Sculpted 3D Edwardian Paneled Wooden Doorway (real stiles, rails, beveled panels, kickplate & brass hardware!)
@@ -756,7 +883,7 @@ export function createDoor({
 
   // Stone threshold step (omit when the caller builds a raised stoop / multi-tread steps)
   if (hasStep) {
-    const step = new THREE.Mesh(new THREE.BoxGeometry(w + 0.3, 0.14, 0.36), mats.stone);
+    const step = createStoneStep(w + 0.3, 0.14, 0.36, mats);
     step.position.set(0, 0.07, 0.14);
     g.add(step);
   }
@@ -1044,15 +1171,63 @@ export function createChimneyStack({ w = 1.0, d = 0.75, h = 2.1, pots = 2, mats 
   return g;
 }
 
+// Open cast-iron half-round with a rolled lip and joint bands. Endpoints
+// are the two ends of the drip line, in the building's own coordinates.
+export function addIronGutter(parent, mats, a, b) {
+  const run = new THREE.Group();
+  run.name = 'Half-round cast-iron gutter';
+  run.position.fromArray(a);
+  const delta = new THREE.Vector3(...b).sub(run.position);
+  const length = delta.length();
+  run.rotation.order = 'YXZ';
+  run.rotation.y = Math.atan2(delta.x,delta.z);
+  run.rotation.x = -Math.asin(delta.y/length);
+  parent.add(run);
+  function channel(radius, thickness, span) {
+    const profile = new THREE.Shape();
+    profile.absarc(0,0,radius,Math.PI,2*Math.PI,false);
+    profile.lineTo(radius,.012);
+    profile.lineTo(radius-thickness,.012);
+    profile.absarc(0,0,radius-thickness,2*Math.PI,Math.PI,true);
+    profile.lineTo(-radius+thickness,.012);
+    profile.lineTo(-radius,.012);
+    profile.closePath();
+    return new THREE.ExtrudeGeometry(profile,{depth:span,curveSegments:5,bevelEnabled:false});
+  }
+  run.add(new THREE.Mesh(channel(.077,.009,length),mats.ironDark));
+  const band = channel(.085,.009,.042);
+  const sections = Math.ceil(length/1.83);
+  for (let i=0;i<=sections;i++) {
+    const joint = new THREE.Mesh(band,mats.ironDark);
+    joint.position.z = (length-.042)*i/sections;
+    run.add(joint);
+  }
+  markDetailNoShadow(run);
+}
+
 // Cast-iron rainwater downpipe with hopper, wall brackets & curved discharge shoe above the cobbled pavement!
-export function createDownpipe(height, mats) {
+export function createDownpipe(height, mats, reach = 0, jetty = null) {
+  const rimY = height;
+  if (reach) height -= .19;
   const g = new THREE.Group();
   // Stop vertical shaft just above the sloped cobbled pavement & curve outward (+Z) into a compact 90-degree rainwater shoe
   const shoeTopY = Math.min(0.32, height * 0.35);
   const shaftH = Math.max(0.25, height - shoeTopY);
-  const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, shaftH, 8), mats.ironDark);
-  pipe.position.y = shoeTopY + shaftH / 2;
-  g.add(pipe);
+  const offset = jetty?.offset ?? 0;
+  if (jetty) {
+    const y = jetty.height - .23;
+    const path = new THREE.CurvePath();
+    const points = [[shoeTopY,0],[y-.31,0],[y,offset],[height,offset]]
+      .map(([py,pz]) => new THREE.Vector3(0,py,pz));
+    for (let i=1;i<points.length;i++) {
+      path.add(new THREE.LineCurve3(points[i-1],points[i]));
+    }
+    g.add(new THREE.Mesh(new THREE.TubeGeometry(path,64,.055,8),mats.ironDark));
+  } else {
+    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, shaftH, 8), mats.ironDark);
+    pipe.position.y = shoeTopY + shaftH / 2;
+    g.add(pipe);
+  }
 
   // Socket collar joining the vertical downpipe to the compact 90-degree rainwater shoe
   const shoeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.065, 8), mats.ironDark);
@@ -1082,13 +1257,20 @@ export function createDownpipe(height, mats) {
   // Decorative rainwater hopper at top
   const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.08, 0.28, 4), mats.ironDark);
   hopper.rotation.y = Math.PI / 4;
-  hopper.position.y = height - 0.12;
+  hopper.position.set(0,height-.12,offset);
   g.add(hopper);
+  if (reach) {
+    // Offset the outlet under the eave, returning into the wall hopper.
+    const outlet = new THREE.Mesh(new THREE.CylinderGeometry(.052,.052,Math.hypot(reach,.18),10),mats.ironDark);
+    outlet.rotation.x = Math.atan2(reach,.18);
+    outlet.position.set(0,rimY-.14,offset+reach/2);
+    g.add(outlet);
+  }
 
   // Collar brackets
   for (let y = Math.max(1.0, shoeTopY + 0.65); y < height - 0.5; y += 1.6) {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.09, 8), mats.ironDark);
-    collar.position.y = y;
+    collar.position.set(0,y,jetty && y >= jetty.height-.23 ? offset : 0);
     g.add(collar);
   }
 
@@ -1153,7 +1335,7 @@ export function createPicketFence(length, height, mats) {
 }
 
 // Victorian Cast-Iron Gas Street Lamp (returns group + light reference)
-export function createGasLamp(mats, { isWallBracket = false } = {}) {
+export function createGasLamp(mats, { isWallBracket = false, ladderRestY = 0 } = {}) {
   const g = new THREE.Group();
   let lanternY = 3.72;
   let lanternZ = 0;
@@ -1178,13 +1360,16 @@ export function createGasLamp(mats, { isWallBracket = false } = {}) {
     g.add(collar);
 
     // Prominent horizontal ladder-rest crossbar (lamplighter's ladder bar)
+    const rest = new THREE.Group();
+    rest.position.y = 3.38;
+    rest.rotation.y = ladderRestY;
+    g.add(rest);
     const bar = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.04, 0.04), mats.ironDark);
-    bar.position.y = 3.38;
-    g.add(bar);
+    rest.add(bar);
     for (const side of [-1, 1]) {
       const tip = new THREE.Mesh(new THREE.SphereGeometry(0.035, 8, 6), mats.ironDark);
-      tip.position.set(side * 0.46, 3.38, 0);
-      g.add(tip);
+      tip.position.x = side * 0.46;
+      rest.add(tip);
     }
 
     // Neck / lantern seat above the crossbar
@@ -1430,6 +1615,7 @@ export function createQuadGableRoof({
   roofSet = 'clayTile',
   gableBrickType = 'brickBrewery',
   mats,
+  gutterEdge = null,
   omitGables = false
 }) {
   const g = new THREE.Group();
@@ -1481,6 +1667,18 @@ export function createQuadGableRoof({
     roofMat
   );
   g.add(s2);
+
+  // Follow the actual pitched overhang, including skewed brewery yards.
+  if (gutterEdge !== null) {
+    const point = (eave,ridge,isA) => {
+      const edge = extendSlope(eave,ridge,isA);
+      const out = eave.clone().sub(ridge);
+      out.y = 0;
+      return edge.addScaledVector(out.normalize(),.066).toArray();
+    };
+    addIronGutter(g,mats,point(gutterEdge===0?vA0:vA1,rA,true),
+      point(gutterEdge===0?vB0:vB1,rB,false));
+  }
 
   // Ridge cap along exact centerline from rA to rB:
   // Brewery clay roofs get authentic Victorian pale-buff terracotta saddle ridge tiles with crenellated 3-tooth cresting!
@@ -1645,9 +1843,7 @@ export function fitYardSteps(door, width, baseY, groundFn, surfaceHeight, mats) 
     const bottom = i === count - 1
       ? Math.min(...edge, ...sample(0)) - threshold - 0.09
       : top - rise;
-    const step = new THREE.Mesh(
-      new THREE.BoxGeometry(treadWidth + i * 0.08, top - bottom, out + 0.05), mats.stone
-    );
+    const step = createStoneStep(treadWidth + i * 0.08, top - bottom, out + 0.05, mats);
     step.position.set(0, (bottom + top) / 2, (out - 0.05) / 2);
     door.add(step);
   }
@@ -1712,7 +1908,7 @@ export function decoratePolygonEdge(group, p0, p1, {
 
   // Cast-iron rainwater downpipe tucked near edge start (shoe pointing cleanly outward along edge normal!)
   const pipeT = Math.min(0.18, 0.55 / len);
-  const pipe = createDownpipe(height, mats);
+  const pipe = createDownpipe(height-.11, mats, .17);
   pipe.position.set(p0[0] + dx * pipeT + nx * 0.08, 0, p0[1] + dz * pipeT + nz * 0.08);
   pipe.rotation.y = Math.atan2(nx, nz);
   group.add(pipe);

@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createBrickBox, createDoor, createGableRoof, createChimneyStack, createWindow,
-  createIvyCluster, createGasLamp, setShadow, attachWindowRecess, RECESSED_WINDOW_ORDER } from './archHelpers.js';
+  createStoneStep, addIronGutter, createDownpipe, createIvyCluster, createGasLamp, setShadow, attachWindowRecess, RECESSED_WINDOW_ORDER } from './archHelpers.js';
 import { roadster } from './kilnYard.js';
 import { getTerrainHeight } from './terrainData.js';
 
@@ -75,7 +75,7 @@ function innBoard(ctx) {
   }
 }
 
-export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
+export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt) {
   const { w, d, h, returnW, projection, shopExtension, rotY } = site;
   const root = new THREE.Group();
   root.name = 'George and Dragon, High Street';
@@ -89,7 +89,8 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   gateWood.color.set('#b38b66');
   const shade = new THREE.MeshStandardMaterial({ color: '#191510' });
   const s = Math.sin(rotY), c = Math.cos(rotY);
-  const ground = (x,z) => getTerrainHeight(site.x + x*c + (d/2+z)*s, site.z - x*s + (d/2+z)*c);
+  const streetPoint = (x,z) => [site.x + x*c + (d/2+z)*s, site.z - x*s + (d/2+z)*c];
+  const ground = (x,z) => getTerrainHeight(...streetPoint(x,z));
   const level = ground(0,0);
   const pavement = (x,z) => ground(x,z) - level + .13;
 
@@ -177,7 +178,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   const base = pavement(entry,.4);
   for (let i=0; i<2; i++) {
     const depth = .72-i*.31, top = base+.165*(i+1);
-    box(stone,entry,top-.14,(depth-.5)/2,1.54-i*.17,.255,depth+.5);
+    place(createStoneStep(1.54-i*.17,.255,depth+.5,mats),entry,top-.14,(depth-.5)/2);
     box(mats.creamRender,entry,top-.023,(depth-.5)/2,1.61-i*.17,.046,depth+.55);
   }
   panel(hotelArch(),entry,spring+.425,.025,1.70,.85);
@@ -243,7 +244,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   const pane = mats.windowGlassPlain.clone();
   pane.opacity = .34;
   pane.emissiveIntensity = .045;
-  // Recessed sashes (~2 cm inset behind brick face) with dark outer wooden cases, round head over entrance & proud stone sills.
+  // Recessed sashes (7.5 cm inset behind brick face) with dark outer wooden cases, round head over entrance & proud stone sills.
   const rec = (mesh) => { mesh.renderOrder = RECESSED_WINDOW_ORDER; return mesh; };
   for (const x of [-6.47,entry,-.50,gate]) {
     for (const y of [1.68,4.08]) {
@@ -254,7 +255,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
       const cy = arched ? 4.13 : y;
       const outerW = width + .10;
       const outerH = height + .10;
-      attachWindowRecess(front, {
+      const seatFrame = attachWindowRecess(front, {
         w: outerW,
         h: arched ? height + .04 : outerH,
         x,
@@ -262,10 +263,9 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
         arched,
         backingMat: shade,
         apertureZ: .002,
-        recessDepth: .072,
         markBacking: false
       });
-      // Recessed dark oak outer casing (front face at z = -0.020 -> exact 2 cm inset behind brick wall!)
+      // Recessed dark oak outer casing
       const caseT = .052;
       for (const side of [-1,1]) {
         rec(box(oak, x + side * (outerW / 2 - caseT / 2), cy, -.028, caseT, outerH, .016));
@@ -283,6 +283,8 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
       for (const offset of [-.20,.065,.285]) {
         rec(box(white, x, cy + offset * height, -.036, width, offset < 0 ? .046 : .022, .014));
       }
+      if (arched) panelTop(x, cy + height / 2, width / 2);
+      seatFrame();
       // Projecting proud stone sill
       box(stone, x, cy - height / 2 - .056, .072, width + .22, .10, .22);
       if (y>2) {
@@ -292,7 +294,6 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
         });
         place(planter,x,cy-height/2-.01,.16);
       }
-      if (arched) panelTop(x, cy + height / 2, width / 2);
     }
   }
   function panelTop(x,y,r) {
@@ -320,17 +321,16 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   for (const x of [end+2.25,seam+1.58,seam+3.04]) {
     const cy=4.04;
     const fw = 1.14, fh = 1.89, ft = .065;
-    attachWindowRecess(front, {
+    const seatFrame = attachWindowRecess(front, {
       w: fw,
       h: fh,
       x,
       y: cy,
       backingMat: blind,
       apertureZ: back + .002,
-      recessDepth: .072,
       markBacking: false
     });
-    // Recessed dark timber outer frame (front face at back - 0.020 -> exact 2 cm inset!)
+    // Recessed dark timber outer frame
     for (const side of [-1, 1]) {
       rec(box(trim, x + side * (fw / 2 - ft / 2), cy, back - .028, ft, fh, .016));
       rec(box(trim, x, cy + side * (fh / 2 - ft / 2), back - .028, fw, ft, .016));
@@ -340,14 +340,15 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
     for (const dy of [-.55,-.27,0,.31,.59]) {
       rec(box(dy === 0 ? trim : white, x, cy + dy, back - .035, 1.04, dy === 0 ? .044 : .016, .014));
     }
+    seatFrame();
     box(stone, x, cy - .95, back + .065, 1.25, .08, .22);
   }
-  box(iron,seam,2.59,back+.077,.099,5.14,.112);
-  box(iron,end+shopWidth/2,5.02,back+.21,shopWidth,.09,.12);
+  addIronGutter(front,mats,[end,5.12,back+.27],[end+shopWidth,5.12,back+.27]);
+  place(createDownpipe(5.12,mats,.19),seam,0,back+.08);
   for (const x of [end+.64,seam+.44]) {
     const step = pavement(x,back+.32)+.145;
     place(createDoor({w:.82,h:2.43-step,mats,doorMat:oak,hasStep:false}),x,step,back+.018);
-    box(stone,x,step-.113,back+.28,1.08,.226,.60);
+    place(createStoneStep(1.08,.226,.60,mats),x,step-.113,back+.28);
   }
   const bayGlass = pane.clone();
   bayGlass.opacity = .46;
@@ -515,9 +516,12 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox) {
   cap(.332,.05,.055,.014);
   lantern.add(new THREE.PointLight('#ffaa44',.4,15,1.8));
   lantern.traverse(part => { part.userData.skipShadow = true; });
-  const lamp = createGasLamp(mats);
+  // The inn rotates the whole lamp, so express the kerb direction locally.
+  const lampX = -7.27, lampZ = 3.24;
+  const ladderRestY = kerbAngleAt(...streetPoint(lampX, lampZ)) - rotY;
+  const lamp = createGasLamp(mats, { ladderRestY });
   lamp.group.scale.setScalar(.88);
-  place(lamp.group,-7.27,pavement(-7.27,3.24),3.24);
+  place(lamp.group,lampX,pavement(lampX,lampZ),lampZ);
   const bike = roadster(mats);
   bike.rotation.y = -Math.PI/2;
   place(bike,end-.40,pavement(end-.40,projection*.70),projection*.70);

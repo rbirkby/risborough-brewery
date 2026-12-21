@@ -3,11 +3,11 @@ import { gardenPlants } from './gardenPlants.js';
 import {
   createBrickBox,
   createWindow,
-  createDoor,
+  createDoor, createStoneStep,
   createGableRoof,
   createChimneyStack,
   openBrickFlue,
-  createDownpipe,
+  createDownpipe, addIronGutter,
   createGasLamp,
   setShadow,
   markDetailNoShadow,
@@ -295,6 +295,7 @@ function buildQuadRangeBlock({
     yBase: height,
     pitchH,
     overhangEave,
+    gutterEdge: yardEdgeIdx < 0 ? 0 : yardEdgeIdx,
     overhangGable,
     roofSet,
     gableBrickType: brickType,
@@ -501,7 +502,7 @@ export function buildBreweryComplex(mats, colliders) {
   }
 
   // Authentic 3D Georgian/Victorian vertical sliding sash window helper for Manager's Residence & Kitchen Wing:
-  // Features recessed box-sash casing (~2 cm inset behind brick reveal), stepped upper & lower sliding sashes,
+  // Features recessed box-sash casing (7.5 cm inset behind brick reveal), stepped upper & lower sliding sashes,
   // bold overlapping meeting rail, sash horns, fine astragal glazing bars & proud stone sill!
   const residenceCurtainMat = (mats.windowCurtainVariants && mats.windowCurtainVariants[1]) || mats.windowCurtainBacking;
   const createTrueSashWindow = ({
@@ -519,7 +520,7 @@ export function buildBreweryComplex(mats, colliders) {
     const g = new THREE.Group();
     const frameT = 0.070;
     const depth = 0.024;
-    const frameZ = -0.052 + zOffset; // front face at -0.040 -> ~2 cm inset behind brick face for +0.02 callers!
+    const frameZ = -0.052 + zOffset;
     const addRec = (mesh) => {
       mesh.renderOrder = RECESSED_WINDOW_ORDER;
       g.add(mesh);
@@ -529,13 +530,13 @@ export function buildBreweryComplex(mats, colliders) {
     // Stencil-portal recessed brick reveal & interior / curtain backing
     const innerW = w - frameT * 2;
     const innerH = h - frameT * 2;
+    let seatFrame;
     if (!skipRecess) {
-      attachWindowRecess(g, {
+      seatFrame = attachWindowRecess(g, {
         w,
         h,
         backingMat: hasCurtains ? (residenceCurtainMat || mats.windowInteriorBacking) : mats.windowInteriorBacking,
         apertureZ: 0.002,
-        recessDepth: 0.092
       });
     }
 
@@ -604,6 +605,7 @@ export function buildBreweryComplex(mats, colliders) {
 
     buildSashLeaf(innerH / 4, frameZ - 0.004, true);
     buildSashLeaf(-innerH / 4, frameZ - 0.012, false);
+    seatFrame?.(-.040);
 
     // Projecting proud stone sill
     if (hasWhiteSill) {
@@ -676,13 +678,10 @@ export function buildBreweryComplex(mats, colliders) {
       const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, d + 0.30), mats.ironDark);
       fascia.position.set(-w / 2 - 0.30, h - 0.04, 0);
       bh.add(fascia);
-      const gutter = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, d + 0.36, 8), mats.ironDark);
-      gutter.rotation.x = Math.PI / 2;
-      gutter.position.set(-w / 2 - 0.36, h - 0.06, 0);
-      bh.add(gutter);
+      addIronGutter(bh,mats,[-(w/2+.40),h-.025,-d/2-.14],[-(w/2+.40),h-.025,d/2+.14]);
 
       // Black rainwater downpipe & two wrought-iron wall tie patress plates on the North (-Z) corner of Market Place face
-      const frontPipe = createDownpipe(h - 0.06, mats);
+      const frontPipe = createDownpipe(h-.025, mats, .32);
       frontPipe.position.set(-w / 2 - 0.08, 0, -d / 2 + 0.12);
       frontPipe.rotation.y = -Math.PI / 2;
       bh.add(frontPipe);
@@ -697,10 +696,7 @@ export function buildBreweryComplex(mats, colliders) {
       const rearFascia = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, d + 0.30), mats.ironDark);
       rearFascia.position.set(w / 2 + 0.30, h - 0.04, 0);
       bh.add(rearFascia);
-      const rearGutter = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, d + 0.36, 8), mats.ironDark);
-      rearGutter.rotation.x = Math.PI / 2;
-      rearGutter.position.set(w / 2 + 0.36, h - 0.06, 0);
-      bh.add(rearGutter);
+      addIronGutter(bh,mats,[(w/2+.40),h-.025,-d/2-.14],[(w/2+.40),h-.025,d/2+.14]);
     }
 
     // Authentic Corbelled Red-Brick Chimney Stacks on BOTH North (-Z) & South/Arch-Side (+Z) Gable Ends!
@@ -721,12 +717,11 @@ export function buildBreweryComplex(mats, colliders) {
       const hw = outerW / 2, hh = outerH / 2;
 
       // Single recessed stencil-portal aperture spanning the scalloped surround & sash behind it
-      attachWindowRecess(wg, {
+      const seatFrame = attachWindowRecess(wg, {
         w: outerW,
         h: outerH,
         backingMat: residenceCurtainMat || mats.windowInteriorBacking,
         apertureZ: 0.002,
-        recessDepth: 0.105
       });
 
       // True 3D 6-over-6 vertical sliding sash seated cleanly deeper inside the recess behind the scalloped ogee surround!
@@ -742,7 +737,7 @@ export function buildBreweryComplex(mats, colliders) {
       });
       wg.add(sashCore);
 
-      // Signature Extruded White-Painted Victorian Scalloped / Ogee-Arched Timber Canopy Surround (inset ~2 cm behind brick face!)
+      // Signature Extruded White-Painted Victorian Scalloped / Ogee-Arched Timber Canopy Surround (inset 7.5 cm behind brick face!)
       const jamb = 0.11;
       const sShape = new THREE.Shape();
       // Outer rectangle
@@ -771,9 +766,10 @@ export function buildBreweryComplex(mats, colliders) {
 
       const surGeo = new THREE.ExtrudeGeometry(sShape, { depth: 0.020, bevelEnabled: false, curveSegments: 10 });
       const surround = new THREE.Mesh(surGeo, mats.whitePaint);
-      surround.position.z = -0.060; // front face at -0.040 -> ~2 cm inset behind brick face!
+      surround.position.z = -0.060;
       surround.renderOrder = RECESSED_WINDOW_ORDER;
       wg.add(surround);
+      seatFrame(-.040);
 
       // Projecting proud stone sill
       const sill = new THREE.Mesh(new THREE.BoxGeometry(outerW + 0.14, 0.095, 0.22), mats.stone);
@@ -875,10 +871,12 @@ export function buildBreweryComplex(mats, colliders) {
       bh.add(doorGroup);
 
       // Two pale stone steps: wider bottom tread, narrower upper tread up to the threshold
-      const botStep = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.17, doorW + 0.58), mats.stone);
+      const botStep = createStoneStep(doorW + 0.58, .17, 0.62, mats);
+      botStep.rotation.y = -Math.PI/2;
       botStep.position.set(-w / 2 - 0.34, 0.085, doorZ);
       bh.add(botStep);
-      const topStep = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.17, doorW + 0.28), mats.stone);
+      const topStep = createStoneStep(doorW + 0.28, .17, 0.42, mats);
+      topStep.rotation.y = -Math.PI/2;
       topStep.position.set(-w / 2 - 0.22, 0.255, doorZ);
       bh.add(topStep);
     }
@@ -1063,7 +1061,7 @@ export function buildBreweryComplex(mats, colliders) {
       bh.add(rearUpRight);
 
       // Far-left (South +Z) corner black rainwater downpipe
-      const rearCornerPipe = createDownpipe(h - 0.06, mats);
+      const rearCornerPipe = createDownpipe(h-.025, mats, .32);
       rearCornerPipe.position.set(rearX + 0.09, 0, d / 2 - 0.14);
       rearCornerPipe.rotation.y = Math.PI / 2;
       bh.add(rearCornerPipe);
@@ -1309,7 +1307,7 @@ export function buildBreweryComplex(mats, colliders) {
     rwGroup.add(kWinUpL);
 
     // Cast-iron downpipe near left end of kitchen wing
-    const kPipe = createDownpipe(rwH, mats);
+    const kPipe = createDownpipe(rwH-.11, mats, .17);
     kPipe.position.set(...placeOnWall(0.06, 0, 0.08));
     kPipe.rotation.y = eRotY;
     rwGroup.add(kPipe);
@@ -2018,7 +2016,7 @@ export function buildBreweryComplex(mats, colliders) {
       pA0: bp[0], pA1: bp[3],
       pB0: bp[1], pB1: bp[2],
       yBase: h,
-      pitchH: 2.9,
+      pitchH: 2.9, gutterEdge: 2,
       overhangEave: 0.22,
       overhangGable: 0.02,
       roofSet: 'slateTile',
@@ -2519,7 +2517,7 @@ export function buildBreweryComplex(mats, colliders) {
     offG.add(createQuadGableRoof({
       pA0: op[0], pA1: op[4],
       pB0: roofB0, pB1: op[3],
-      yBase: oh, pitchH: 1.75, overhangEave: 0.22, overhangGable: 0.02,
+      yBase: oh, pitchH: 1.75, gutterEdge: 0, overhangEave: 0.22, overhangGable: 0.02,
       roofSet: 'breweryClayTile', gableBrickType: 'brickRed', mats
     }));
     decoratePolygonEdge(offG, op[0], op[1], {

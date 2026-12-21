@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createMaterialLibrary } from './textures.js';
-import { ColliderRegistry, stripDetailShadows } from './archHelpers.js';
+import { ColliderRegistry, finishWindowReveals, stripDetailShadows } from './archHelpers.js';
 import { buildMarketHall } from './marketHall.js';
 import { buildLionArchway, loadLionFigure } from './lionArch.js';
 import { buildBreweryComplex, buildStablesAcrossBackLane } from './breweryComplex.js';
@@ -68,6 +68,8 @@ export async function buildReconstruction(scene, { progressive = false, onStage 
   allGasLights.push(...squareAndMalthouse.lights);
 
   // Register all world-space building colliders cleanly
+  scene.updateMatrixWorld(true);
+  finishWindowReveals(scene, mats);
   scene.updateMatrixWorld(true);
   marketHall.registerColliders();
   lionArch.registerColliders();

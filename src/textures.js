@@ -1052,7 +1052,7 @@ function createWoodSet({ seed = 606, baseR = 92, baseG = 66, baseB = 46, planks 
 }
 
 // 8. Weathered Limestone / Ashlar Coping (for Lion Statue & Stepped Coping)
-function createStoneSet(seed = 707) {
+function createStoneSet(seed = 707, weathered = false) {
   const W = 512, H = 512;
   const colC = createCanvas(W, H);
   const bumpC = createCanvas(W, H);
@@ -1082,6 +1082,21 @@ function createStoneSet(seed = 707) {
     ctx.fillRect(x, y, 2, 2);
     bctx.fillStyle = `rgb(${v},${v},${v})`;
     bctx.fillRect(x, y, 2, 2);
+  }
+
+  if (weathered) {
+    // Mineral flecks and tiny pits share the same relief and colour mask.
+    const colour = ctx.getImageData(0,0,W,H);
+    const relief = bctx.getImageData(0,0,W,H);
+    for (let i=0;i<colour.data.length;i+=4) {
+      const grit = (rand() - rand())*40 - (rand()<.025 ? 56 : 0);
+      for (let c=0;c<3;c++) {
+        colour.data[i+c] += grit;
+        relief.data[i+c] += grit*.65;
+      }
+    }
+    ctx.putImageData(colour,0,0);
+    bctx.putImageData(relief,0,0);
   }
 
   return {
@@ -2628,6 +2643,7 @@ export function createMaterialLibrary() {
   const woodDark = createWoodSet({ seed: 606, baseR: 72, baseG: 50, baseB: 35 });
   const woodOak = createWoodSet({ seed: 622, baseR: 112, baseG: 78, baseB: 48, planks: 12 });
   const stone = createStoneSet(707);
+  const tread = createStoneSet(741,true);
 
   const diamondGlassMap = createDiamondLatticeWindowTex(false);
   const diamondGlassEmissive = createDiamondLatticeWindowTex(true);
@@ -3154,6 +3170,10 @@ export function createMaterialLibrary() {
     marketGround: makeTiledMat(marketGround, 8, 8, 0.9, 0.03),
     flagstone: makeTiledMat(flagstone, 2.2, 2.2, 0.86, 0.04),
 
+    wornStone: new THREE.MeshStandardMaterial({
+      color: '#c6c2b7', map: tread.map, bumpMap: tread.bumpMap,
+      bumpScale: .075, roughness: .72
+    }),
     stone: new THREE.MeshStandardMaterial({
       map: stone.map,
       bumpMap: stone.bumpMap,
