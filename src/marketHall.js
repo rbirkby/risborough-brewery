@@ -251,22 +251,28 @@ export function buildMarketHall(mats, colliders) {
   const zEnd = -coreD / 2; // square flush termination along the -Z (Post Office / west) brick wall!
   const slateSkirtMat = mats.makeTiledMat(mats.sets.slateTile, 5, 1.6, 0.72, 0.008);
 
-  // Build 3 mitered veranda roof slopes (+Z front, +X right, -X left) ending cleanly flush at z = zEnd!
+  // Build 3 mitered veranda roof slopes (+Z front, +X right, -X left) overhanging the wooden eaves fascia/soffits & end rafters!
   const buildVerandaSkirt = () => {
     const g = new THREE.Group();
     const hw0 = coreW / 2 - 0.05, hd0 = coreD / 2 - 0.05;
-    const hw1 = verW / 2, hd1 = verD / 2;
+    // Extend proportionally along the exact veranda pitch so the slates cleanly overhang the wooden fascia (~9-10 cm)
+    // and all 3 slopes meet at watertight planar corner miters!
+    const tExt = 1.07;
+    const hw1 = hw0 + (verW / 2 - hw0) * tExt;
+    const hd1 = hd0 + (verD / 2 - hd0) * tExt;
+    const skirtYEave = skirtYTop - (skirtYTop - skirtYBot) * tExt;
+    const zSkirtEnd = zEnd - 0.08; // overhang cleanly past the -Z wooden end-rafters
 
     const verts = new Float32Array([
       // Front (+Z) — mitered at both front corners
-      -hw1, skirtYBot, hd1,   hw1, skirtYBot, hd1,   hw0, skirtYTop, hd0,
-      -hw1, skirtYBot, hd1,   hw0, skirtYTop, hd0,  -hw0, skirtYTop, hd0,
-      // Right (+X) — mitered at front-right, ending flush at z = zEnd!
-       hw1, skirtYBot, hd1,   hw1, skirtYBot, zEnd,  hw0, skirtYTop, zEnd,
-       hw1, skirtYBot, hd1,   hw0, skirtYTop, zEnd,  hw0, skirtYTop, hd0,
-      // Left (-X) — ending flush at z = zEnd, mitered at front-left!
-      -hw1, skirtYBot, zEnd, -hw1, skirtYBot, hd1,  -hw0, skirtYTop, hd0,
-      -hw1, skirtYBot, zEnd, -hw0, skirtYTop, hd0,  -hw0, skirtYTop, zEnd
+      -hw1, skirtYEave, hd1,   hw1, skirtYEave, hd1,   hw0, skirtYTop, hd0,
+      -hw1, skirtYEave, hd1,   hw0, skirtYTop, hd0,  -hw0, skirtYTop, hd0,
+      // Right (+X) — mitered at front-right, overhanging -Z end rafter
+       hw1, skirtYEave, hd1,   hw1, skirtYEave, zSkirtEnd,  hw0, skirtYTop, zSkirtEnd,
+       hw1, skirtYEave, hd1,   hw0, skirtYTop, zSkirtEnd,   hw0, skirtYTop, hd0,
+      // Left (-X) — overhanging -Z end rafter, mitered at front-left
+      -hw1, skirtYEave, zSkirtEnd, -hw1, skirtYEave, hd1,  -hw0, skirtYTop, hd0,
+      -hw1, skirtYEave, zSkirtEnd, -hw0, skirtYTop, hd0,   -hw0, skirtYTop, zSkirtEnd
     ]);
 
     const uvs = new Float32Array([
@@ -287,28 +293,29 @@ export function buildMarketHall(mats, colliders) {
     mesh.receiveShadow = true;
     g.add(mesh);
 
-    // Timber eaves fascia & gutter beams along the 3 awning sides (+Z, +X, -X) + end-rafter trim closing the -Z ends!
-    const fasciaH = 0.14;
-    const fFront = new THREE.Mesh(new THREE.BoxGeometry(verW + 0.08, fasciaH, 0.09), mats.woodDark);
-    fFront.position.set(0, skirtYBot - 0.04, verD / 2);
+    // Timber eaves fascia & soffit beams tucked cleanly underneath the overhanging slate drip edge on all 3 sides!
+    const fasciaH = 0.13;
+    const fasciaY = skirtYBot - 0.075; // top at skirtYBot - 0.01 (never pokes through slates!)
+    const fFront = new THREE.Mesh(new THREE.BoxGeometry(verW + 0.04, fasciaH, 0.09), mats.woodDark);
+    fFront.position.set(0, fasciaY, verD / 2 - 0.01);
     g.add(fFront);
 
-    const sideFasciaLen = verD / 2 - zEnd + 0.06;
+    const sideFasciaLen = verD / 2 - zEnd + 0.02;
     const sideFasciaCz = (verD / 2 + zEnd) / 2;
     const fRight = new THREE.Mesh(new THREE.BoxGeometry(0.09, fasciaH, sideFasciaLen), mats.woodDark);
-    fRight.position.set(verW / 2, skirtYBot - 0.04, sideFasciaCz);
+    fRight.position.set(verW / 2 - 0.01, fasciaY, sideFasciaCz);
     g.add(fRight);
     const fLeft = fRight.clone();
-    fLeft.position.x = -verW / 2;
+    fLeft.position.x = -(verW / 2 - 0.01);
     g.add(fLeft);
 
-    // Clean sloped end-bargeboard rafters closing the left & right veranda ends flush at z = zEnd!
-    const projW = hw1 - hw0;
+    // Clean sloped end-bargeboard rafters tucked under the overhanging -Z slate verge!
+    const projW = verW / 2 - hw0;
     const slopeLen = Math.hypot(projW, skirtYTop - skirtYBot);
     const slopeAng = Math.atan2(skirtYTop - skirtYBot, projW);
     for (const side of [-1, 1]) {
-      const endRafter = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.06, 0.12, 0.08), mats.woodDark);
-      endRafter.position.set(side * (hw0 + hw1) / 2, (skirtYBot + skirtYTop) / 2 - 0.03, zEnd);
+      const endRafter = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.02, 0.11, 0.08), mats.woodDark);
+      endRafter.position.set(side * (hw0 + verW / 2) / 2, (skirtYBot + skirtYTop) / 2 - 0.068, zEnd);
       endRafter.rotation.z = -side * slopeAng;
       g.add(endRafter);
     }

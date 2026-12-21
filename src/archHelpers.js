@@ -555,6 +555,73 @@ export function createWindow({
   return g;
 }
 
+// Victorian / Edwardian Cast-Iron Boot Scraper (freestanding dished mud pan, scrolled standards & worn iron scraping blade)
+export function createBootScraper(mats) {
+  const g = new THREE.Group();
+  g.name = 'Cast-iron boot scraper';
+  const iron = mats.ironDark;
+  const wornEdgeMat = new THREE.MeshStandardMaterial({
+    color: '#5a5f66',
+    roughness: 0.34,
+    metalness: 0.78
+  });
+  const mudBedMat = new THREE.MeshStandardMaterial({
+    color: '#231e19',
+    roughness: 0.96,
+    metalness: 0.06
+  });
+
+  // 1. Dished cast-iron mud pan with deep grounding skirt (-0.08m -> never floats on sloping cobbles!)
+  const panW = 0.34, panD = 0.22;
+  const panBase = new THREE.Mesh(new THREE.BoxGeometry(panW - 0.01, 0.095, panD - 0.01), mudBedMat);
+  panBase.position.y = -0.035;
+  g.add(panBase);
+
+  // Raised cast-iron perimeter lip framing the recessed mud tray cleanly above the cobbles
+  const rimH = 0.042, rimT = 0.022;
+  for (const s of [-1, 1]) {
+    const fbRim = new THREE.Mesh(new THREE.BoxGeometry(panW, rimH, rimT), iron);
+    fbRim.position.set(0, 0.022, s * (panD / 2 - rimT / 2));
+    g.add(fbRim);
+    const lrRim = new THREE.Mesh(new THREE.BoxGeometry(rimT, rimH, panD - rimT * 2), iron);
+    lrRim.position.set(s * (panW / 2 - rimT / 2), 0.022, 0);
+    g.add(lrRim);
+  }
+
+  // 2. Flanking Victorian cast-iron standards with scrolled side ears & turned ball finials
+  const postX = 0.132;
+  for (const s of [-1, 1]) {
+    const post = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.185, 0.028), iron);
+    post.position.set(s * postX, 0.115, 0);
+    g.add(post);
+
+    // Subtle scrolled volute ear flanking each upright
+    const scroll = new THREE.Mesh(new THREE.TorusGeometry(0.026, 0.008, 6, 12, Math.PI * 1.45), iron);
+    scroll.position.set(s * (postX + 0.015), 0.155, 0);
+    scroll.rotation.z = s > 0 ? -0.45 : Math.PI + 0.45;
+    g.add(scroll);
+
+    const footScroll = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.040, 0.044), iron);
+    footScroll.position.set(s * postX, 0.046, 0);
+    g.add(footScroll);
+
+    const finial = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), iron);
+    finial.position.set(s * postX, 0.215, 0);
+    g.add(finial);
+  }
+
+  // 3. Heavy horizontal wrought-iron scraping blade with worn metallic top edge
+  const blade = new THREE.Mesh(new THREE.BoxGeometry(postX * 2, 0.052, 0.012), iron);
+  blade.position.set(0, 0.125, 0);
+  g.add(blade);
+
+  const bladeEdge = new THREE.Mesh(new THREE.BoxGeometry(postX * 2 - 0.01, 0.009, 0.009), wornEdgeMat);
+  bladeEdge.position.set(0, 0.154, 0);
+  g.add(bladeEdge);
+
+  return g;
+}
+
 // Cast-iron wall ventilating grating (cellar / adjoining-premises air intake)
 export function createVentGrating({
   w = 0.58,
@@ -1144,10 +1211,13 @@ export function openBrickFlue(layers, width, depth, mats) {
 }
 
 // Traditional Brick Chimney Stack with Corbelled Crown & Terracotta Chimney Pots
-export function createChimneyStack({ w = 1.0, d = 0.75, h = 2.1, pots = 2, mats }) {
+export function createChimneyStack({ w = 1.0, d = 0.75, h = 2.1, pots = 2, mats, embed = 1.6 }) {
   const g = new THREE.Group();
-  const shaft = createBrickBox(w, h, d, mats, 'brickChimney');
-  shaft.position.y = h / 2;
+  // Extend the brick shaft downward into the roof attic by `embed` so chimneys placed off-ridge
+  // or on steep slopes always descend cleanly through the roof tiles and never float!
+  const totalH = h + embed;
+  const shaft = createBrickBox(w, totalH, d, mats, 'brickChimney');
+  shaft.position.y = (h - embed) / 2;
   g.add(shaft);
 
   // Corbelled brick courses at top
@@ -1420,16 +1490,19 @@ export function createGasLamp(mats, { isWallBracket = false, ladderRestY = 0 } =
   glassCore.rotation.y = Math.PI / 4;
   lanternGroup.add(glassCore);
 
-  // Dark iron corner ribs following the taper
+  // Dark iron corner glazing ribs hugging all four tapered edges of the lantern
+  const ribLen = Math.hypot(rTop - rBot, glassH) + 0.02;
   const taper = Math.atan2(rTop - rBot, glassH);
+  const midR = (rTop + rBot) / 2;
   for (let i = 0; i < 4; i++) {
     const a = (i / 4) * Math.PI * 2 + Math.PI / 4;
-    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.024, glassH + 0.06, 0.024), mats.ironDark);
-    const midR = (rTop + rBot) / 2;
-    rib.position.set(Math.cos(a) * midR * 0.98, 0, Math.sin(a) * midR * 0.98);
-    rib.rotation.z = Math.cos(a) * taper;
-    rib.rotation.x = -Math.sin(a) * taper;
-    lanternGroup.add(rib);
+    const corner = new THREE.Group();
+    corner.rotation.y = -a;
+    const rib = new THREE.Mesh(new THREE.BoxGeometry(0.024, ribLen, 0.024), mats.ironDark);
+    rib.position.set(midR, 0, 0);
+    rib.rotation.z = -taper;
+    corner.add(rib);
+    lanternGroup.add(corner);
   }
 
   // Top gallery ring
@@ -1592,7 +1665,7 @@ function createRoofSlabMesh(p0, p1, p2, p3, thickness, mat) {
   };
 
   pushQuad(aT, bT, cT, dT);
-  pushQuad(d, c, b, a);
+  pushQuad(a, d, c, b); // same diagonal (a-c) as top face so twisted trapezoidal roofs never self-intersect!
   pushQuad(a, b, bT, aT);
   pushQuad(b, c, cT, bT);
   pushQuad(c, d, dT, cT);

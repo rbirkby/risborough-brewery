@@ -648,32 +648,163 @@ export function buildBreweryComplex(mats, colliders) {
     body.userData.label = "Manager's Residence";
     bh.add(body);
 
-    // Pitched slate roof with ridge running North (-Z) to South (+Z): eaves face Market Place (-X), gable faces South (+Z)!
-    const pitchH = 3.15;
-    const roof = createGableRoof({
-      width: w,
-      length: d,
-      pitchHeight: pitchH,
-      overhangX: 0.34,
-      overhangZ: 0.14,
-      mats,
-      roofSet: 'slateTile',
-      gableBrickType: 'brickRed'
-    });
-    roof.position.set(0, h, 0);
-    bh.add(roof);
-
-    // Crisp white-painted timber verge bargeboards on the South (+Z) gable & dark eaves gutter on Market Place (-X)!
+    // Half-hipped (jerkinhead) Georgian slate roof: rises to a full central ridge between the two chimney stacks,
+    // with both gable ends flattened/clipped off across the chimney width (matching the archival photo!).
+    const pitchH = 3.10;
+    const overhangX = 0.34;
+    const overhangZ = 0.14;
+    const halfW = w / 2 + overhangX;
+    const halfL = d / 2 + overhangZ;
+    const flatHalfW = 0.82; // 1.64m flat top across each gable end matching the 3-pot chimney width
+    const flatH = pitchH * (1 - flatHalfW / halfW); // exact height where main roof slope meets flatHalfW (~2.55m)
+    const hipRun = 0.90; // half-hip slope back from each gable end up to the central ridge
+    const ridgeHalfL = halfL - hipRun;
     {
-      const halfSpan = w / 2 + 0.34;
-      const slopeLen = Math.hypot(halfSpan, pitchH);
-      const slopeAng = Math.atan2(pitchH, halfSpan);
+      const roof = new THREE.Group();
+      const slopeRun = halfW - flatHalfW;
+      const slopeLen = Math.hypot(slopeRun, flatH);
+      const slopeAng = Math.atan2(flatH, slopeRun);
+      const tileThick = 0.008; // 8 mm Welsh slate
+
+      // Build watertight 8 mm thick planar slate roof slab from CCW 3D polygon vertices
+      const slateMat = mats.makeTiledMat(mats.sets.slateTile, 0.46, 0.50, 0.72, tileThick);
+      const addSlateSlab = (pts, uAxis, vAxis) => {
+        const vecs = pts.map((p) => new THREE.Vector3(...p));
+        const e1 = new THREE.Vector3().subVectors(vecs[1], vecs[0]);
+        const e2 = new THREE.Vector3().subVectors(vecs[2], vecs[0]);
+        const n = new THREE.Vector3().crossVectors(e1, e2).normalize();
+        const topPts = vecs.map((v) => v.clone().addScaledVector(n, tileThick));
+        const botPts = vecs;
+        const pos = [], uvs = [];
+        const pushTri = (a, b, c) => {
+          for (const p of [a, b, c]) {
+            pos.push(p.x, p.y, p.z);
+            uvs.push(p.dot(uAxis), p.dot(vAxis));
+          }
+        };
+        const count = vecs.length;
+        // Top & bottom faces
+        for (let i = 1; i < count - 1; i++) {
+          pushTri(topPts[0], topPts[i], topPts[i + 1]);
+          pushTri(botPts[0], botPts[i + 1], botPts[i]);
+        }
+        // Thin perimeter edge skirt (8 mm)
+        for (let i = 0; i < count; i++) {
+          const j = (i + 1) % count;
+          pushTri(botPts[i], botPts[j], topPts[j]);
+          pushTri(botPts[i], topPts[j], topPts[i]);
+        }
+        const geo = new THREE.BufferGeometry();
+        geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+        geo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+        geo.computeVertexNormals();
+        const mesh = new THREE.Mesh(geo, slateMat);
+        roof.add(mesh);
+      };
+
+      // West (-X) & East (+X) main slate roof planes (6-vertex convex hexagons meeting cleanly at the central ridge)
+      const westUp = new THREE.Vector3(Math.cos(slopeAng), Math.sin(slopeAng), 0);
+      addSlateSlab([
+        [-halfW, 0, -halfL],
+        [-halfW, 0,  halfL],
+        [-flatHalfW, flatH,  halfL],
+        [0, pitchH,  ridgeHalfL],
+        [0, pitchH, -ridgeHalfL],
+        [-flatHalfW, flatH, -halfL]
+      ], new THREE.Vector3(0, 0, 1), westUp);
+
+      const eastUp = new THREE.Vector3(-Math.cos(slopeAng), Math.sin(slopeAng), 0);
+      addSlateSlab([
+        [ halfW, 0,  halfL],
+        [ halfW, 0, -halfL],
+        [ flatHalfW, flatH, -halfL],
+        [0, pitchH, -ridgeHalfL],
+        [0, pitchH,  ridgeHalfL],
+        [ flatHalfW, flatH,  halfL]
+      ], new THREE.Vector3(0, 0, -1), eastUp);
+
+      // South (+Z) & North (-Z) half-hip (jerkinhead) slate triangles sloping up from the flat gable ends to the ridge
+      const hipAng = Math.atan2(pitchH - flatH, hipRun);
+      addSlateSlab([
+        [-flatHalfW, flatH,  halfL],
+        [ flatHalfW, flatH,  halfL],
+        [0, pitchH,  ridgeHalfL]
+      ], new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, Math.sin(hipAng), -Math.cos(hipAng)));
+
+      addSlateSlab([
+        [ flatHalfW, flatH, -halfL],
+        [-flatHalfW, flatH, -halfL],
+        [0, pitchH, -ridgeHalfL]
+      ], new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, Math.sin(hipAng), Math.cos(hipAng)));
+
+      // Central dark ridge tiles between the North & South chimney stacks
+      const ridge = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.085, 0.085, ridgeHalfL * 2 + 0.06, 6),
+        mats.ironDark
+      );
+      ridge.rotation.x = Math.PI / 2;
+      ridge.position.set(0, pitchH + 0.025, 0);
+      roof.add(ridge);
+
+      // Slim hip ridge rolls along all four half-hip seams
+      for (const sz of [-1, 1]) {
+        const apex = new THREE.Vector3(0, pitchH + 0.015, sz * ridgeHalfL);
+        for (const sx of [-1, 1]) {
+          const corner = new THREE.Vector3(sx * flatHalfW, flatH + 0.015, sz * halfL);
+          const dir = new THREE.Vector3().subVectors(corner, apex);
+          const hipRoll = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.044, 0.044, dir.length() + 0.02, 6),
+            mats.ironDark
+          );
+          hipRoll.position.copy(apex).addScaledVector(dir, 0.5);
+          hipRoll.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.clone().normalize());
+          roof.add(hipRoll);
+        }
+      }
+
+      // Flat-topped trapezoidal red-brick gable walls (watertight beneath the slopes and half-hipped ends)
+      const gw = Math.max(0.2, w - 0.03);
+      const gl = Math.max(0.1, d - 0.03);
+      const gh = Math.max(0.1, flatH - 0.015);
+      const eaveWallY = Math.max(0.01, pitchH * (1 - (gw / 2) / halfW) - 0.012);
+      const trapShape = new THREE.Shape();
+      trapShape.moveTo(-gw / 2, 0.005);
+      trapShape.lineTo(gw / 2, 0.005);
+      trapShape.lineTo(gw / 2, eaveWallY);
+      trapShape.lineTo(flatHalfW, gh);
+      trapShape.lineTo(-flatHalfW, gh);
+      trapShape.lineTo(-gw / 2, eaveWallY);
+      trapShape.closePath();
+
+      const gableMat = mats.makeScaledBrick(mats.sets.brickRed, 0.45, 0.45);
+      const gableGeo = new THREE.ExtrudeGeometry(trapShape, { depth: gl, bevelEnabled: false });
+      gableGeo.translate(0, 0, -gl / 2);
+      roof.add(new THREE.Mesh(gableGeo, gableMat));
+
+      // Horizontal soffit boards neatly closing the flat half-hipped overhang at both South & North gable tops
+      for (const sz of [-1, 1]) {
+        const soffit = new THREE.Mesh(
+          new THREE.BoxGeometry(flatHalfW * 2 + 0.06, 0.06, overhangZ + 0.14),
+          mats.ironDark
+        );
+        soffit.position.set(0, flatH - 0.02, sz * (d / 2 + overhangZ / 2 - 0.04));
+        roof.add(soffit);
+      }
+
+      setShadow(roof, true, true);
+      roof.position.set(0, h, 0);
+      bh.add(roof);
+
+      // Crisp white-painted timber verge bargeboards along the South (+Z) gable slopes + flat horizontal top return
       for (const side of [-1, 1]) {
-        const barge = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.08, 0.16, 0.06), mats.whitePaint);
-        barge.position.set(side * (halfSpan / 2), h + pitchH / 2 + 0.02, d / 2 + 0.14);
+        const barge = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + 0.04, 0.16, 0.06), mats.whitePaint);
+        barge.position.set(side * (flatHalfW + slopeRun / 2), h + flatH / 2 - 0.02, halfL);
         barge.rotation.z = -side * slopeAng;
         bh.add(barge);
       }
+      const flatBarge = new THREE.Mesh(new THREE.BoxGeometry(flatHalfW * 2 + 0.10, 0.15, 0.06), mats.whitePaint);
+      flatBarge.position.set(0, h + flatH - 0.055, halfL);
+      bh.add(flatBarge);
       // Dark fascia board & half-round cast-iron eaves gutter along Market Place (-X) front
       const fascia = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.22, d + 0.30), mats.ironDark);
       fascia.position.set(-w / 2 - 0.30, h - 0.04, 0);
@@ -699,14 +830,15 @@ export function buildBreweryComplex(mats, colliders) {
       addIronGutter(bh,mats,[(w/2+.40),h-.025,-d/2-.14],[(w/2+.40),h-.025,d/2+.14]);
     }
 
-    // Authentic Corbelled Red-Brick Chimney Stacks on BOTH North (-Z) & South/Arch-Side (+Z) Gable Ends!
-    const northChimney = createChimneyStack({ w: 1.32, d: 0.84, h: 2.55, pots: 3, mats });
-    northChimney.position.set(-0.45, h + 2.38, -d / 2 + 0.72);
+    // Authentic Corbelled Red-Brick Chimney Stacks at BOTH North (-Z) & South/Arch-Side (+Z) half-hipped ridge ends!
+    const northChimney = createChimneyStack({ w: 1.38, d: 0.84, h: 1.52, pots: 3, mats, embed: 0.70 });
+    northChimney.position.set(0.0, h + flatH, -d / 2 + 0.54);
     bh.add(northChimney);
 
-    // Prominent Arch-Side (South +Z) Gable Apex Chimney Stack with 3 Terracotta Pots (exact match to 1914 photo!)
-    const southChimney = createChimneyStack({ w: 1.38, d: 0.86, h: 2.15, pots: 3, mats });
-    southChimney.position.set(0.0, h + pitchH - 0.55, d / 2 - 0.44);
+    // Prominent Arch-Side (South +Z) Half-Hipped Gable Chimney Stack with 3 Terracotta Pots (exact match to archival photo!)
+    // Tucked behind the South gable brick face (d/2 - 0.015) so the embedded flue shaft stays inside the attic.
+    const southChimney = createChimneyStack({ w: 1.44, d: 0.86, h: 1.52, pots: 3, mats, embed: 0.70 });
+    southChimney.position.set(0.0, h + flatH, d / 2 - 0.52);
     bh.add(southChimney);
 
     // Helper: Lofty Victorian 1st-Floor Sliding Sash Window with Signature White-Painted Scalloped Ogee-Arch Surround & Red-Brick Soldier Arch!
@@ -1070,7 +1202,7 @@ export function buildBreweryComplex(mats, colliders) {
       const pipeL_Z = 1.18;
       const pipeR_Z = -0.32;
       const roofPierceX = w / 2 - 0.28;
-      const roofSlopeY = h + pitchH * (1 - Math.abs(roofPierceX) / (w / 2 + 0.34));
+      const roofSlopeY = h + pitchH * (1 - Math.abs(roofPierceX) / halfW);
 
       // Left-center full-height soil stack + cast-iron collar rings + tall black roof vent pipe!
       const stackL = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, h - 0.04, 10), mats.ironDark);

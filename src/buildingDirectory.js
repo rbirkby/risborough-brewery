@@ -254,9 +254,9 @@ export const MARKET_BUILDINGS = [
   }),
   makeBuilding({
     id: 'old-library',
-    shortName: 'The Old Library',
+    shortName: 'Parrott Hall Cottages',
     zone: 'CHURCH STREET • NORTH SIDE',
-    title: 'Church Street Cottages',
+    title: 'Parrott Hall Cottages',
     subtitle: '15th-Century Jettied Range (later The Old Library)',
     anchor: radhuniCottAnchor,
     targetH: 3.2,

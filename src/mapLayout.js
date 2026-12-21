@@ -1007,11 +1007,17 @@ function vineHousePavement() {
   const turn = [-2.51, 2.84, -0.36, 4.05];
   const door = [-0.66, 0, 0.52, 3.22];
   const corner = [1.81, 0, 3.07, 1.71];
-  const side = [span / 2, -1.35, span / 2 + 1.15, -1.35];
+  // Tuck inner edge under Vine House's jettied ground-floor wall (recessed 0.23 m from vineOutline[4] -> [5])
+  // all the way to the party wall (-9.316 m) so there is zero gap between wall and pavement, then step out
+  // cleanly to meet the flush neighbouring rendered gable house while keeping the street kerb straight!
+  const insetU = span / 2 - 0.27;
+  const side = [insetU, -1.35, span / 2 + 1.15, -1.35];
   sweep(approach, [-2.08, 4.70, -0.27, 4.79], [-2.30, 3.76, -0.43, 4.32], turn, 6);
   sweep(turn, [-2.90, 1.17, -0.27, 3.70], [-2.18, 0, 0.05, 3.41], door, 10);
   sweep(door, [0.16, 0, 1.46, 2.84], [0.99, 0, 2.39, 2.33], corner, 9);
-  sweep(corner, [2.56, 0, 3.91, 0.94], [3.16, -0.60, 4.31, -0.05], side, 11);
+  sweep(corner, [2.46, 0, 3.91, 0.94], [insetU, -0.60, 4.31, -0.05], side, 11);
+  rows.push([point(insetU, -9.28), point(span / 2 + 1.15, -9.28)]);
+  rows.push([point(span / 2 - 0.03, -9.36), point(span / 2 + 1.15, -9.36)]);
   return new Map(rows);
 }
 const vinePaving = vineHousePavement();
