@@ -941,43 +941,49 @@ export function createGableRoof({
   const fullLen = length + overhangZ * 2;
 
   const set = mats.sets[roofSet] || mats.sets.clayTile;
+  const tileThick = roofSet === 'slateTile' ? 0.008 : 0.011; // Realistic max 11 mm clay tiles / 8 mm Welsh slates
   const roofMat = mats.makeTiledMat(
     set,
     Math.max(1, fullLen / 2.2),
     Math.max(1, slopeLen / 2.0),
     roofSet === 'slateTile' ? 0.72 : 0.84,
-    0.05
+    tileThick
   );
 
-  // Two roof slopes (trimmed slightly at the ridge apex so left & right slopes meet cleanly inside the ridge beam without Z-fighting)
-  const slopeGeo = new THREE.BoxGeometry(Math.max(0.2, slopeLen - 0.04), 0.16, fullLen);
+  // Two roof slopes (thin 8-11 mm tile deck trimmed slightly at apex so slopes meet cleanly inside the ridge)
+  const slopeGeo = new THREE.BoxGeometry(Math.max(0.2, slopeLen - 0.01), tileThick, fullLen);
+  const nX = Math.sin(angle) * (tileThick * 0.5);
+  const nY = Math.cos(angle) * (tileThick * 0.5);
   const leftSlope = new THREE.Mesh(slopeGeo, roofMat);
-  leftSlope.position.set(-halfW / 2 - 0.01, pitchHeight / 2 + 0.05, 0);
+  leftSlope.position.set(-halfW / 2 - nX, pitchHeight / 2 + nY, 0);
   leftSlope.rotation.z = angle;
   g.add(leftSlope);
 
   const rightSlope = new THREE.Mesh(slopeGeo, roofMat);
-  rightSlope.position.set(halfW / 2 + 0.01, pitchHeight / 2 + 0.05, 0);
+  rightSlope.position.set(halfW / 2 + nX, pitchHeight / 2 + nY, 0);
   rightSlope.rotation.z = -angle;
   g.add(rightSlope);
 
-  // Ridge beam / tiles
+  // Ridge beam / half-round ridge tiles seated snugly over the thin roof deck
   const ridge = new THREE.Mesh(
-    new THREE.CylinderGeometry(0.145, 0.145, fullLen + 0.04, 6),
+    new THREE.CylinderGeometry(0.085, 0.085, fullLen + 0.04, 6),
     roofSet === 'slateTile' ? mats.ironDark : mats.terracotta
   );
   ridge.rotation.x = Math.PI / 2;
-  ridge.position.set(0, pitchHeight + 0.11, 0);
+  ridge.position.set(0, pitchHeight + 0.025, 0);
   g.add(ridge);
 
-  // Gable brick triangles (inset slightly inside roof slopes & end walls so zero coplanar Z-fighting occurs from aerial view!)
-  const gw = Math.max(0.2, width - 0.04);
-  const gh = Math.max(0.1, pitchHeight - 0.06);
+  // Gable brick walls rising cleanly up to the underside of the 8-11 mm tile sheet (watertight with zero Z-fighting!)
+  const gw = Math.max(0.2, width - 0.03);
+  const gh = Math.max(0.1, pitchHeight - 0.015);
   const gl = Math.max(0.1, length - 0.03);
+  const eaveWallY = Math.max(0.01, pitchHeight * (1 - (gw / 2) / halfW) - 0.012);
   const triShape = new THREE.Shape();
-  triShape.moveTo(-gw / 2, 0.01);
-  triShape.lineTo(gw / 2, 0.01);
+  triShape.moveTo(-gw / 2, 0.005);
+  triShape.lineTo(gw / 2, 0.005);
+  triShape.lineTo(gw / 2, eaveWallY);
   triShape.lineTo(0, gh);
+  triShape.lineTo(-gw / 2, eaveWallY);
   triShape.closePath();
 
   const gableMat = halfTimberGable
@@ -1057,7 +1063,7 @@ export function createHipRoof({
   roofGeo.computeVertexNormals();
 
   const set = mats.sets[roofSet] || mats.sets.slateTile;
-  const roofMat = mats.makeTiledMat(set, 1, 1, roofSet === 'slateTile' ? 0.74 : 0.84, 0.05);
+  const roofMat = mats.makeTiledMat(set, 1, 1, roofSet === 'slateTile' ? 0.74 : 0.84, roofSet === 'slateTile' ? 0.008 : 0.011);
   const roofMesh = new THREE.Mesh(roofGeo, roofMat);
   g.add(roofMesh);
 
@@ -1645,7 +1651,8 @@ export function createQuadGableRoof({
   };
 
   const set = mats.sets[roofSet] || mats.sets.clayTile;
-  const roofMat = mats.makeTiledMat(set, 1, 1, roofSet === 'slateTile' ? 0.72 : 0.84, 0.05);
+  const tileThick = roofSet === 'slateTile' ? 0.008 : 0.011; // Max 11 mm clay tiles / 8 mm Welsh slates
+  const roofMat = mats.makeTiledMat(set, 1, 1, roofSet === 'slateTile' ? 0.72 : 0.84, tileThick);
 
   // Slope 1 (eave A0 -> B0) & Slope 2 (eave A1 -> B1)
   const s1 = createRoofSlabMesh(
@@ -1653,7 +1660,7 @@ export function createQuadGableRoof({
     extendSlope(vB0, rB, false),
     extendRidge(rB, vB0, false),
     extendRidge(rA, vA0, true),
-    0.15,
+    tileThick,
     roofMat
   );
   g.add(s1);
@@ -1663,7 +1670,7 @@ export function createQuadGableRoof({
     extendSlope(vA1, rA, true),
     extendRidge(rA, vA1, true),
     extendRidge(rB, vB1, false),
-    0.15,
+    tileThick,
     roofMat
   );
   g.add(s2);
@@ -1686,7 +1693,7 @@ export function createQuadGableRoof({
     const ridgeGroup = new THREE.Group();
     const totalLen = ridgeLen + overhangGable * 2 + 0.04;
     const mid = rA.clone().addScaledVector(ridgeDir, 0.5);
-    ridgeGroup.position.set(mid.x, mid.y + 0.04, mid.z);
+    ridgeGroup.position.set(mid.x, mid.y - 0.01, mid.z);
     // Align ridgeGroup local +X along horizontal ridge direction rUnit
     ridgeGroup.rotation.y = Math.atan2(-rUnit.z, rUnit.x);
 
@@ -1770,13 +1777,13 @@ export function createQuadGableRoof({
 
     g.add(ridgeGroup);
   } else {
-    // Standard ridge tile cylinder along exact centerline from rA to rB
+    // Standard ridge tile cylinder seated snugly along exact centerline from rA to rB
     const ridgeCyl = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.145, 0.145, ridgeLen + overhangGable * 2 + 0.06, 6),
+      new THREE.CylinderGeometry(0.085, 0.085, ridgeLen + overhangGable * 2 + 0.06, 6),
       roofSet === 'slateTile' ? mats.ironDark : mats.terracotta
     );
     ridgeCyl.position.copy(rA).addScaledVector(ridgeDir, 0.5);
-    ridgeCyl.position.y += 0.10;
+    ridgeCyl.position.y += 0.02;
     ridgeCyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), rUnit);
     ridgeCyl.castShadow = true;
     g.add(ridgeCyl);
@@ -1792,7 +1799,7 @@ export function createQuadGableRoof({
       const a = p0.clone().lerp(p1, 0.015).add(shift);
       const b = p1.clone().lerp(p0, 0.015).add(shift);
       const c = rTop.clone().add(shift);
-      c.y -= 0.05;
+      c.y -= 0.012;
       const tGeo = new THREE.BufferGeometry();
       tGeo.setAttribute('position', new THREE.Float32BufferAttribute([
         a.x, a.y, a.z,

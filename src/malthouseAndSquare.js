@@ -1865,7 +1865,7 @@ function buildBankLinkBuilding(mats) {
     const mainRoofY = (zPos) => h + poPitchH * (1 - zPos / mainHalfD) + 0.12;
     const leadMat = new THREE.MeshStandardMaterial({ color: '#5b5f63', roughness: 0.56, metalness: 0.34 });
     const cheekMat = new THREE.MeshStandardMaterial({ color: '#8f897d', roughness: 0.86, metalness: 0.04 });
-    const dormerRoofMat = mats.makeTiledMat(mats.sets.clayTile, 1.35, 1.55, 0.84, 0.045);
+    const dormerRoofMat = mats.makeTiledMat(mats.sets.clayTile, 1.35, 1.55, 0.84, 0.011);
 
     // Procedural gathered sheer white Edwardian lace curtains parted cleanly at the center over dark shadowed attic!
     const curtCv = document.createElement('canvas');
@@ -1952,10 +1952,10 @@ function buildBankLinkBuilding(mats) {
       cheekMesh.receiveShadow = true;
       dm.add(cheekMesh);
 
-      // Shallow clay-tiled catslide dormer roof overhanging front fascia & side cheeks
+      // Shallow clay-tiled catslide dormer roof (11 mm tiles) overhanging front fascia & side cheeks
       const roofMidZ = (frontZ + 0.14 + backZ - 0.06) / 2;
-      const roofMidY = (eaveY - catslideSlope * 0.14 + backY + catslideSlope * 0.06) / 2 + 0.04;
-      const smRoof = new THREE.Mesh(new THREE.BoxGeometry(smW + 0.22, 0.10, roofLen + 0.08), dormerRoofMat);
+      const roofMidY = (eaveY - catslideSlope * 0.14 + backY + catslideSlope * 0.06) / 2 + 0.008;
+      const smRoof = new THREE.Mesh(new THREE.BoxGeometry(smW + 0.22, 0.011, roofLen + 0.08), dormerRoofMat);
       smRoof.position.set(0, roofMidY, roofMidZ);
       smRoof.rotation.x = roofAngle;
       smRoof.castShadow = true;
@@ -4107,7 +4107,7 @@ function buildRadhuniCottages(mats) {
     addIronGutter(g,mats,[leftEaveX,h,halfD+.045],[rightEaveX,h,halfD+.045]);
     const ridgeLeftX = westX + 3.05; // retain the hip pitch at the new end wall
     const ridgeRightX = rightEaveX;
-    const roofMat = mats.makeTiledMat(mats.sets.clayTile, 7.4, 3.2, 0.84, 0.05);
+    const roofMat = mats.makeTiledMat(mats.sets.clayTile, 7.4, 3.2, 0.84, 0.011);
 
     const verts = [];
     const uvs = [];
@@ -4196,7 +4196,7 @@ function buildRadhuniCottages(mats) {
     const stackZ = frontZ - 2.625;
     const extBrickMat = mats.makeScaledBrick(mats.sets.brickWarm, 1.4, 2.2, 0.92);
     const stackBrickMat = mats.makeScaledBrick(mats.sets.brickWarm, 0.80, 2.8, 0.92);
-    const ledgeTileMat = mats.makeTiledMat(mats.sets.clayTile, 1.4, 0.7, 0.84, 0.05);
+    const ledgeTileMat = mats.makeTiledMat(mats.sets.clayTile, 1.4, 0.7, 0.84, 0.011);
 
     // Tall slender external brick chimney stack rising cleanly past the hipped roof eaves near the road
     const stackH = 7.20;
@@ -4246,8 +4246,8 @@ function buildRadhuniCottages(mats) {
     plinth.castShadow = true;
     plinth.receiveShadow = true;
     g.add(plinth);
-    const plinthTiles = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, plinthLen + 0.08), ledgeTileMat);
-    plinthTiles.position.set(endX - plinthOut + 0.15, plinthH + 0.09, plinthCz);
+    const plinthTiles = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.011, plinthLen + 0.08), ledgeTileMat);
+    plinthTiles.position.set(endX - plinthOut + 0.15, plinthH + 0.06, plinthCz);
     plinthTiles.rotation.z = 0.56;
     plinthTiles.castShadow = true;
     g.add(plinthTiles);
@@ -4302,7 +4302,7 @@ function buildRadhuniCottages(mats) {
     const mainHalfD = d / 2 + overhangX;
     const mainSlope = pitchH / mainHalfD;
     const catslideSlope = 0.26;
-    const dmRoofMat = mats.makeTiledMat(mats.sets.clayTile, 1.4, 1.8, 0.84, 0.05);
+    const dmRoofMat = mats.makeTiledMat(mats.sets.clayTile, 1.4, 1.8, 0.84, 0.011);
     const dmPlasterMat = new THREE.MeshStandardMaterial({ color: '#ddd6c6', roughness: 0.90 });
 
     const dormerSpecs = [
@@ -4354,10 +4354,10 @@ function buildRadhuniCottages(mats) {
         dmG.add(cheekBrace);
       }
 
-      // Shallow catslide clay-tiled dormer roof overhanging front fascia & tucking cleanly into main tiles
+      // Shallow catslide clay-tiled dormer roof (11 mm tiles) overhanging front fascia & tucking cleanly into main tiles
       const roofMidZ = (dmFrontZ + 0.16 + backZ - 0.10) / 2;
-      const roofMidY = (eaveY - catslideSlope * 0.16 + backY + catslideSlope * 0.10) / 2 + 0.04;
-      const dmRoof = new THREE.Mesh(new THREE.BoxGeometry(ds.w + 0.24, 0.10, roofLen), dmRoofMat);
+      const roofMidY = (eaveY - catslideSlope * 0.16 + backY + catslideSlope * 0.10) / 2 + 0.008;
+      const dmRoof = new THREE.Mesh(new THREE.BoxGeometry(ds.w + 0.24, 0.011, roofLen), dmRoofMat);
       dmRoof.position.set(0, roofMidY, roofMidZ);
       dmRoof.rotation.x = roofAng;
       dmRoof.castShadow = true;
@@ -4556,7 +4556,7 @@ function buildChurchStreetPair(mats, outline, gableW) {
   const ridgeEnd = party + valleyRun;
   // Extruded faces have metre UVs, unlike the normalised storey walls.
   gable(east, 0, eaves, 0, 2 * halfSpan, pitch, vineW, washedBrick(1, 1));
-  const tile = mats.makeTiledMat(mats.sets.clayTile, 0.5, 0.5, 0.84, 0.05);
+  const tile = mats.makeTiledMat(mats.sets.clayTile, 0.5, 0.5, 0.84, 0.011);
   const cut = new THREE.Shape();
   cut.moveTo(left - 0.12, -0.20);
   cut.lineTo(party, -0.20);
@@ -4565,15 +4565,15 @@ function buildChurchStreetPair(mats, outline, gableW) {
   cut.lineTo(left - 0.12, slope);
   cut.closePath();
   for (const side of [-1, 1]) {
-    const sheet = new THREE.ExtrudeGeometry(cut, { depth: 0.14, bevelEnabled: false });
-    if (side < 0) sheet.translate(0, 0, -0.14);
+    const sheet = new THREE.ExtrudeGeometry(cut, { depth: 0.011, bevelEnabled: false });
+    if (side < 0) sheet.translate(0, 0, -0.011);
     const roof = place(g, new THREE.Mesh(sheet, tile), 0, eaves, ridgeZ + side * halfSpan);
     roof.rotation.x = -side * Math.atan2(halfSpan, pitch);
     timber(east, side * (halfSpan + 0.14), eaves - 0.13, 0, ridgeY, 0.11, 0.16);
     timber(neighbour, side * (gableW / 2 + 0.16), gableH - 0.16, 0, gableH + gablePitch, 0.15, 0.19);
   }
-  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, ridgeEnd - left + 0.16, 10), mats.terracotta);
-  place(g, roll, (ridgeEnd + left - 0.12) / 2, ridgeY + 0.11, ridgeZ).rotation.z = Math.PI / 2;
+  const roll = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, ridgeEnd - left + 0.16, 10), mats.terracotta);
+  place(g, roll, (ridgeEnd + left - 0.12) / 2, ridgeY + 0.025, ridgeZ).rotation.z = Math.PI / 2;
 
   // One stack on the lower ridge and one on the yard-facing slope. The
   // shafts start inside the roof so the downhill edges sit on the tiles.
@@ -8206,9 +8206,9 @@ function buildChurchStTwinGables(w, d, mats) {
       bayS.rotation.y = side * Math.PI / 2;
       g.add(bayS);
     }
-    const hoodMat = mats.makeTiledMat(mats.sets.clayTile, 1.4, 0.8, 0.84, 0.05);
-    const bayHood = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.30, 0.10, bd + 0.24), hoodMat);
-    bayHood.position.set(bx, 2.34, frontZ + bd / 2 + 0.04);
+    const hoodMat = mats.makeTiledMat(mats.sets.clayTile, 1.4, 0.8, 0.84, 0.011);
+    const bayHood = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.30, 0.011, bd + 0.24), hoodMat);
+    bayHood.position.set(bx, 2.30, frontZ + bd / 2 + 0.04);
     bayHood.rotation.x = 0.42;
     bayHood.castShadow = true;
     g.add(bayHood);
@@ -8227,9 +8227,9 @@ function buildChurchStTwinGables(w, d, mats) {
 
   {
     const hoodW = 4.18, hoodCx = 2.18, hoodD = 0.62;
-    const hoodMat = mats.makeTiledMat(mats.sets.clayTile, 2.2, 0.9, 0.84, 0.05);
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(hoodW, 0.11, hoodD + 0.16), hoodMat);
-    canopy.position.set(hoodCx, 2.52, frontZ + hoodD / 2 - 0.02);
+    const hoodMat = mats.makeTiledMat(mats.sets.clayTile, 2.2, 0.9, 0.84, 0.011);
+    const canopy = new THREE.Mesh(new THREE.BoxGeometry(hoodW, 0.011, hoodD + 0.16), hoodMat);
+    canopy.position.set(hoodCx, 2.48, frontZ + hoodD / 2 - 0.02);
     canopy.rotation.x = 0.56;
     canopy.castShadow = true;
     canopy.receiveShadow = true;
@@ -8364,7 +8364,7 @@ function buildChurchStCarriageRange(w, d, mats) {
     addIronGutter(g,mats,[-halfL,h,halfD+.045],[halfL,h,halfD+.045]);
     const ridgeLeftX = -halfL;
     const ridgeRightX = 6.55; // hipped cleanly just past Dormer #4!
-    const roofMat = mats.makeTiledMat(mats.sets.clayTile, 7.6, 2.2, 0.84, 0.05);
+    const roofMat = mats.makeTiledMat(mats.sets.clayTile, 7.6, 2.2, 0.84, 0.011);
 
     // Build custom watertight 4-face one-end-hipped roof mesh with clean tile UVs
     const verts = [];
@@ -8878,7 +8878,7 @@ function addChurchEndTimothyEastPair(root, mats) {
     const foot = 1.10;
 
     // Helper: solid 3D roof slab with clay-tile top, dark-timber underside soffit & dark-timber fascia/verge skirts
-    const buildRoofSlab = (polys, roofMat, trimMat, thickness = 0.14) => {
+    const buildRoofSlab = (polys, roofMat, trimMat, thickness = 0.011) => {
       const grp = new THREE.Group();
       const topVerts = [], topUvs = [];
       const trimVerts = [], trimUvs = [];
@@ -8949,7 +8949,7 @@ function addChurchEndTimothyEastPair(root, mats) {
       const zFront = tcFrontZ + ovZFront;
       const zBack = tcFrontZ - tcD - ovZBack;
       const hipBackZ = zFront - 1.45;
-      const rMat = mats.makeTiledMat(mats.sets.clayTile, 2.8, 2.6, 0.84, 0.05);
+      const rMat = mats.makeTiledMat(mats.sets.clayTile, 2.8, 2.6, 0.84, 0.011);
 
       const fl = new THREE.Vector3(tcCx - halfWOut, eavesYOut, zFront);
       const fr = new THREE.Vector3(tcCx + halfWOut, eavesYOut, zFront);
@@ -8960,22 +8960,22 @@ function addChurchEndTimothyEastPair(root, mats) {
       const rF = new THREE.Vector3(tcCx, tcEavesH + tcPitch, hipBackZ);
       const rB = new THREE.Vector3(tcCx, tcEavesH + tcPitch, zBack);
 
-      // Left slope, Right slope, and Front clipped jerkinhead half-hip triangle (solid 0.14m thick roof deck!)
+      // Left slope, Right slope, and Front clipped jerkinhead half-hip triangle (crisp 11 mm clay roof tile sheet!)
       g.add(buildRoofSlab([
         [bl, fl, hl, rF, rB],
         [fr, br, rB, rF, hr],
         [hl, hr, rF]
-      ], rMat, mats.woodDark, 0.14));
+      ], rMat, mats.woodDark, 0.011));
 
       // Terracotta ridge roll & front jerkinhead hip tiles
       const ridgeLen = hipBackZ - zBack;
-      const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, ridgeLen + 0.08, 6), mats.terracotta);
+      const ridge = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, ridgeLen + 0.08, 6), mats.terracotta);
       ridge.rotation.x = Math.PI / 2;
-      ridge.position.set(tcCx, tcEavesH + tcPitch + 0.04, (hipBackZ + zBack) / 2);
+      ridge.position.set(tcCx, tcEavesH + tcPitch + 0.02, (hipBackZ + zBack) / 2);
       g.add(ridge);
       for (const hp of [hl, hr]) {
         const hv = new THREE.Vector3().subVectors(hp, rF);
-        const ht = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, hv.length() + 0.04, 6), mats.terracotta);
+        const ht = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, hv.length() + 0.04, 6), mats.terracotta);
         ht.position.copy(rF).addScaledVector(hv, 0.5);
         ht.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), hv.clone().normalize());
         g.add(ht);
@@ -9116,7 +9116,7 @@ function addChurchEndTimothyEastPair(root, mats) {
       const zMid = tcFrontZ - rD / 2;
       const rEavesOut = tcEavesH - ovZ * rSlopeM;
       const rRidgeY = tcEavesH + rPitch;
-      const rWingMat = mats.makeTiledMat(mats.sets.clayTile, 2.8, 2.2, 0.84, 0.05);
+      const rWingMat = mats.makeTiledMat(mats.sets.clayTile, 2.8, 2.2, 0.84, 0.011);
 
       const rfL = new THREE.Vector3(xValleyEaves, rEavesOut, zFOut);
       const rfR = new THREE.Vector3(xOut, rEavesOut, zFOut);
@@ -9128,11 +9128,11 @@ function addChurchEndTimothyEastPair(root, mats) {
       g.add(buildRoofSlab([
         [rfL, rfR, rrR, rrL],
         [rbR, rbL, rrL, rrR]
-      ], rWingMat, mats.woodDark, 0.14));
+      ], rWingMat, mats.woodDark, 0.011));
 
-      const rRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.125, 0.125, xOut - xValleyRidge + 0.04, 6), mats.terracotta);
+      const rRidge = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, xOut - xValleyRidge + 0.04, 6), mats.terracotta);
       rRidge.rotation.z = Math.PI / 2;
-      rRidge.position.set((xValleyRidge + xOut) / 2, rRidgeY + 0.04, zMid);
+      rRidge.position.set((xValleyRidge + xOut) / 2, rRidgeY + 0.02, zMid);
       g.add(rRidge);
 
       // Right-end brick gable closure at x = rLeft + rw

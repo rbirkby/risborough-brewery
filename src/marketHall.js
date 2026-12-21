@@ -249,7 +249,7 @@ export function buildMarketHall(mats, colliders) {
   const skirtYBot = 2.52;
   const skirtYTop = 3.28;
   const zEnd = -coreD / 2; // square flush termination along the -Z (Post Office / west) brick wall!
-  const slateSkirtMat = mats.makeTiledMat(mats.sets.slateTile, 5, 1.6, 0.72, 0.04);
+  const slateSkirtMat = mats.makeTiledMat(mats.sets.slateTile, 5, 1.6, 0.72, 0.008);
 
   // Build 3 mitered veranda roof slopes (+Z front, +X right, -X left) ending cleanly flush at z = zEnd!
   const buildVerandaSkirt = () => {
@@ -475,7 +475,7 @@ export function buildMarketHall(mats, colliders) {
   roofGeo.rotateY(Math.PI / 4);
   // Scale to rectangular aspect ratio
   roofGeo.scale((coreW + 0.72) / ((coreW + coreD) * 0.5 + 0.7), 1, (coreD + 0.72) / ((coreW + coreD) * 0.5 + 0.7));
-  const hipRoofMat = mats.makeTiledMat(mats.sets.slateTile, 3.5, 1.7, 0.72, 0.05);
+  const hipRoofMat = mats.makeTiledMat(mats.sets.slateTile, 3.5, 1.7, 0.72, 0.008);
   const hipRoof = new THREE.Mesh(roofGeo, hipRoofMat);
   hipRoof.position.y = roofBaseY + roofH / 2;
   hipRoof.castShadow = true;

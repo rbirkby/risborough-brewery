@@ -3164,8 +3164,8 @@ export function createMaterialLibrary() {
     halfTimber: makeTiledMat(halfTimber, 1.5, 1.5, 0.88, 0.04),
     herringboneBrick: makeTiledMat(herringboneBrick, 2.2, 2.2, 0.88, 0.055),
 
-    clayRoof: makeTiledMat(clayTile, 3, 2, 0.84, 0.055),
-    slateRoof: makeTiledMat(slateTile, 3, 2, 0.74, 0.045),
+    clayRoof: makeTiledMat(clayTile, 3, 2, 0.84, 0.011),
+    slateRoof: makeTiledMat(slateTile, 3, 2, 0.74, 0.008),
     cobble: makeTiledMat(cobble, 0.34, 0.34, 0.84, 0.055),
     marketGround: makeTiledMat(marketGround, 8, 8, 0.9, 0.03),
     flagstone: makeTiledMat(flagstone, 2.2, 2.2, 0.86, 0.04),
