@@ -3833,10 +3833,122 @@ function buildRadhuniGableHouse(mats) {
   gTriMesh.userData.isWindowWall = true;
   g.add(gTriMesh);
 
-  // Classic white-and-black "CHURCH STREET" enamel street nameplate mounted on the lower left corner
+  // Classic white-and-black "CHURCH STREET" enamel street nameplate mounted at 1st-floor corner height above the creeper
   const streetSign = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.26, 0.04), mats.signChurchStreet);
-  streetSign.position.set(-w / 2 + 0.60, 1.55, d / 2 + 0.03);
+  streetSign.position.set(-w / 2 + 0.62, 4.12, d / 2 + 0.03);
   g.add(streetSign);
+
+  // Lush dark-green climbing creeper growing up the wall to the left of the ground-floor window
+  // (thick bushy mass from pavement up past the window head, sending slender tendrils above the string course)
+  {
+    const creeper = new THREE.Group();
+    let cs = 19053;
+    const cRand = () => {
+      cs = (cs * 1664525 + 1013904223) >>> 0;
+      return cs / 4294967296;
+    };
+    const cz = d / 2 + 0.04;
+    const leafGeo = getSharedLeafClusterGeo();
+    const leafMats = [mats.foliageDark, mats.hedgeLeafDark, mats.foliageMid, mats.hedgeLeafMid];
+
+    const addFrond = (fx, fy, fz, scale, tone) => {
+      // Keep the centered ground-floor and 1st-floor sash glazing crisp and clear
+      if (fx > -0.68 && fy > 0.82 && fy < 2.60) return;
+      if (fx > -0.68 && fy > 3.48) return;
+      const m = new THREE.Mesh(leafGeo, leafMats[tone % leafMats.length]);
+      m.position.set(fx, fy, fz);
+      m.scale.set(
+        scale * (0.90 + cRand() * 0.42),
+        scale * (0.85 + cRand() * 0.36),
+        scale * (0.48 + cRand() * 0.22)
+      );
+      m.rotation.set((cRand() - 0.5) * 0.52, (cRand() - 0.5) * 0.78, (cRand() - 0.5) * 0.56);
+      markDetailNoShadow(m);
+      creeper.add(m);
+    };
+
+    // Woody main stems & rising upper tendrils matching the archival Church Street photograph
+    const stems = [
+      // Left outer mass bulging toward Parrott Hall Cottages seam at mid height
+      { r: 0.046, dense: true, pts: [
+        [-2.12, -0.05, cz + 0.04], [-2.18, 0.75, cz + 0.08], [-2.26, 1.65, cz + 0.11],
+        [-2.34, 2.38, cz + 0.10], [-2.22, 2.75, cz + 0.07]
+      ] },
+      // Left-center shoot climbing above the stone string course
+      { r: 0.044, dense: true, pts: [
+        [-1.82, -0.05, cz + 0.05], [-1.88, 0.90, cz + 0.10], [-1.80, 1.95, cz + 0.11],
+        [-1.82, 2.85, cz + 0.07], [-1.96, 3.38, cz + 0.04]
+      ] },
+      // Central tall stem with bushy core and tallest tendril angling slightly right above the string course
+      { r: 0.050, dense: true, pts: [
+        [-1.48, -0.05, cz + 0.06], [-1.52, 0.95, cz + 0.12], [-1.55, 2.05, cz + 0.12],
+        [-1.50, 2.95, cz + 0.08], [-1.42, 3.42, cz + 0.05], [-1.22, 3.78, cz + 0.03]
+      ] },
+      // Mid-right stem rising straight past the string course
+      { r: 0.042, dense: true, pts: [
+        [-1.16, -0.05, cz + 0.05], [-1.14, 0.85, cz + 0.11], [-1.22, 1.85, cz + 0.11],
+        [-1.24, 2.85, cz + 0.07], [-1.58, 3.55, cz + 0.04]
+      ] },
+      // Right edge hugging beside the ground-floor window & sending an angled shoot up toward the window head
+      { r: 0.038, dense: true, pts: [
+        [-0.90, -0.05, cz + 0.05], [-0.88, 0.85, cz + 0.09], [-0.94, 1.75, cz + 0.10],
+        [-0.92, 2.45, cz + 0.08], [-0.76, 2.96, cz + 0.05]
+      ] }
+    ];
+
+    stems.forEach((st, sIdx) => {
+      const curve = new THREE.CatmullRomCurve3(st.pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+      const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, st.r, 6, false), mats.treeBark);
+      tube.castShadow = true;
+      tube.receiveShadow = true;
+      creeper.add(tube);
+
+      const samples = 24;
+      for (let i = 0; i <= samples; i++) {
+        const t = i / samples;
+        const pt = curve.getPoint(t);
+        const aboveBand = pt.y > 2.86;
+        // Thick bushy foliage below the string course; slender tapering shoots above it
+        const baseScale = aboveBand
+          ? Math.max(0.28, 0.62 - (pt.y - 2.86) * 0.36)
+          : (0.78 + cRand() * 0.32);
+        const spreadX = aboveBand ? 0.14 : 0.38;
+        const spreadY = aboveBand ? 0.12 : 0.24;
+        const depthOut = aboveBand ? 0.04 + cRand() * 0.05 : 0.10 + cRand() * 0.15;
+        addFrond(
+          pt.x + (cRand() - 0.5) * spreadX,
+          pt.y + (cRand() - 0.5) * spreadY,
+          pt.z + depthOut,
+          baseScale,
+          i + sIdx
+        );
+        if (!aboveBand) {
+          // Second dense backing layer so no bare pale render pokes through the main bush body
+          addFrond(
+            pt.x + (cRand() - 0.5) * 0.44,
+            pt.y + (cRand() - 0.5) * 0.26,
+            pt.z + 0.05 + cRand() * 0.10,
+            0.76 + cRand() * 0.28,
+            i + sIdx + 2
+          );
+        }
+      }
+    });
+
+    // Extra dense filler foliage across the lower-left plinth & mid-wall mass (matching the solid silhouette in the photo)
+    for (let row = 0; row < 10; row++) {
+      const fy = 0.18 + row * 0.27;
+      const xMin = fy > 1.65 ? -2.38 : -2.14;
+      const xMax = -0.84;
+      const cols = 4;
+      for (let col = 0; col <= cols; col++) {
+        const fx = xMin + (col / cols) * (xMax - xMin) + (cRand() - 0.5) * 0.16;
+        addFrond(fx, fy + (cRand() - 0.5) * 0.12, cz + 0.08 + cRand() * 0.14, 0.72 + cRand() * 0.28, row * 3 + col);
+      }
+    }
+
+    g.add(creeper);
+  }
 
   // Three vertically stacked tall white Georgian sash windows centered horizontally (ground, 1st floor, attic gable)
   const gw = createWindow({ w: 1.16, h: 1.65, style: 'sash', mats });
