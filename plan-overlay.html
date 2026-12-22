@@ -366,7 +366,7 @@
       secondary.push({ name: 'Market House — 3-Sided Veranda Awning', category: 'town', pts: verPts, isOutlineOnly: false });
       town.push({ name: 'Market House (Core Block)', category: 'town', pts: rectPoly(mh.x, mh.z, mh.rotY, coreW, coreD) });
 
-      // 2. Commercial Hotel (exact obtuse trapezoidal Duke Street footprint from buildBankBuilding / OSM 199258317!)
+      // 2. The Wheatsheaf (exact obtuse trapezoidal Duke Street footprint from buildBankBuilding / OSM 199258317!)
       {
         const b = SQUARE_BUILDINGS.bank;
         const localPts = [
@@ -376,7 +376,7 @@
           [-b.w / 2, b.d / 2]
         ];
         town.push({
-          name: 'Commercial Hotel (The Wheatsheaf / Lloyds)',
+          name: 'The Wheatsheaf (later Lloyds Bank)',
           category: 'town',
           pts: localPts.map(([lx, lz]) => localToWorld(b.x, b.z, b.rotY, lx, lz))
         });
@@ -430,7 +430,7 @@
       town.push(
         { name: 'Vine House', category: 'town', pts: churchEndGable.vineHouse },
         { name: 'Church End Gable Cottage', category: 'town', pts: churchEndGable.gableHouse },
-        { name: 'The Old Garden Centre', category: 'town', pts: timothyEast.polyWorld },
+        { name: 'The Rising Sun', category: 'town', pts: timothyEast.polyWorld },
         { name: 'Corner Cottage', category: 'town', pts: churchEndTudor.polyWorld }
       );
       secondary.push({ name: 'Church End Cobbled Alleyway', category: 'town', pts: CHURCH_END_ALLEY });
@@ -457,7 +457,7 @@
       // 6. 1897 OS Rear Wings & W. M. Harris Stables / Cart Sheds in 3D reconstruction
       const rearLabels = {
         struttRear: 'Post Office Rear Wing (1897 OS)',
-        postOfficeNorthRear: 'Post Office / Commercial Hotel NE Rear Wing',
+        postOfficeNorthRear: 'Post Office / Wheatsheaf NE Rear Wing',
         harrisCartShed: 'W. M. Harris Cart Sheds (1897 OS)',
         harrisStables: 'W. M. Harris Stables (1897 OS)',
         harrisNorthShed: 'W. M. Harris NW Outbuilding',
@@ -1110,7 +1110,7 @@
         // Key 3D landmark labels
         const shortNames = {
           'Market House (Core Block)': 'Market House',
-          'Commercial Hotel (The Wheatsheaf / Lloyds)': 'Commercial Hotel',
+          'The Wheatsheaf (later Lloyds Bank)': 'Wheatsheaf',
           'Post Office (24 Market Sq)': 'Post Office',
           'The Gables & W. M. Harris': 'Tudor / W.M. Harris',
           'The Old Vicarage': 'Old Vicarage',
@@ -1123,7 +1123,7 @@
           'Church Street Corner House': 'Church St Corner',
           'Cromwell House': 'Cromwell House',
           'Corner Cottage': 'Corner Cottage',
-          'The Old Garden Centre': 'Old Garden Centre',
+          'The Rising Sun': 'Rising Sun',
           'The Star & South Cottages': 'Star & South Cottages',
           'High St West Terrace (555)': 'High St West',
           'Town Farm': 'Town Farm',

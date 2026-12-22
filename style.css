@@ -863,6 +863,14 @@ body.hud-hidden #building-popover {
   text-underline-offset: 2px;
 }
 
+.bp-fact-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-top: 2px;
+  font-size: 11px;
+}
+
 .bp-fact dd a:hover,
 .bp-fact dd a:focus-visible {
   color: var(--text-ivory);

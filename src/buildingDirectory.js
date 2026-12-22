@@ -177,13 +177,20 @@ export const MARKET_BUILDINGS = [
     shortName: 'The Wheatsheaf',
     zone: 'MARKET PLACE • NW CORNER',
     title: 'The Wheatsheaf P.H.',
-    subtitle: 'Commercial Hotel (later Lloyds Bank)',
+    subtitle: 'Later Lloyds Bank',
     anchor: wheatsheafAnchor,
     targetH: 3.8,
     facts: [
       { label: '1901 Census (Sched. 87)', text: 'William Spence (53), Licensed Victualler / Publican (b. Leeds), with wife Sarah and children Maud (21), Arthur (17) and Grace (15).' },
       { label: 'Kelly’s 1903', text: 'Oliver Snelling, Wheatsheaf P.H., Market place (preceded by Edgar Short in 1899 and William Spence in 1901).' },
-      { label: 'By 1907–10', text: 'No longer listed as a pub in 1907; taken over by Capital & Counties Bank Ltd. around 1910.' }
+      { label: 'By 1907–10', text: 'No longer listed as a pub in 1907; taken over by Capital & Counties Bank Ltd. around 1910.' },
+      {
+        label: 'Full house, 1904',
+        text: 'Whitsun visitors on bicycles and in motors filled the town, and some struggled to find a bed. Twenty-five stayed at the Wheatsheaf.',
+        links: [
+          { text: 'Bucks Herald, 28 May 1904', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19040528&page=2&article=005' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -215,6 +222,13 @@ export const MARKET_BUILDINGS = [
       { label: '1901 Census (Sched. 90)', text: 'William Martin Harris (38), Saddler & Harness Maker, with wife Alice, four children (Mabel, Martin, Dorothy & Leslie) and domestic servant Ethel Rixon (15).' },
       { label: 'Kelly’s 1903 & 1907', text: 'William Martin Harris, saddler & harness maker & fly proprietor, Market place (“Horses & Traps for Hire”).' },
       { label: 'Heritage Note', text: '17th-century twin-gabled timber-framed house with coach archway leading to rear stables and cart sheds.' },
+      {
+        label: 'Bolting horse, 1892',
+        text: 'A horse Harris was harnessing kicked and bolted. He ran at its head until it crushed him against the churchyard wall and dislocated his wrist.',
+        links: [
+          { text: 'Bucks Herald, 6 Aug 1892', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F18920806&page=5&article=027' }
+        ]
+      },
       historicEngland(1332052, 'The Gables')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
@@ -248,6 +262,13 @@ export const MARKET_BUILDINGS = [
       { label: '1901 Census (Sched. 92)', text: 'Henry Horton (75), Road Labourer, with wife Emma, stepsons Walter (28, farm carter) & Herbert Dowler (19, fruiterer’s carman), and children Alice & James — first house west of Old Vicarage.' },
       { label: 'Kelly’s 1903–07', text: 'Church Street trades included Herbert Hickman (Rising Sun P.H.), Albert Woods (shoemaker) & James Floyd (nurseryman).' },
       { label: 'Architecture', text: 'Pale ashlar-rendered gable house carrying the historic enamel “Church Street” nameplate.' },
+      {
+        label: 'James Horton',
+        text: 'Henry and Emma Horton’s son James, who had worked at a brewery in Richmond, was killed on the Somme on 16 August 1916, aged 26.',
+        links: [
+          { text: 'Buckinghamshire Remembers', href: 'https://buckinghamshireremembers.org.uk/php_scripts/Cas_Print.php?id=1247' }
+        ]
+      },
       historicEngland(1125829, 'Trev Childrens Wear')
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
@@ -296,33 +317,49 @@ export const MARKET_BUILDINGS = [
     shortName: 'Corner Cottage',
     zone: 'CHURCH END • SOUTH SIDE',
     title: 'Corner Cottage',
-    subtitle: 'Timber-Framed Cottages West of Timothy East',
+    subtitle: 'Timber-Framed Cottage West of The Rising Sun',
     anchor: churchEndTudorAnchor,
     targetH: 3.3,
     viewDist: 6.8,
     facts: [
-      { label: '1901 Census (Sched. 103–104)', text: 'Immediately west of Timothy East (Sched. 105): painter & decorator Henry Busby (61) with wife Maria, and The Rising Sun P.H. (uninhabited on census night, marked “In Occupation”).' },
-      { label: 'Kelly’s 1899–1907', text: 'Rising Sun P.H. kept by H. Mansbridge (1899) and Herbert Hickman (1903–07); Edwin Law was listed as a Church End beer retailer in 1899.' },
+      { label: '1901 Census (Sched. 103)', text: 'Four-room cottage immediately west of The Rising Sun P.H. (Sched. 104): Henry Busby (61), Painter & Decorator (Employer, b. Princes Risborough), with wife Maria (58, b. Bledlow).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Henry Busby was not listed separately in Kelly’s (unlike Duke Street plumber Charles Busby); his neighbour Herbert Hickman kept The Rising Sun P.H. next door in both 1903 and 1907.' },
+      {
+        label: 'Runaway horse, 1903',
+        text: 'Herbert Hickman’s horse bolted down the High Street with his van and made for the Rising Sun yard. A wheel knocked a hole in Mrs. Busby’s cottage wall, and bricks fell into the room.',
+        links: [
+          { text: 'Bucks Herald, 9 May 1903', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19030509&page=5&article=018' }
+        ]
+      },
       historicEngland(1125818, 'Corner Cottage')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1907)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907) • Bucks Herald (1903)'
   }),
   makeBuilding({
     id: 'timothy-east',
-    shortName: 'The Old Garden Centre',
+    shortName: 'The Rising Sun',
     zone: 'CHURCH END • SOUTH SIDE',
-    title: 'The Old Garden Centre',
-    subtitle: 'Coal, Manure & Railway Carting Agent',
+    title: 'The Rising Sun',
+    subtitle: 'Public House • Herbert Hickman (1903–07)',
     anchor: timothyEastAnchor,
     targetH: 3.4,
     viewDist: 7.8,
     facts: [
-      { label: '1901 Census (Sched. 105)', text: 'Timothy East (55), Coal Merchant (Employer), with wife Ann (49) and eight children — including coal assistant Rupert (24), schoolmistress Ruth (19), clerk Clement (16) and draper’s assistant Constance (14).' },
-      { label: 'Kelly’s 1903 & 1907', text: 'The only Private Resident listed on Church Street; coal, hide, skin & manure merchant, plus G.W. & G.C. Joint Railway Carting Agent from 1906.' },
-      { label: 'Heritage Note', text: 'Grade II listed 17th-century range (later the Old Garden Centre).' },
-      historicEngland(1159544, 'The Old Garden Centre')
+      { label: '1901 Census (Sched. 104)', text: 'Entered as “The Rising Sun P.H” — uninhabited on census night (“In Occupation”), standing between Henry Busby (Sched. 103) and coal merchant Timothy East (Sched. 105).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Listed in both Commercial and County Public Houses as “Hickman Herbert, Rising Sun P.H., Church street” (Herbert moved here from High Street after 1901).' },
+      { label: 'Gable Wall & East’s Yard', text: 'The painted gable signage advertised Timothy East’s adjoining coal, hide, skin, manure & G.W./G.C. railway carting yard to the left (Sched. 105: Timothy East, 55, wife Ann, 49, & eight children; Kelly’s 1903 & 1907).' },
+      {
+        label: 'Closed, 1907',
+        text: 'Police told magistrates the pub had hardly a dozen customers a week besides the landlord’s own men. Its licence was not renewed, and £448 17s was paid in compensation. By 1934 it was described as a private house.',
+        links: [
+          { text: 'Bucks Advertiser, 9 Mar 1907', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0002028%2F19070309&page=6&article=139' },
+          { text: 'Bucks Herald, 4 Jan 1908', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19080104&page=6&article=035' },
+          { text: 'Bucks Herald, 6 Apr 1934', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19340406&page=15&article=311' }
+        ]
+      },
+      historicEngland(1159544, 'The Old Garden Centre (former Rising Sun)')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907) • Historic England'
   }),
   makeBuilding({
     id: 'vine-house',
@@ -337,6 +374,13 @@ export const MARKET_BUILDINGS = [
       { label: '1901 Census (Sched. 106–108)', text: 'East of Timothy East stood two unoccupied cottages (#106–107) and John Bernard Bailey (59) — the 1901 census enumerator himself — Assistant Overseer, Tax Collector, Clerk, Sexton, Carpenter & Painter, with wife Maria & five children.' },
       { label: 'Kelly’s 1903 & 1907', text: 'John B. Bailey (assistant overseer, sexton & tax collector) and dressmaker daughter Miss Maria Bailey (37) listed on Church Street in both 1903 and 1907.' },
       { label: 'Heritage Note', text: 'Grade II listed 16th/17th-century timber-framed pair famed for the mature grapevine climbing its east gable.' },
+      {
+        label: 'John B. Bailey',
+        text: 'Bailey died in October 1921, aged 79, after 56 years as sexton and parish clerk, 52 in the fire brigade and 39 as assistant overseer.',
+        links: [
+          { text: 'Bucks Herald, 22 Oct 1921', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19211022&page=8&article=183' }
+        ]
+      },
       historicEngland(1125819, 'Vine House')
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903, 1907) • Historic England'
@@ -417,6 +461,14 @@ export const MARKET_BUILDINGS = [
       { label: '1901 Census (Sched. 116)', text: 'Richard Tapping (43), Bootmaker / Shoemaker, with wife Emily, five children and three London building-trade lodgers (bricklayer, painter & builder’s foreman) — immediately east of Horace Ridley.' },
       { label: 'Kelly’s 1903 & 1907', text: 'Richard Tapping, boot maker, Market place (moved from Longwick before 1900).' },
       { label: 'Heritage Note', text: 'Grade II listed c. 1840 whitewashed building beside Horace Ridley’s chemist shop.' },
+      {
+        label: 'Two sons lost',
+        text: 'George Tapping, 21, of the Royal Bucks Hussars, was killed at Gallipoli on 21 August 1915. His brother Harold, 18, was killed in France on 17 April 1917.',
+        links: [
+          { text: 'George Tapping', href: 'https://buckinghamshireremembers.org.uk/php_scripts/Cas_Print.php?id=1275' },
+          { text: 'Harold Tapping', href: 'https://buckinghamshireremembers.org.uk/php_scripts/Cas_Print.php?id=1276' }
+        ]
+      },
       historicEngland(1125828, '2 Market Square')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
@@ -467,6 +519,20 @@ export const MARKET_BUILDINGS = [
       { label: 'Kelly’s 1903 & 1907', text: '“Built by John Grubb esq., a former lord of the manor, and has a clock erected by the subscription of the inhabitants.”' },
       { label: 'Markets & Fairs', text: 'Weekly Thursday market beneath the open brick arcades; annual fairs on 6 May and 21 October.' },
       { label: 'Architecture', text: 'Upper floor rebuilt in 1824 by John Grubb; served historically as the Town Council Chamber.' },
+      {
+        label: 'False alarm, May 1900',
+        text: 'A rumour that Mafeking had been relieved had a Union Jack hoisted on the roof, guns fired and oranges handed to children. The evening papers showed the news was premature.',
+        links: [
+          { text: 'Bucks Herald, 19 May 1900', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19000519&page=8&article=051' }
+        ]
+      },
+      {
+        label: 'Steamroller, 1901',
+        text: 'A steamroller mending Church Street broke one of the Market House posts, and the Parish Council asked the District Council to replace it.',
+        links: [
+          { text: 'Bucks Herald, 2 Feb 1901', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19010202&page=8&article=196' }
+        ]
+      },
       historicEngland(1159718, 'Market House', 'II*')
     ],
     source: 'Kelly’s Directory (1903, 1907) • Historic England'
@@ -498,7 +564,14 @@ export const MARKET_BUILDINGS = [
     targetH: 2.9, viewDist: 8,
     facts: [
       { label: '1901 Census (Sched. 30A)', text: 'Owen James West, aged 31, baker, lived between Hickman’s and the Cross Keys Hotel.' },
-      { label: 'Kelly’s 1903 & 1907', text: 'Listed in both the Commercial and County Bakers sections as “West Owen, baker, High street”.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Listed in both the Commercial and County Bakers sections as “West Owen, baker, High street”.' },
+      {
+        label: 'Fire, August 1900',
+        text: 'Fire broke out in the larder under the stairs, supposedly started by mice gnawing matches. Neighbour Mr. Hickman helped Mrs. West down, and he and Mr. Castle put it out with pails before the fire engine was needed.',
+        links: [
+          { text: 'Bucks Herald, 1 Sept 1900', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19000901&page=6&article=031' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -514,8 +587,7 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 31)', text: 'Left shop (4 rooms, adjoining the George & Dragon): Joseph Farrington Castle (61), Boot Maker (b. Aylesbury), with wife Jane (43, b. Highgate).' },
       { label: '1901 Census (Sched. 30B)', text: 'Right shop (4 rooms): Herbert Hickman (25), Green Fruit Dealer, with wife Julia (28), daughter Emma (2) and widowed mother Ann Hickman (64), Green Fruit Shopkeeper.' },
-      { label: 'Kelly’s 1903 & 1907', text: 'Castle had moved to Parkfield by 1903, when Duke St clothier Charles Bloss briefly listed a High Street boot shop; Mrs. Ann Hickman kept her High Street greengrocer’s / shop through 1907 while Herbert took The Rising Sun P.H., Church Street.' },
-      { label: 'Next South (Sched. 30A)', text: 'Immediately beyond stood baker Owen James West (31, listed in Kelly’s 1903 & 1907), adjoining the Cross Keys Hotel (Sched. 29).' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Castle had moved to Parkfield by 1903, when Duke St clothier Charles Bloss briefly listed a High Street boot shop; Mrs. Ann Hickman kept her High Street greengrocer’s / shop through 1907 while Herbert took The Rising Sun P.H., Church Street.' }
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -532,6 +604,13 @@ export const MARKET_BUILDINGS = [
       { label: '1901 Census (Sched. 32)', text: 'Herbert Robert Button (54, widower), Licensed Victualler / Publican (b. Ashfield, Suffolk), with barmaid daughter Annie Blanch Beatrice (19) and daughter Violet (12).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Herbert Robert Button (1903) followed by Walter J. Clark (1907), proprietors of the George Hotel, Assembly Rooms and Lecture Hall.' },
       { label: 'Town Role', text: 'Joint host with the Cross Keys (Sched. 29, Fred Hargreaves Wright) of the Agricultural Association’s annual October dinner.' },
+      {
+        label: '59 bottles, 1900',
+        text: 'Landlord Herbert Button was secretary of the Licensed Victuallers’ Association, whose dinner at Thame saw about 50 people drink 59 bottles of champagne. When the bill reached court, the judge asked how many days they had stayed.',
+        links: [
+          { text: 'South Bucks Standard, 22 Feb 1901', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0001609%2F19010222&page=7&article=174' }
+        ]
+      },
       historicEngland(1125826, 'The George and Dragon')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
@@ -578,7 +657,6 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 36)', text: 'Emma Barnard (63), Draper & Dressmaker (Employer), with sister Rebecca Elizabeth Barnard (56), Housekeeper.' },
       { label: 'Kelly’s 1903 & 1907', text: 'Barnard Emma (Mrs.), draper & dress maker, Market place.' },
-      { label: 'Position', text: 'Immediately south of Lion Brewery (Sched. 37) on the east side of Market Square.' },
       historicEngland(1332053, 'Friars Cottage')
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
@@ -599,7 +677,13 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 37)', text: 'Uninhabited on census night; Managing Brewer Charles Joseph Seed (37) was boarding across the square at Town Farm (Sched. 114, Church St).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Welch Ale Brewery Ltd., Lion brewery — managed by Charles Joseph Seed (1903, Brewery House) and Edward Clarke (1907); founded by Thomas Rogers Parsons in 1840.' },
-      { label: 'Entrance Arch', text: 'Red brick carriage arch, sculpted terracotta lion & solid panelled gates.' }
+      {
+        label: 'A fair share, 1901',
+        text: 'The brewery was sued over the champagne at a Licensed Victuallers’ dinner in Thame. Manager Charles Seed had promised to pay a fair share, and the company argued that three guineas was enough.',
+        links: [
+          { text: 'South Bucks Standard, 22 Feb 1901', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0001609%2F19010222&page=7&article=174' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -763,7 +847,14 @@ export const MARKET_BUILDINGS = [
       { label: '1901 Census (Sched. 38)', text: 'Samuel Adcock (60), Grocer, Stationer & Postmaster, at Post Office, Market Square — with wife Annie (61) and sister Martha (63).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Grocer & stationer, Duke street (1903 & 1907, after the Post Office moved across to William Wright).' },
       { label: 'Neighbours', text: 'Directly south of William Ed Jackman (butcher) and Charles Busby (plumber) on Duke Street East.' },
-      { label: 'Henry Taunt, 1908', text: 'Photograph of Mr and Mrs Samuel Adcock (Historic England Archive)', href: 'https://historicengland.org.uk/images-books/photos/item/HT13825' }
+      { label: 'Henry Taunt, 1908', text: 'Photograph of Mr and Mrs Samuel Adcock (Historic England Archive)', href: 'https://historicengland.org.uk/images-books/photos/item/HT13825' },
+      {
+        label: 'Dismissed, 1901',
+        text: 'Adcock ran the Post Office from 3 February 1865 until a clerk arrived to take over on 3 May 1901. He protested in the Bucks Herald that it had taken 36 years to find him an unfaithful servant.',
+        links: [
+          { text: 'Bucks Herald, 18 May 1901', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19010518&page=8&article=129' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907) • Historic England HT13825'
   }),
@@ -850,7 +941,14 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 72)', text: 'Henry James Rutland (39), Publican, with wife Kate Elizabeth (36) and young sons Charles Thomas (8) and Stanley (7).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Henry James Rutland, Buckingham Arms P.H., Duke street — listed in both 1903 and 1907.' },
-      { label: 'Heritage Note', text: 'Stood near the Duke Street / Longwick Road entrance; rebuilt in 1937 and later demolished.' }
+      { label: 'Heritage Note', text: 'Stood near the Duke Street / Longwick Road entrance; rebuilt in 1937 and later demolished.' },
+      {
+        label: 'Stanley Rutland',
+        text: 'The publican’s son Stanley, 7 in the 1901 census, was killed at Gallipoli on 21 August 1915, aged 21. George Tapping of Market Square, in the same regiment, died the same day.',
+        links: [
+          { text: 'Buckinghamshire Remembers', href: 'https://buckinghamshireremembers.org.uk/php_scripts/Cas_Print.php?id=1266' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
@@ -901,7 +999,14 @@ export const MARKET_BUILDINGS = [
     viewDist: 6.5,
     facts: [
       { label: '1901 Census (Sched. 80–82)', text: 'Domestic gardener Harry George Law (35); blacksmith James Jacobs (38, Employer) with wife Edith & son Arthur; and carpenter William Wright (31) with American-born wife Mary (b. Allegheny, U.S.A.).' },
-      { label: 'Kelly’s 1903 & 1907', text: 'James Jacobs, blacksmith, traded here in 1903 and 1907; by 1907 vet George Barras M.R.C.V.S. & sanitary inspector Arthur Stevens also had Duke St offices.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'James Jacobs, blacksmith, traded here in 1903 and 1907; by 1907 vet George Barras M.R.C.V.S. & sanitary inspector Arthur Stevens also had Duke St offices.' },
+      {
+        label: 'Valentine’s wedding',
+        text: 'Jacobs married Edith West on 14 February 1899. Her brother, the baker Owen West, gave her away, and the bride wore heliotrope trimmed with white silk.',
+        links: [
+          { text: 'Bucks Herald, 25 Feb 1899', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F18990225&page=5&article=114' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
@@ -918,7 +1023,14 @@ export const MARKET_BUILDINGS = [
     viewDist: 5.8,
     facts: [
       { label: '1901 Census (Sched. 83–85)', text: 'Laundress Louisa Bass (51); widow Jane Gill (44) with school pupil teacher son Stanley (17) & draper’s boy Cyril (14); and shepherd Robert Rogers (71) with barber son Giles Rogers (37).' },
-      { label: 'Kelly’s 1903 & 1907', text: 'Giles Rogers, hairdresser, traded on Duke street in both 1903 and 1907.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Giles Rogers, hairdresser, traded on Duke street in both 1903 and 1907.' },
+      {
+        label: '“Giley”',
+        text: 'Known in the town as Giley, the barber died on 28 December 1916, aged 52. Bootmaker Richard Tapping and draper Charles Bloss were among the mourners.',
+        links: [
+          { text: 'Bucks Herald, 6 Jan 1917', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19170106&page=2&article=026' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
@@ -935,7 +1047,14 @@ export const MARKET_BUILDINGS = [
     viewDist: 5.5,
     facts: [
       { label: '1901 Census (Sched. 86)', text: 'Harry Nottingham (49), Boot Maker (Employer), with wife Elizabeth, baker son Frederick (19), school teacher daughter Annie (15), young Hilda (3) and retired housekeeper mother Sarah (85).' },
-      { label: 'Kelly’s 1903 & 1907', text: 'Henry / Harry Nottingham, boot maker, Duke street — listed in both 1903 and 1907 right beside The Wheatsheaf (Sched. 87).' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Henry / Harry Nottingham, boot maker, Duke street — listed in both 1903 and 1907 right beside The Wheatsheaf (Sched. 87).' },
+      {
+        label: 'Boot thief, 1904',
+        text: 'Elizabeth Nottingham saw a man slip a pair of boots under his jacket at Bloss’s shop opposite and raised the alarm. He threw them at Mr. Rutland’s dog as he fled.',
+        links: [
+          { text: 'Bucks Herald, 29 Oct 1904', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19041029&page=6&article=026' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   })
@@ -948,6 +1067,15 @@ function closestPointOnSegment(px, pz, a, b) {
   if (lenSq <= 1e-6) return [a[0], a[1]];
   const t = Math.max(0, Math.min(1, ((px - a[0]) * abx + (pz - a[1]) * abz) / lenSq));
   return [a[0] + abx * t, a[1] + abz * t];
+}
+
+function sourceLink(text, href) {
+  const link = document.createElement('a');
+  link.href = href;
+  link.target = '_blank';
+  link.rel = 'noopener';
+  link.textContent = text;
+  return link;
 }
 
 export function createBuildingPopoverController({
@@ -1060,14 +1188,15 @@ export function createBuildingPopoverController({
         dt.textContent = fact.label;
         const dd = document.createElement('dd');
         if (fact.href) {
-          const link = document.createElement('a');
-          link.href = fact.href;
-          link.target = '_blank';
-          link.rel = 'noopener';
-          link.textContent = fact.text;
-          dd.appendChild(link);
+          dd.appendChild(sourceLink(fact.text, fact.href));
         } else {
           dd.textContent = fact.text;
+        }
+        if (fact.links) {
+          const sources = document.createElement('span');
+          sources.className = 'bp-fact-links';
+          sources.append(...fact.links.map((l) => sourceLink(l.text, l.href)));
+          dd.appendChild(sources);
         }
         row.append(dt, dd);
         factsEl.appendChild(row);

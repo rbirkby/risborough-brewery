@@ -58,7 +58,7 @@ export const VIEWPOINTS = [
   {
     id: 'postcard',
     name: 'Postcard: Market Square Wide',
-    subtitle: 'Historic wide postcard — Tudor Houses, Market House, Commercial Hotel, Duke St & Lion Arch',
+    subtitle: 'Historic wide postcard — Tudor Houses, Market House, The Wheatsheaf, Duke St & Lion Arch',
     mode: 'walk',
     pos: new THREE.Vector3(8.2, 1.90, 21.8),
     lookAt: new THREE.Vector3(0.5, 4.4, -12.0),
@@ -94,7 +94,7 @@ export const VIEWPOINTS = [
   {
     id: 'postcard-highst',
     name: 'Postcard: High Street Approach',
-    subtitle: 'Historic High Street mouth — curved curbs foreground, Tudor Houses left, Market House center & Commercial Hotel right',
+    subtitle: 'Historic High Street mouth — curved curbs foreground, Tudor Houses left, Market House center & The Wheatsheaf right',
     mode: 'walk',
     pos: new THREE.Vector3(14.8, 1.85, 22.8),
     lookAt: new THREE.Vector3(-1.5, 4.4, -10.5),

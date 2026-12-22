@@ -9128,6 +9128,62 @@ function addChurchEndTimothyEastPair(root, mats) {
     aRearWin.rotation.y = Math.PI / 2;
     g.add(aRearWin);
 
+    // The Rising Sun's signs, from the photograph of the pub: a board hung from a timber beam
+    // projecting over the alley at the front corner, and a framed notice on the wall below.
+    {
+      const beamL = 1.70, beamY = teH + 0.20, beamZ = frontZ - 0.10;
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(beamL + 0.20, 0.14, 0.12), whiteTrimMat);
+      beam.position.set(alleyWallX + (beamL - 0.20) / 2, beamY, beamZ);
+      g.add(beam);
+
+      const boardW = 0.98, boardH = 0.64, shoulderH = 0.54, boardD = 0.045;
+      const boardX = alleyWallX + 1.06, boardY = beamY - 0.24 - boardH;
+      const outline = new THREE.Shape();
+      outline.moveTo(-boardW / 2, 0);
+      outline.lineTo(boardW / 2, 0);
+      outline.lineTo(boardW / 2, shoulderH);
+      outline.quadraticCurveTo(0, 2 * boardH - shoulderH, -boardW / 2, shoulderH);
+      outline.closePath();
+      const board = new THREE.Mesh(
+        new THREE.ExtrudeGeometry(outline, { depth: boardD, bevelEnabled: false }), mats.woodDark
+      );
+      board.position.set(boardX, boardY, beamZ - boardD / 2);
+      g.add(board);
+
+      // Lettered on both faces, each reading the right way round
+      const faceGeo = new THREE.ShapeGeometry(outline);
+      const uv = faceGeo.attributes.uv;
+      for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) / boardW + 0.5, uv.getY(i) / boardH);
+      for (const side of [1, -1]) {
+        const face = new THREE.Mesh(faceGeo, mats.signRisingSun);
+        face.position.set(boardX, boardY, beamZ + side * (boardD / 2 + 0.004));
+        if (side < 0) face.rotation.y = Math.PI;
+        g.add(face);
+      }
+
+      const hangerTop = beamY - 0.06, hangerBottom = boardY + shoulderH - 0.05;
+      for (const side of [-1, 1]) {
+        const hanger = new THREE.Mesh(
+          new THREE.BoxGeometry(0.03, hangerTop - hangerBottom, boardD + 0.03), mats.ironDark
+        );
+        hanger.position.set(boardX + side * (boardW / 2 - 0.05), (hangerTop + hangerBottom) / 2, beamZ);
+        g.add(hanger);
+      }
+
+      // Centre the notice between the front corner and the upstairs window.
+      const noticeW = 0.78, noticeH = 0.54;
+      const notice = new THREE.Group();
+      notice.position.set(alleyWallX, 2.88, frontZ - 0.57);
+      notice.rotation.y = Math.PI / 2;
+      const backing = new THREE.Mesh(new THREE.BoxGeometry(noticeW, noticeH, 0.05), darkFrameMat);
+      backing.position.z = 0.025;
+      notice.add(backing);
+      const panel = new THREE.Mesh(new THREE.PlaneGeometry(noticeW - 0.08, noticeH - 0.08), mats.signRisingSunNotice);
+      panel.position.z = 0.054;
+      notice.add(panel);
+      g.add(notice);
+    }
+
     // Iconic tall weathered brick chimney perched prominently at the front-right gable roof edge + 2 ridge chimneys!
     const frontChimWidth = 0.92;
     const frontChim = createChimneyStack({ w: frontChimWidth, d: 1.02, h: 4.55, pots: 2, mats, embed: 0.25 });
@@ -9388,7 +9444,8 @@ function addChurchEndTimothyEastPair(root, mats) {
     // Heavy rustic dark oak exposed Tudor half-timber framing across ground floor & upper roof gable!
     const tZ = tcFrontZ + 0.035;
     // Main horizontal wall-plate beam at eaves height separating ground floor from upper gable storey
-    const eavesBeam = new THREE.Mesh(new THREE.BoxGeometry(tcW + 0.06, 0.20, 0.11), mats.woodDark);
+    // (trimmed cleanly inside the steep side roof slopes so neither end pokes through the tiles!)
+    const eavesBeam = new THREE.Mesh(new THREE.BoxGeometry(tcW - 0.08, 0.20, 0.11), mats.woodDark);
     eavesBeam.position.set(tcCx, tcEavesH, tZ);
     g.add(eavesBeam);
     // Ground-floor vertical corner & window-flanking oak posts
@@ -9518,18 +9575,31 @@ function addChurchEndTimothyEastPair(root, mats) {
       rEndMesh.position.set(rLeft + rw - 0.24, tcEavesH, zMid);
       g.add(rEndMesh);
 
-      // Exposed dark oak eaves beam & posts on the right wing ground floor
-      const rBeam = new THREE.Mesh(new THREE.BoxGeometry(rw + 0.06, 0.18, 0.10), mats.woodDark);
-      rBeam.position.set(rCx, tcEavesH, tZ);
+      // Exposed dark oak wall-plate beam & corner post on the right wing ground floor,
+      // seated cleanly beneath the 45-degree clay-tile eaves overhang with zero roof poke-through
+      const rBeamTopY = tcEavesH - 0.09; // 2.46m -> 4cm cleanly below roof underside at beam front face
+      const rBeamH = 0.16;
+      const rBeamZ = tcFrontZ + 0.015;
+      const rBeam = new THREE.Mesh(new THREE.BoxGeometry(rw, rBeamH, 0.07), mats.woodDark);
+      rBeam.position.set(rCx, rBeamTopY - rBeamH / 2, rBeamZ);
       g.add(rBeam);
-      const rEndPost = new THREE.Mesh(new THREE.BoxGeometry(0.15, tcEavesH, 0.10), mats.woodDark);
-      rEndPost.position.set(rLeft + rw - 0.10, tcEavesH / 2, tZ);
+      const rPostH = rBeamTopY - rBeamH;
+      const rEndPost = new THREE.Mesh(new THREE.BoxGeometry(0.15, rPostH + foot, 0.07), mats.woodDark);
+      rEndPost.position.set(rLeft + rw - 0.08, (rPostH - foot) / 2, rBeamZ);
       g.add(rEndPost);
 
       // Ground-floor 2-light white casement window on the right wing (uninterrupted clay-tile roof above — no dormer!)
       const rGrWin = createWindow({ w: 1.00, h: 1.02, style: 'sash', lights: 2, mats, hasArchLintel: false });
       rGrWin.position.set(rCx + 0.20, 1.44, tcFrontZ + 0.02);
       g.add(rGrWin);
+
+      // Two stacked 2-light white cottage casements on the West gable end wall (downstairs & upstairs)
+      for (const wy of [1.44, 3.32]) {
+        const gWin = createWindow({ w: 1.18, h: 1.02, style: 'sash', lights: 2, mats, hasArchLintel: false });
+        gWin.position.set(rLeft + rw + 0.012, wy, zMid);
+        gWin.rotation.y = Math.PI / 2;
+        g.add(gWin);
+      }
     }
     setShadow(g, true, true);
   }

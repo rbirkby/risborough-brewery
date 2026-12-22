@@ -1792,6 +1792,69 @@ function createSignTexture(lines, {
   return tex;
 }
 
+function createRisingSunSignTex() {
+  const W = 768, H = 500;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(1903);
+  ctx.fillStyle = '#6f6454';
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 500; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(38,30,22,0.10)' : 'rgba(190,174,146,0.08)';
+    ctx.fillRect(rand() * W, rand() * H, 30 + rand() * 120, 1 + rand() * 3);
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  // Stretch each word to its painted width and shade it down to the left.
+  const paint = (text, x, y, size, width, angle = 0) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.rotate(angle);
+    ctx.font = `bold ${size}px "Helvetica Neue", Arial, sans-serif`;
+    ctx.scale(width / ctx.measureText(text).width, 1);
+    ctx.fillStyle = '#241d17';
+    for (let i = 10; i > 0; i -= 2) ctx.fillText(text, -i, i * 0.7);
+    ctx.fillStyle = '#e9e0cc';
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  };
+  paint('T', W / 2 - 88, 142, 104, 66, -0.10);
+  paint('H', W / 2, 136, 104, 70);
+  paint('E', W / 2 + 88, 142, 104, 62, 0.10);
+  paint('RISING', W / 2, 290, 158, 640);
+  paint('SUN', W / 2, 462, 192, 600);
+
+  return configureTex(c, 1, 1, true);
+}
+
+function createRisingSunNoticeTex() {
+  const W = 1024, H = 680;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#26231f';
+  ctx.fillRect(0, 0, W, H);
+  ctx.fillStyle = '#e4dccb';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  // Five pale lines, filling the panel as in the photograph
+  [
+    'HERBERT HICKMAN',
+    'LICENSED TO SELL',
+    'BEER BY RETAIL',
+    'TO BE CONSUMED ON',
+    'OR OFF THE PREMISES'
+  ].forEach((text, i) => {
+    ctx.save();
+    ctx.translate(W / 2, 78 + i * 131);
+    ctx.font = `bold ${i ? 92 : 104}px Georgia, "Times New Roman", serif`;
+    ctx.scale((W - 70) / ctx.measureText(text).width, 1);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  });
+  return configureTex(c, 1, 1, true);
+}
+
 // 12A-2. Historic Hanging Inn Sign for the Commercial Hotel (formerly The Wheatsheaf) — bound golden-umber Wheatsheaf on cream signboard!
 function createWheatsheafSignTex() {
   const W = 384, H = 480;
@@ -3592,6 +3655,18 @@ export function createMaterialLibrary() {
       mat.defines = { SITE_MASONRY: 1 };
       return mat;
     })(),
+    // The Rising Sun's hanging board: pale shaded capitals, with THE following the arched top.
+    // The photograph is monochrome, so the ground colour is a guess.
+    signRisingSun: new THREE.MeshStandardMaterial({
+      map: createRisingSunSignTex(),
+      roughness: 0.8
+    }),
+    // Framed notice by the pub's corner, taken to be the licensee's. The wording is reconstructed:
+    // the photograph is illegible, and Herbert Hickman is the licensee in Kelly's 1903 and 1907.
+    signRisingSunNotice: new THREE.MeshStandardMaterial({
+      map: createRisingSunNoticeTex(),
+      roughness: 0.75
+    }),
     signTownFarmPost: new THREE.MeshStandardMaterial({
       map: (() => {
         const W = 256, H = 280;
