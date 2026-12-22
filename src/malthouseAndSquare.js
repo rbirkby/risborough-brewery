@@ -8959,6 +8959,39 @@ function buildChurchStCarriageRange(w, d, mats) {
   rWin2.position.set(7.28, 1.42, frontZ + 0.03);
   g.add(rWin2);
 
+  // (d) The Star Inn's hanging sign, above the oak doorway between the upstairs windows. The board
+  // is square to the wall so both faces can be read along Church Street.
+  {
+    const signX = 5.45, armY = 4.52, armL = 1.42;
+    const boardW = 0.88, boardH = 1.10, boardD = 0.05;
+    const boardZ = frontZ + 0.86, boardY = armY - 0.14 - boardH / 2;
+
+    const plate = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.70, 0.04), mats.ironDark);
+    plate.position.set(signX, armY - 0.18, frontZ + 0.02);
+    g.add(plate);
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, armL), mats.ironDark);
+    arm.position.set(signX, armY, frontZ + armL / 2);
+    g.add(arm);
+    const strut = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.035, Math.hypot(0.40, 0.40)), mats.ironDark);
+    strut.position.set(signX, armY - 0.20, frontZ + 0.20);
+    strut.rotation.x = -Math.PI / 4;
+    g.add(strut);
+
+    const board = new THREE.Mesh(new THREE.BoxGeometry(boardD, boardH, boardW), mats.woodDark);
+    board.position.set(signX, boardY, boardZ);
+    g.add(board);
+    for (const side of [-1, 1]) {
+      const face = new THREE.Mesh(new THREE.PlaneGeometry(boardW - 0.06, boardH - 0.06), mats.signStarInn);
+      face.position.set(signX + side * (boardD / 2 + 0.004), boardY, boardZ);
+      face.rotation.y = side * Math.PI / 2;
+      g.add(face);
+
+      const hanger = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.03), mats.ironDark);
+      hanger.position.set(signX, armY - 0.08, boardZ + side * (boardW / 2 - 0.10));
+      g.add(hanger);
+    }
+  }
+
   setShadow(g, true, true);
   return g;
 }

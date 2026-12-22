@@ -397,9 +397,18 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 109–111)', text: 'The Star P.H. (Jesse Rogers, 31, general labourer, with wife Annie & 2 sons), coal carter Peter Rogers (46, with wheelwright’s labourer son Francis), and agricultural labourer/carman Harry Fox (57).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Working terrace along Church Street South, near Albert Woods (shoemaker), Rupert Wood (dairyman) and Jesse Rogers (beer retailer, 1903).' },
+      {
+        label: 'The Star closed, 1929',
+        text: 'Police told magistrates the pub sold about one barrel a week. Its owner, the Aylesbury Brewery Company, wanted to keep it, but renewal was refused on 13 June 1929. £450 was paid in compensation, and it was to close by 31 December. By 1934 it was a private house.',
+        links: [
+          { text: 'Bucks Herald, 8 Mar 1929', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19290308&page=14&article=279' },
+          { text: 'Bucks Examiner, 3 Jan 1930', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0002490%2F19300103&page=9&article=133' },
+          { text: 'Bucks Herald, 6 Apr 1934', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19340406&page=15&article=311' }
+        ]
+      },
       historicEngland(1159549, 'The Close and The Old Star')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907) • Bucks Herald (1929, 1934) • Bucks Examiner (1930)'
   }),
   makeBuilding({
     id: 'wheelwright-house',

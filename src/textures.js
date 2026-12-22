@@ -1855,6 +1855,51 @@ function createRisingSunNoticeTex() {
   return configureTex(c, 1, 1, true);
 }
 
+function createStarInnSignTex() {
+  const W = 512, H = 640;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(1929);
+  ctx.fillStyle = '#1f2f45';
+  ctx.fillRect(0, 0, W, H);
+  for (let i = 0; i < 400; i++) {
+    ctx.fillStyle = rand() > 0.5 ? 'rgba(10,14,20,0.12)' : 'rgba(150,160,170,0.05)';
+    ctx.fillRect(rand() * W, rand() * H, 1 + rand() * 3, 30 + rand() * 110);
+  }
+  ctx.strokeStyle = '#c9a24a';
+  ctx.lineWidth = 9;
+  ctx.strokeRect(26, 26, W - 52, H - 52);
+
+  // Five-pointed gilt star, each point split into a light and a shaded facet
+  const cx = W / 2, cy = 222, outer = 158, inner = 63;
+  const point = (i) => {
+    const a = -Math.PI / 2 + i * Math.PI / 5, r = i % 2 ? inner : outer;
+    return [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+  };
+  for (let i = 0; i < 10; i++) {
+    ctx.fillStyle = i % 2 ? '#a87c2c' : '#e2bd62';
+    ctx.beginPath();
+    ctx.moveTo(cx, cy);
+    ctx.lineTo(...point(i));
+    ctx.lineTo(...point(i + 1));
+    ctx.closePath();
+    ctx.fill();
+  }
+
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.fillStyle = '#efe4c8';
+  for (const [text, y, size, width] of [['STAR', 488, 130, 390], ['INN', 594, 104, 230]]) {
+    ctx.save();
+    ctx.translate(cx, y);
+    ctx.font = `bold ${size}px Georgia, "Times New Roman", serif`;
+    ctx.scale(width / ctx.measureText(text).width, 1);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+  return configureTex(c, 1, 1, true);
+}
+
 // 12A-2. Historic Hanging Inn Sign for the Commercial Hotel (formerly The Wheatsheaf) — bound golden-umber Wheatsheaf on cream signboard!
 function createWheatsheafSignTex() {
   const W = 384, H = 480;
@@ -3666,6 +3711,11 @@ export function createMaterialLibrary() {
     signRisingSunNotice: new THREE.MeshStandardMaterial({
       map: createRisingSunNoticeTex(),
       roughness: 0.75
+    }),
+    // The Star's hanging board. No photograph of the original sign has been found, so the design is a guess.
+    signStarInn: new THREE.MeshStandardMaterial({
+      map: createStarInnSignTex(),
+      roughness: 0.78
     }),
     signTownFarmPost: new THREE.MeshStandardMaterial({
       map: (() => {
