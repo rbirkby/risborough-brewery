@@ -1053,9 +1053,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
       let nx = camera.position.x + (tmpForward.x * moveF + tmpRight.x * moveR) * spd;
       let nz = camera.position.z + (tmpForward.z * moveF + tmpRight.z * moveR) * spd;
 
-      // Clamp to town bounds (Church End & Malthouse across Back Lane to Stables N/P/O; Duke St to High St)
+      // Clamp to town bounds (Church End & Malthouse across Back Lane to Stables N/P/O; Longwick Road fork to High St)
       nx = Math.max(-105, Math.min(165, nx));
-      nz = Math.max(-96, Math.min(80, nz));
+      nz = Math.max(-165, Math.min(80, nz));
 
       // Smooth sliding collision resolution
       const res = colliders.resolve(nx, nz, 0.44);

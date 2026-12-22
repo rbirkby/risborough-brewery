@@ -1900,6 +1900,152 @@ function createStarInnSignTex() {
   return configureTex(c, 1, 1, true);
 }
 
+// The Buckingham Arms' roof sign, in three panels as in SWOP photograph RHW40269.
+// The photograph is black and white, so the ground colour is a guess.
+function createRoofSignTex() {
+  const W = 2048, H = 192;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const rand = seededRand(1920);
+  ctx.fillStyle = '#23382d';
+  ctx.fillRect(0, 0, W, H);
+  // Upright boards, slightly weathered
+  for (let x = 0; x < W; x += 43) {
+    ctx.fillStyle = `rgba(12,20,16,${.08 + rand() * .16})`;
+    ctx.fillRect(x, 0, 43, H);
+    ctx.fillStyle = 'rgba(8,12,10,0.5)';
+    ctx.fillRect(x, 0, 2, H);
+  }
+  ctx.fillStyle = '#efe9da';
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  // The brewery's initials are larger than the words on either side.
+  for (const [text, x, y, size, width] of [
+    ['ALES &', 341, 142, 126, 520], ['A·B·C', 1024, 160, 178, 560], ['STOUT.', 1707, 142, 126, 540]
+  ]) {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.font = `bold ${size}px Georgia, "Times New Roman", serif`;
+    ctx.scale(width / ctx.measureText(text).width, 1);
+    ctx.fillText(text, 0, 0);
+    ctx.restore();
+  }
+  return configureTex(c, 1, 1, true);
+}
+
+// Fit the ink of some lettering exactly to a box.
+function fitLettering(ctx, text, x0, y0, x1, y1) {
+  ctx.save();
+  ctx.font = 'bold 200px "Arial Black", Arial, Helvetica, sans-serif';
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'alphabetic';
+  const m = ctx.measureText(text);
+  ctx.translate(x0, y1);
+  ctx.scale((x1 - x0) / (m.actualBoundingBoxLeft + m.actualBoundingBoxRight),
+    (y1 - y0) / (m.actualBoundingBoxAscent + m.actualBoundingBoxDescent));
+  ctx.fillText(text, m.actualBoundingBoxLeft, -m.actualBoundingBoxDescent);
+  ctx.restore();
+}
+
+// Rub paint away along the mortar courses and in small flecks.
+function wearWallPaint(ctx, W, H, courses, rand) {
+  ctx.save();
+  ctx.globalCompositeOperation = 'destination-out';
+  for (let i = 0; i <= courses; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${.12 + rand() * .16})`;
+    ctx.fillRect(0, i * H / courses, W, 3);
+  }
+  for (let i = 0; i < 900; i++) {
+    ctx.fillStyle = `rgba(0,0,0,${.1 + rand() * .35})`;
+    ctx.fillRect(rand() * W, rand() * H, 2 + rand() * 9, 1 + rand() * 4);
+  }
+  ctx.restore();
+}
+
+// The gable sign in SWOP photograph RHW40269. A, B and C run through both lines.
+// Its ground colour is a guess, as for the roof sign.
+function createGablePaintTex() {
+  const W = 2048, H = 512, cut = 62;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  const outline = inset => {
+    const a = inset, b = cut + inset * .4;
+    ctx.beginPath();
+    ctx.moveTo(a, b); ctx.lineTo(b, a); ctx.lineTo(W - b, a); ctx.lineTo(W - a, b);
+    ctx.lineTo(W - a, H - b); ctx.lineTo(W - b, H - a); ctx.lineTo(b, H - a); ctx.lineTo(a, H - b);
+    ctx.closePath();
+  };
+  ctx.fillStyle = 'rgba(35,56,45,0.93)';
+  outline(2);
+  ctx.fill();
+  ctx.strokeStyle = ctx.fillStyle = '#efe9da';
+  ctx.lineWidth = 11;
+  outline(20);
+  ctx.stroke();
+
+  const top = 78, bottom = 436;
+  for (const [text, x0, y0, x1, y1] of [
+    ['A', 58, top, 236, bottom], ['YLESBURY', 246, top, 976, 244],
+    ['B', 996, top, 1142, bottom], ['REWERY', 1160, top, 1752, 244],
+    ['C', 1772, top, 1916, bottom], ['OS', 1926, 214, 2008, 300],
+    ['A', 312, 282, 404, bottom], ['LES', 412, 312, 676, bottom], ['&', 730, 326, 838, bottom],
+    ['S', 1206, 282, 1286, bottom], ['TOUT.', 1296, 312, 1722, bottom]
+  ]) fitLettering(ctx, text, x0, y0, x1, y1);
+  wearWallPaint(ctx, W, H, 14, seededRand(1921));
+  return configureTex(c, 1, 1, true);
+}
+
+function createTeaGardensPaintTex() {
+  const W = 1024, H = 416;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#efe9da';
+  fitLettering(ctx, 'TEA', 312, 16, 690, 180);
+  fitLettering(ctx, 'GARDENS', 16, 228, 1008, 400);
+  wearWallPaint(ctx, W, H, 11, seededRand(1922));
+  return configureTex(c, 1, 1, true);
+}
+
+// The Crown, Duke Street. Photographs show a hanging board but not its design.
+function createCrownSignTex() {
+  const W = 512, H = 600;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = '#5a1f1c';
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = '#c9a24a';
+  ctx.lineWidth = 9;
+  ctx.strokeRect(26, 26, W - 52, H - 52);
+
+  // Gilt crown on a jewelled band
+  ctx.fillStyle = '#dcb458';
+  ctx.beginPath();
+  ctx.moveTo(136, 330);
+  for (const [x, y] of [[98, 158], [180, 244], [256, 118], [332, 244], [414, 158], [376, 330]]) ctx.lineTo(x, y);
+  ctx.closePath();
+  ctx.fill();
+  for (const [x, y] of [[98, 148], [256, 106], [414, 148]]) {
+    ctx.beginPath();
+    ctx.arc(x, y, 19, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.fillStyle = '#a87c2c';
+  ctx.fillRect(136, 296, 240, 36);
+  ctx.fillStyle = '#efe4c8';
+  for (const x of [176, 256, 336]) {
+    ctx.beginPath();
+    ctx.arc(x, 314, 10, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'alphabetic';
+  ctx.font = 'bold 56px Georgia, "Times New Roman", serif';
+  ctx.fillText('THE', W / 2, 412);
+  ctx.font = 'bold 104px Georgia, "Times New Roman", serif';
+  ctx.fillText('CROWN', W / 2, 524, 420);
+  return configureTex(c, 1, 1, true);
+}
+
 // 12A-2. Historic Hanging Inn Sign for the Commercial Hotel (formerly The Wheatsheaf) — bound golden-umber Wheatsheaf on cream signboard!
 function createWheatsheafSignTex() {
   const W = 384, H = 480;
@@ -3715,6 +3861,25 @@ export function createMaterialLibrary() {
     // The Star's hanging board. No photograph of the original sign has been found, so the design is a guess.
     signStarInn: new THREE.MeshStandardMaterial({
       map: createStarInnSignTex(),
+      roughness: 0.78
+    }),
+    signCrown: new THREE.MeshStandardMaterial({ map: createCrownSignTex(), roughness: 0.78 }),
+    // Painted straight onto the Buckingham Arms' gable, so the bricks show through the wear.
+    paintBuckinghamArmsGable: new THREE.MeshStandardMaterial({
+      map: createGablePaintTex(), roughness: 0.86, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }),
+    paintTeaGardens: new THREE.MeshStandardMaterial({
+      map: createTeaGardensPaintTex(), roughness: 0.86, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }),
+    // The hanging board is illegible in the photograph. Its lettering is a guess.
+    signBuckinghamArmsRoof: new THREE.MeshStandardMaterial({ map: createRoofSignTex(), roughness: 0.78 }),
+    signBuckinghamArmsHanging: new THREE.MeshStandardMaterial({
+      map: createSignTexture(['BUCKINGHAM', 'ARMS'], {
+        w: 512, h: 600, bg: '#22352c', border: '#d8c48e', textColor: '#efe4c8',
+        fontMain: 'bold 62px Georgia, serif', fontSub: 'bold 104px Georgia, serif'
+      }),
       roughness: 0.78
     }),
     signTownFarmPost: new THREE.MeshStandardMaterial({

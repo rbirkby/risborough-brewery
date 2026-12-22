@@ -14,7 +14,7 @@ scene.traverse(obj => {
 });
 scene.overrideMaterial = new THREE.MeshBasicMaterial({ side: THREE.DoubleSide });
 const center = size.clone().multiplyScalar(.5).add(origin);
-const eye = new THREE.OrthographicCamera(-150, 150, 150, -150, 1, 420);
+const eye = new THREE.OrthographicCamera(-170, 170, 170, -170, 1, 420);
 const shadow = new THREE.WebGLRenderTarget(2048, 2048, {
   depthTexture: new THREE.DepthTexture(2048, 2048)
 });

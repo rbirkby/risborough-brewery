@@ -547,6 +547,35 @@ function osFront(left, right, depth) {
   };
 }
 
+// assets/os-map-1897.jpg is a larger scan than the crop used above. Convert its
+// pixels to the crop's, so ground north of the old edge shares one registration.
+function os1897Sheet(u, v) {
+  return [-276.204 + 1.286914*u - 0.007849*v, -572.671 + 0.007849*u + 1.286914*v];
+}
+function sheetOutline(...points) {
+  return osOutline(...points.map(p => os1897Sheet(...p)));
+}
+// Depth is in sheet pixels too.
+function sheetFront(left, right, depth) {
+  return osFront(os1897Sheet(...left), os1897Sheet(...right), depth * 1.286914);
+}
+
+// Where Duke Street divides into Longwick Road and Aylesbury Road. Each list
+// runs anticlockwise from the east pavement round to the west one.
+export const DUKE_STREET_JUNCTION = sheetOutline(
+  [677, 300], [680, 278], [685, 258], [691, 238], [699, 221], [712, 211], [726, 207], // Back Lane corner
+  [733, 174], [746, 152], [762, 131], [782, 105], [816, 60], [860, 10],               // Aylesbury Road, south-east side
+  [800, 8], [768, 56], [735, 98], [708, 124], [690, 137], [668, 141],                 // the point of the fork
+  [659, 122], [649, 90], [640, 50], [630, 12],                                        // Longwick Road, east side
+  [582, 8], [598, 48], [612, 80], [618, 92], [628, 148],                              // past the Buckingham Arms
+  [587, 154], [591, 171], [601, 170], [612, 222], [624, 285]                          // its forecourt and garden
+);
+// Garden boundaries facing the junction, from the same sheet. Their form is assumed.
+export const DUKE_STREET_FENCES = [
+  sheetOutline([601, 170], [612, 222], [624, 285]),
+  sheetOutline([677, 302], [680, 278], [685, 258], [691, 238], [699, 221])
+];
+
 // Retain modern survey data where the 1897 sheet ends.
 export const OSM_MARKET_REAR_POLYS = {
   'Cottage yard link': { h: 3.1, pts: osOutline([729, 439], [736, 456], [755, 445], [750, 435]) },
@@ -565,6 +594,12 @@ export const OSM_MARKET_REAR_POLYS = {
   'Duke Street east yard range': { h: 4.2, pts: osOutline([686, 263], [689, 288], [773, 257], [763, 238]) },
   'Duke Street east return': { h: 4.3, pts: osOutline([689, 288], [698, 318], [808, 273], [794, 249]) },
   'Duke Street east outbuilding': { h: 3.1, pts: osOutline([724, 113], [737, 144], [791, 121], [776, 90]) },
+  'Duke Street north-west rear range': { h: 4.2, pts: sheetOutline([558, 382], [561, 399], [599, 394], [597, 379]) },
+  'Duke Street north-west rear wing': { h: 3.8, pts: sheetOutline([578, 346], [580, 358], [601, 356], [600, 344]) },
+  'Duke Street north-west store': { h: 3.4, pts: sheetOutline([577, 303], [579, 318], [608, 314], [606, 300]) },
+  'Duke Street north-east wing': { h: 3.4, pts: sheetOutline([707, 380], [709, 394], [730, 391], [727, 379]) },
+  'Back Lane smithy range': { h: 2.7, pts: sheetOutline([726, 210], [715, 229], [772, 290], [786, 283]) },
+  'Buckingham Arms outbuilding': { h: 2.8, pts: sheetOutline([561, 85], [565, 112], [576, 110], [573, 83]) },
   'Duke Street east store': { h: 3.4, pts: osOutline([691, 49], [696, 65], [723, 62], [719, 47]) },
   'Duke Street east yard shed': { h: 3.5, pts: osOutline([727, 186], [733, 201], [764, 184], [756, 171]) },
   'Back Lane west return': { h: 4.0, pts: osOutline([837, 122], [848, 143], [918, 109], [902, 91]) },
@@ -861,20 +896,35 @@ export const SQUARE_BUILDINGS = {
   // Duke Street West & East frontages heading NNW from Market Square (aligned to 1897 OS!)
   dukeWest: [
     {
-      x: -0.138, z: -31.703, rotY: 1.7601, w: 7.878, d: 6.236, h: 5.8, isRender: false, hasAwning: false,
+      x: -0.138, z: -31.703, rotY: 1.7601, w: 7.878, d: 6.236, h: 5.8, isRender: true, hasAwning: false,
       polyWorld: [[-1.906, -24.146], [-4.010, -35.423], [2.183, -36.158], [3.665, -28.421]]
     },
-    { ...osFront([599, 263], [591, 216], 23), h: 5.4, isRender: true, hasAwning: false },
-    { ...osFront([587.75, 183], [572, 129], 36), h: 5.6, isRender: false, hasAwning: false },
-    { ...osFront([572, 129], [558, 81], 53), h: 5.5, isRender: true, hasAwning: false },
-    { ...osFront([558, 81], [548, 45], 51), h: 5.6, isRender: false, hasAwning: false },
-    { ...osFront([548, 45], [540, 16], 44), h: 5.2, isRender: false, hasAwning: false }
+    { ...osFront([599, 263], [591, 216], 23), h: 5.0, front: 'creeper' },
+    // The next five follow the 1897 party walls and the Frith photograph looking south.
+    { ...osFront([589.8, 190], [575.3, 140.3], 36), h: 4.2, front: 'range' },
+    { ...osFront([575.3, 140.3], [570.4, 123.6], 42), h: 4.4, front: 'narrow' },
+    { ...osFront([570.4, 123.6], [562.9, 97.9], 55), h: 5.1, front: 'rendered' },
+    { ...osFront([562.9, 97.9], [546.6, 40], 51), h: 5.0, front: 'shop' },
+    { ...osFront([546.6, 40], [540, 16], 46), h: 5.2, isRender: false, hasAwning: false },
+    // North of the old map edge, traced from the larger 1897 scan. The Crown is placed by the
+    // distances given to the magistrates in 1929 and by the census order of the houses.
+    { ...sheetFront([638, 452], [638, 418], 36), h: 5.8, isRender: false, hasAwning: false, sign: 'crown' },
+    { ...sheetFront([638, 418], [635, 393], 36), h: 5.4, isRender: false, hasAwning: false },
+    { ...sheetFront([635, 393], [631, 361], 32), h: 5.5, isRender: true, hasAwning: false },
+    { ...sheetFront([631, 361], [630, 343], 29), h: 4.9, isRender: false, hasAwning: false },
+    { ...sheetFront([630, 343], [628, 320], 31), h: 5.0, isRender: false, hasAwning: false },
+    { ...sheetFront([628, 320], [626, 298], 18), h: 4.8, isRender: false, hasAwning: false }
   ],
+  // Detached at the fork, its bay windows facing back down Duke Street.
+  buckinghamArms: { ...sheetFront([586, 154], [628, 148], 57), h: 5.3 },
   dukeEast: [
     { x: 14.002, z: -38.464, rotY: -1.4398, w: 14.619, d: 6.503, h: 5.3, isRender: true, hasAwning: true },
-    { ...osFront([635.1, 166.4], [641, 211], 50), h: 5.7, isRender: false, hasAwning: true },
+    { ...osFront([635.1, 166.4], [641, 211], 50), h: 5.1, front: 'whitePair' },
     { ...osFront([622, 80], [643, 151], 56), h: 5.4, isRender: true, hasAwning: false },
-    { ...osFront([597.15, -4], [622, 80], 55), h: 5.2, isRender: false, hasAwning: false }
+    { ...osFront([597.15, -4], [622, 80], 55), h: 5.2, isRender: false, hasAwning: false },
+    { ...sheetFront([679, 389], [684, 438], 28), h: 5.3, isRender: false, hasAwning: false },
+    { ...sheetFront([675, 349], [679, 389], 24), h: 5.1, isRender: false, hasAwning: false },
+    { ...sheetFront([672, 321], [675, 349], 23), h: 5.0, isRender: false, hasAwning: false }
   ],
   // Duke Street East shop/terrace (left of Manager's Residence) filling the trapezoidal gap to dukeEast[0]!
   dukeEastCottages: {
@@ -1115,12 +1165,30 @@ export function clearHighStreet(x,z) {
   return [x-shift*alongZ, z+shift*alongX];
 }
 
+// Likewise for Duke Street, the houses beyond the Crown and the top of Back Lane.
+export function clearDukeStreet(x, z) {
+  if (z > -88 || z < -185) return [x, z];
+  // The junction widens eastwards along Aylesbury Road.
+  const left = -29, right = 15 + Math.max(0, -z - 125) * .62;
+  if (x > left && x < right) {
+    const mid = (left + right) / 2;
+    x = x < mid ? left - .4*(x - left) : right + .4*(right - x);
+  }
+  // Back Lane, from its mouth at (14, -139) to (47, -88).
+  const t = Math.max(0, Math.min(1, ((x - 14)*33 + (z + 139)*51) / (33*33 + 51*51)));
+  const off = ((x - 14 - 33*t)*51 - (z + 139 - 51*t)*33) / Math.hypot(33, 51);
+  if (Math.abs(off) < 7) {
+    const shift = (off < 0 ? -7 : 7) - off;
+    return [x + shift*.84, z - shift*.543];
+  }
+  return [x, z];
+}
+
 export const ROAD_POLYGONS_PX = {
   // Continuous road network: Market Square + Duke Street + High Street + Church End
   mainRoads: [
-    // Duke Street West building line heading South (extended all the way past north end of Duke St to z = -98m!)
-    [399, -122],
-    [418, -48],
+    // Duke Street West building line heading South from the Longwick Road fork
+    ...sheetOutline([628, 320], [632, 361], [638, 418]).map(toMapPair),
     [453, 87],
     [469, 164],
     [401, 228],
@@ -1137,7 +1205,7 @@ export const ROAD_POLYGONS_PX = {
     [457, 355],
     [502, 368],
     ...HIGH_ST_WEST_PROFILE.map(([r, ac, w]) => toMapPair(highStreetPoint(r, ac - w))),
-    // Across High Street to curved East curb heading North -> Lion Arch -> Duke Street East building line (all the way to z = -98m!)
+    // Across High Street to curved East curb heading North -> Lion Arch -> Duke Street East building line -> Longwick Road fork
     ...HIGH_ST_EAST_PROFILE.slice().reverse().map(([r, ac, w]) => toMapPair(highStreetPoint(r, ac + w))),
     [612, 354],
     [564, 282],
@@ -1145,11 +1213,12 @@ export const ROAD_POLYGONS_PX = {
     [514, 192],
     [496, 141],
     [483, 44],
-    [462, -63],
-    [450, -122]
+    ...sheetOutline([684, 438], [679, 389], [672, 321]).map(toMapPair),
+    ...DUKE_STREET_JUNCTION.map(toMapPair)
   ],
   // Back Lane — exact 1897 OS 25-inch shape ("B – A – C – K"), curving cleanly eastward past C through K!
   backLane: [
+    ...sheetOutline([719, 199], [760, 245], [793, 293], [832, 362], [856, 402]),
     [53.5, -75.0],
     [63.5, -59.5],
     [69.5, -49.5],
@@ -1165,7 +1234,8 @@ export const ROAD_POLYGONS_PX = {
     [79.2, -46.8],
     [75.2, -53.2],
     [68.5, -63.0],
-    [58.8, -77.5]
+    [58.8, -77.5],
+    ...sheetOutline([882, 398], [838, 325], [803, 264], [766, 212], [727, 164])
   ].map(toMapPair)
 };
 
@@ -1201,28 +1271,30 @@ export const PAVEMENT_RIBBONS = [
     width: 1.85,
     // Wider raised pavement beginning with a curved corner return immediately past the yard entrance on the left
     pts: [
-      [0.48, -50.27],   // Duke Street West #2 south corner (curved return north of yard entrance)
+      [0.84, -49.04],   // Duke Street West #2 south corner (curved return north of yard entrance)
       [-2.23, -59.78],  // Duke Street West #2 / #3 seam
       [-4.65, -68.22],  // Duke Street West #3 / #4 seam
-      [-7.75, -79.67]   // Duke Street West north end
+      [-7.75, -79.67],  // The Crown's south corner
+      ...sheetOutline([638, 418], [631, 361], [626, 298])
     ],
-    radii: [2.0, 2.0],
+    radii: [2.0, 2.0, 2.0, 2.0, 2.0],
     startReturn: 1.65
   },
   {
     name: 'DukeStE_to_LionArchNorth',
     width: 2.10,
     // Carry the paving under the recessed shopfront while keeping the kerb in line.
-    widths: [2.10, 2.10, 2.10, 2.10 + SQUARE_BUILDINGS.dukeEastCottages.bayProjection, 2.10, 2.10],
+    widths: [2.10, 2.10, 2.10, 2.10, 2.10, 2.10 + SQUARE_BUILDINGS.dukeEastCottages.bayProjection, 2.10, 2.10],
     pts: [
-      [2.96, -82.89],   // Duke Street East north end (exact OSM 311838164)
+      ...sheetOutline([672, 321], [679, 389]),
+      [2.96, -82.89],   // North end of the OSM 311838164 outline
       [8.47, -55.59],   // Duke Street East mid bend
       [11.73, -30.79],  // Duke Street East south end (exact OSM 186237896)
       SQUARE_BUILDINGS.dukeEastCottages.polyWorld[2],
       (({ x, z }) => [x, z])(breweryLocalToWorld(...BREWERY_PLAN_POLYS.residence.pts[1])), // Manager's Residence SW corner
       [15.37, -8.29]    // Return onto the north pier face beyond the curved iron railing
     ],
-    radii: [3.2, 2.8, 2.4, 1.8]
+    radii: [2.0, 2.0, 3.2, 2.8, 2.4, 1.8]
   },
   {
     name: 'LionArchSouth_to_HighStE',

@@ -549,7 +549,8 @@ export function createWindow({
   frameMat = null,
   hasArchLintel = true,
   hasCurtains = false,
-  hasSill = true
+  hasSill = true,
+  lift = 0 // raise the lower sash by this many metres
 }) {
   const g = new THREE.Group();
   const fMat = frameMat || (style === 'diamond' ? mats.woodDark : mats.whitePaint);
@@ -618,9 +619,29 @@ export function createWindow({
     }
   } else {
     // Semi-transparent reflective glass pane seated cleanly inside the recessed wooden frame
-    const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.10, h - 0.10), glassMat);
-    pane.position.set(0, 0, -0.062);
-    g.add(pane);
+    if (lift > 0) {
+      // Two leaves, the lower raised behind the upper. Each shows its half of the glazing.
+      const leafW = w - 0.10, leafH = (h - 0.10) / 2;
+      for (const lower of [false, true]) {
+        const geo = new THREE.PlaneGeometry(leafW, leafH);
+        const { uv } = geo.attributes;
+        for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * .5 + (lower ? 0 : .5));
+        const y = lower ? lift - leafH / 2 : leafH / 2, z = lower ? -0.084 : -0.058;
+        const leaf = new THREE.Mesh(geo, glassMat);
+        leaf.position.set(0, y, z);
+        g.add(leaf);
+        for (const side of [-1, 1]) {
+          const rail = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(leafW, 0.05, 0.022), fMat));
+          rail.position.set(0, y + side * (leafH - 0.05) / 2, z);
+          const stile = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(0.045, leafH, 0.022), fMat));
+          stile.position.set(side * (leafW - 0.045) / 2, y, z);
+        }
+      }
+    } else {
+      const pane = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.10, h - 0.10), glassMat);
+      pane.position.set(0, 0, -0.062);
+      g.add(pane);
+    }
 
     // Extra vertical wooden mullions for multi-light windows (inset inside frame)
     if (lights > 1) {
@@ -1524,6 +1545,25 @@ export function createIvyCluster(points, mats, radiusBase = 0.32, seed = 11) {
 }
 
 // Wooden Picket Fence
+// Painted board on an iron arm. The wall is at z = 0 and the arm projects along +Z
+// with its top at y = 0, so both faces of the board can be read along the street.
+export function createHangingSign(face, mats, { w = .9, h = 1.05, arm = 1.4 } = {}) {
+  const g = new THREE.Group();
+  const box = (mat, x, y, z, bw, bh, bd) => {
+    const mesh = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat);
+    mesh.position.set(x, y, z);
+    g.add(mesh);
+    return mesh;
+  };
+  const boardY = -.16 - h/2, boardZ = arm - .1 - w/2;
+  box(mats.ironDark, 0, -.2, .02, .12, .7, .04);
+  box(mats.ironDark, 0, -.025, arm/2, .05, .05, arm);
+  box(mats.ironDark, 0, -.225, .2, .035, .035, .56).rotation.x = -Math.PI/4;
+  for (const side of [-1, 1]) box(mats.ironDark, 0, -.1, boardZ + side*(w/2 - .1), .03, .14, .03);
+  box([face, face, mats.woodDark, mats.woodDark, mats.woodDark, mats.woodDark], 0, boardY, boardZ, .05, h, w);
+  return g;
+}
+
 export function createPicketFence(length, height, mats) {
   const g = new THREE.Group();
   const rail1 = new THREE.Mesh(new THREE.BoxGeometry(length, 0.06, 0.05), mats.woodOak);

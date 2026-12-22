@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import { buildCrossKeys, buildWestBakery } from './crossKeys.js';
 import { buildGeorgeDragon } from './georgeDragon.js';
+import { buildBuckinghamArms } from './buckinghamArms.js';
+import { buildDukeStreetHouse } from './dukeStreetHouses.js';
 import { buildKilnYard, createSackMaker, roadster } from './kilnYard.js';
 import {
   createBrickBox,
@@ -16,6 +18,7 @@ import {
   createDownpipe, addIronGutter,
   createIvyCluster,
   createPicketFence,
+  createHangingSign,
   createGasLamp,
   setShadow,
   markDetailNoShadow,
@@ -39,6 +42,8 @@ import {
   CHURCH_END_ALLEY,
   EASTS_YARD,
   ROAD_POLYGONS_PX,
+  DUKE_STREET_JUNCTION,
+  DUKE_STREET_FENCES,
   CHURCH_STREET_EDGE,
   CHURCH_STREET_SOUTH,
   SIDEWALKS,
@@ -9986,7 +9991,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const colors = new Uint8Array(pos.count * 4).fill(255);
     for (let i = 0; i < pos.count; i++) {
       const remaining = highStreetLength - highStreetRun(pos.getX(i), pos.getZ(i));
-      colors[i*4 + 3] = Math.round(255 * THREE.MathUtils.smoothstep(remaining, 0, 35));
+      // Longwick Road and Aylesbury Road run off the map in the same way.
+      const north = THREE.MathUtils.smoothstep(pos.getZ(i), -179, -162);
+      colors[i*4 + 3] = Math.round(255 * north * THREE.MathUtils.smoothstep(remaining, 0, 35));
     }
     mesh.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 4, true));
     // MeshStandardMaterial.clone resets custom shader defines, including
@@ -10651,9 +10658,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
     };
 
     const rawRoadLoop = [
-      [-10.4, -98.0],
       ...(gutterByRibbon.get('DukeStW_North_of_Entrance') || []).slice().reverse(),
-      [-4.8, -48.7], [-2.8, -44.1], // Duke Street West yard entrance mouth between dukeWest[1] and dukeWest[2]
+      [-4.5, -47.5], [-2.8, -44.1], // Duke Street West yard entrance mouth between dukeWest[1] and dukeWest[2]
       ...(gutterByRibbon.get('NW_MarketSq_to_DukeStW') || []).slice().reverse(),
       [-12.5, -8.7], [-22.9, 0.8], [-16.3, 5.9], [-27.3, 16.6],
       ...CHURCH_STREET_EDGE,
@@ -10663,7 +10669,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       ...(gutterByRibbon.get('HighStW_to_SouthSquare_to_TownFarm') || []).slice().reverse(),
       ...(gutterByRibbon.get('LionArchSouth_to_HighStE') || []).slice().reverse(),
       ...(gutterByRibbon.get('DukeStE_to_LionArchNorth') || []).slice().reverse(),
-      [-2.3, -98.0]
+      ...DUKE_STREET_JUNCTION
     ];
     const mainRoadWorldLoop = [rawRoadLoop[0]];
     for (let i = 1; i < rawRoadLoop.length; i++) {
@@ -10694,8 +10700,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
     // Build side-boundary segments of the stitched road loop (skipping the 3 open map-edge end-caps)
     const isMainOpenEndCap = (a, b) => (
+      (a === DUKE_STREET_JUNCTION[6] && b === DUKE_STREET_JUNCTION[7]) || // Back Lane mouth
       (a[0] < -105 && b[0] < -105) ||                             // Church St far west limit
-      (a[1] < -90 && b[1] < -90) ||                               // Duke St far north limit
+      (a[1] < -177 && b[1] < -177) ||                             // Longwick Road & Aylesbury Road far north limits
       (highStreetRun(...a) > highStreetLength - .05 && highStreetRun(...b) > highStreetLength - .05)          // High St far SE limit
     );
     const mainBoundarySegs = [];
@@ -11117,14 +11124,64 @@ export function buildMalthouseAndSquare(mats, colliders) {
   // Duke Street cottages and shops on both sides of the street.
   for (const ds of [...SQUARE_BUILDINGS.dukeWest, ...SQUARE_BUILDINGS.dukeEast]) {
     const polyLocal = ds.polyWorld ? worldPolyToLocal(ds.polyWorld, ds.x, ds.z, ds.rotY) : null;
-    const th = buildTownhouse({
+    const th = ds.front ? buildDukeStreetHouse(ds, mats) : buildTownhouse({
       w: ds.w, d: ds.d, h: ds.h, pitchH: 2.5,
       brickType: 'brickWarm', roofSet: 'clayTile',
       hasAwning: ds.hasAwning, isRender: ds.isRender, polyLocal, mats,
       jackman: ds === SQUARE_BUILDINGS.dukeEast[0]
     });
+    if (ds.sign === 'crown') {
+      const sign = createHangingSign(mats.signCrown, mats);
+      sign.position.set(0, 4.75, ds.d / 2);
+      th.add(sign);
+    }
     seatBuildingOnTerrain(th, ds, { polyLocal, brickType: 'brickWarm' });
     root.add(th);
+  }
+
+  // The Buckingham Arms, detached beyond the houses, and the garden fences facing the junction.
+  {
+    const site = SQUARE_BUILDINGS.buckinghamArms;
+    const pub = buildBuckinghamArms(site, mats);
+    seatBuildingOnTerrain(pub, site, { brickType: 'brickWarm' });
+    root.add(pub);
+  }
+  // Openings on the lane side of the smithy range. Only its outline is recorded.
+  {
+    const { pts } = OSM_MARKET_REAR_POLYS['Back Lane smithy range'];
+    const [ax, az] = pts[0], [bx, bz] = pts[3];
+    const { baseY } = getFootprintGroundInfo(pts);
+    const length = Math.hypot(bx - ax, bz - az);
+    const face = new THREE.Group();
+    face.position.set(bx, baseY, bz);
+    face.rotation.y = Math.atan2(bz - az, ax - bx);
+    for (const t of [.2, .62]) {
+      const doors = createDoor({ w: 2.2, h: 2.15, mats, doorMat: mats.woodDark, isDouble: true, hasStep: false });
+      doors.position.set(length * t, 0, .03);
+      face.add(doors);
+    }
+    for (const t of [.06, .41, .83]) {
+      const light = createWindow({ w: .9, h: .9, style: 'casement', lights: 2, mats, hasArchLintel: false });
+      light.position.set(length * t, 1.55, .03);
+      face.add(light);
+    }
+    root.add(face);
+  }
+  for (const line of DUKE_STREET_FENCES) {
+    for (let i = 1; i < line.length; i++) {
+      const [ax, az] = line[i - 1], [bx, bz] = line[i];
+      const count = Math.ceil(Math.hypot(bx - ax, bz - az) / 3);
+      for (let k = 0; k < count; k++) {
+        const at = t => [ax + (bx - ax) * t, az + (bz - az) * t];
+        const [x0, z0] = at(k / count), [x1, z1] = at((k + 1) / count);
+        const y0 = getTerrainHeight(x0, z0), y1 = getTerrainHeight(x1, z1);
+        const run = Math.hypot(x1 - x0, z1 - z0);
+        const panel = createPicketFence(Math.hypot(run, y1 - y0), 1.05, mats);
+        panel.position.set((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2);
+        panel.rotation.set(0, Math.atan2(z0 - z1, x1 - x0), Math.atan2(y1 - y0, run), 'YXZ');
+        root.add(panel);
+      }
+    }
   }
 
   // 7B. HISTORIC 3-COTTAGE ROW IMMEDIATELY LEFT OF MANAGER'S RESIDENCE ON DUKE STREET EAST (2–6 Duke St)
@@ -11299,8 +11356,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
     { swIdx: 8, along: -0.40, inset: 0.38 },  // Steep-roofed cottage right of Lion Arch — on the LEFT of the building near Lion Arch pier!
     // Jackman, Busby, Lacey & Bloss, Duke Street east. The kerb here is
     // 25 cm beyond the nominal sidewalk, leaving 35 cm to the lamp centre.
-    { swIdx: 17, along: 0, inset: 0.10 },
-    { swIdx: 22, along: -0.38, inset: 0.36 }, // South Market Square NE corner (Princes Fish & Chips) turning into High St
+    { swIdx: 24, along: 0, inset: 0.10 },
+    { swIdx: 32, along: -0.38, inset: 0.36 }, // South Market Square NE corner (Princes Fish & Chips) turning into High St
     { worldPos: [-21.77, 21.36] }             // Town Farm, left end facing the house, near the Whiteleaf boundary
   ];
   for (const spec of pavementLampSpecs) {

@@ -187,10 +187,10 @@ function renderFrame() {
 const mmCanvas = document.getElementById('minimap-canvas');
 const mmCtx = mmCanvas ? mmCanvas.getContext('2d') : null;
 
-// Crop OS map pixel span [85..985] x [-45..446] uniformly into 210x170 canvas (includes cross-Back-Lane N/P/O!)
+// Crop OS map pixel span [85..985] x [-385..446] uniformly into 210x170 canvas (includes cross-Back-Lane N/P/O and the Buckingham Arms!)
 const MM_PX_MIN_X = 85;
 const MM_PX_MAX_X = 985;
-const MM_PX_MIN_Y = -45;
+const MM_PX_MIN_Y = -385;
 const MM_PX_MAX_Y = 446;
 const MM_PX_SPAN_X = MM_PX_MAX_X - MM_PX_MIN_X;
 const MM_PX_SPAN_Y = MM_PX_MAX_Y - MM_PX_MIN_Y;
@@ -300,6 +300,7 @@ function drawMinimap() {
     SQUARE_BUILDINGS.westBakery, SQUARE_BUILDINGS.crossKeys,
     ...SQUARE_BUILDINGS.dukeWest,
     ...SQUARE_BUILDINGS.dukeEast,
+    SQUARE_BUILDINGS.buckinghamArms,
     SQUARE_BUILDINGS.plot451,
     ...SQUARE_BUILDINGS.southAndChurchEnd
   ]) {

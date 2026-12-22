@@ -28,6 +28,19 @@ function rectFrontAnchor(b) {
   };
 }
 
+// One anchor along the fronts of adjoining houses, listed from one end of the row.
+function rowFrontAnchor(row) {
+  const ends = [row[0], row[row.length - 1]].map(rectFrontAnchor);
+  const points = ends.flatMap(a => [a.p0, a.p1]);
+  let best = [points[0], points[1]], span = 0;
+  for (const p of points.slice(0, 2)) for (const q of points.slice(2)) {
+    const length = Math.hypot(q[0] - p[0], q[1] - p[1]);
+    if (length > span) [best, span] = [[p, q], length];
+  }
+  const nx = ends[0].nx + ends[1].nx, nz = ends[0].nz + ends[1].nz, n = Math.hypot(nx, nz);
+  return { p0: best[0], p1: best[1], nx: nx / n, nz: nz / n };
+}
+
 function edgeAnchor(p0, p1, rotY) {
   return {
     p0,
@@ -162,14 +175,15 @@ const lionAnchor = lionBreweryFrontAnchor();
 const adcockAnchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEastCottages);
 const dukeEast0Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[0]);
 const dukeEast1Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[1]);
-const dukeEast2Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[2]);
-const dukeEast3Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[3]);
-const dukeWest5Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[5]);
-const dukeWest4Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[4]);
-const dukeWest3Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[3]);
-const dukeWest2Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[2]);
-const dukeWest1Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[1]);
+// The census gives the order of the households, not which house each one had.
+const dukeEastCottagesAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeEast.slice(2, 6));
+const dukeWestMidAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeWest.slice(3, 7));
+const dukeWestLowerAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeWest.slice(1, 3));
 const dukeWest0Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[0]);
+const crownAnchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[7]);
+const dukeWestNorthAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeWest.slice(8));
+const dukeEastNorthAnchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[6]);
+const buckinghamArmsAnchor = rectFrontAnchor(SQUARE_BUILDINGS.buckinghamArms);
 
 export const MARKET_BUILDINGS = [
   makeBuilding({
@@ -908,7 +922,7 @@ export const MARKET_BUILDINGS = [
     zone: 'DUKE STREET • EAST SIDE',
     title: 'Duke Street Lace & Trade Cottages',
     subtitle: 'Pillow Lace-Makers, Saddler & Shoemaker',
-    anchor: dukeEast2Anchor,
+    anchor: dukeEastCottagesAnchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.3,
@@ -925,7 +939,7 @@ export const MARKET_BUILDINGS = [
     zone: 'DUKE STREET • NORTH EAST',
     title: 'North Duke Street & Gas Works',
     subtitle: 'Approach to Aylesbury Road & Gas Light Co. Offices',
-    anchor: dukeEast3Anchor,
+    anchor: dukeEastNorthAnchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.3,
@@ -939,10 +953,10 @@ export const MARKET_BUILDINGS = [
   makeBuilding({
     id: 'buckingham-arms',
     shortName: 'Buckingham Arms',
-    zone: 'DUKE STREET • NORTH WEST',
+    zone: 'LONGWICK ROAD • AT THE FORK',
     title: 'Buckingham Arms P.H.',
-    subtitle: 'Henry James Rutland • North End of Duke Street',
-    anchor: dukeWest5Anchor,
+    subtitle: 'Henry James Rutland • Now the Tesco Car Park',
+    anchor: buckinghamArmsAnchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
@@ -950,7 +964,14 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 72)', text: 'Henry James Rutland (39), Publican, with wife Kate Elizabeth (36) and young sons Charles Thomas (8) and Stanley (7).' },
       { label: 'Kelly’s 1903 & 1907', text: 'Henry James Rutland, Buckingham Arms P.H., Duke street — listed in both 1903 and 1907.' },
-      { label: 'Heritage Note', text: 'Stood near the Duke Street / Longwick Road entrance; rebuilt in 1937 and later demolished.' },
+      {
+        label: 'Where it stood',
+        text: 'Detached, where Longwick Road and Aylesbury Road divide, and marked P.H. on the 1897 map. In 1929 the police measured it as 71 yards from the Crown and 235 from the Star. It was rebuilt in 1937 and later demolished, and the site is now the Tesco car park.',
+        links: [
+          { text: 'Bucks Herald, 8 Mar 1929', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19290308&page=14&article=279' },
+          { text: 'Closed Pubs', href: 'https://www.closedpubs.co.uk/buckinghamshire/princesrisborough_buckinghamarms.html' }
+        ]
+      },
       {
         label: 'Stanley Rutland',
         text: 'The publican’s son Stanley, 7 in the 1901 census, was killed at Gallipoli on 21 August 1915, aged 21. George Tapping of Market Square, in the same regiment, died the same day.',
@@ -965,33 +986,42 @@ export const MARKET_BUILDINGS = [
     id: 'jacobs-jackman',
     shortName: 'Tapping & Orchard',
     zone: 'DUKE STREET • WEST SIDE',
-    title: 'Tapping’s Butcher & Brewery Hands',
-    subtitle: 'Immediately South of Buckingham Arms',
-    anchor: dukeWest4Anchor,
+    title: 'Tapping’s Butcher, Brewery Hands & Constable’s Lodgings',
+    subtitle: 'First Houses in from the Buckingham Arms',
+    anchor: dukeWestNorthAnchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
     viewDist: 7.0,
     facts: [
-      { label: '1901 Census (Sched. 73–74)', text: 'Immediately south of the Buckingham Arms: hay & straw carter Thomas Foster (33), and butcher Solomon Tapping (60) with cooper lodger Anthony Beasley (57).' },
-      { label: '1901 Census (Sched. 75–76)', text: 'Brewer’s labourer Frederick Orchard (26) & dressmaker wife Amber Matilda, and farm carter James Taylor (59).' }
+      { label: '1901 Census (Sched. 73–74)', text: 'The first houses after the Buckingham Arms: hay & straw carter Thomas Foster (33), and butcher Solomon Tapping (60) with cooper lodger Anthony Beasley (57).' },
+      { label: '1901 Census (Sched. 75–76)', text: 'Brewer’s labourer Frederick Orchard (26) & dressmaker wife Amber Matilda, and farm carter James Taylor (59).' },
+      { label: '1901 Census (Sched. 77–78)', text: 'Jobbing gardener Robert Robbins (44, with railway porter son Robert & 7 younger children); and painter Percy Avery (32), lodging Police Constable Percy Harwood (24).' }
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'duke-west-crown',
-    shortName: 'Mid-Duke St & Crown',
+    shortName: 'The Crown',
     zone: 'DUKE STREET • WEST SIDE',
-    title: 'Mid-Duke Street & The Crown P.H.',
-    subtitle: 'Constable’s Lodgings & Duke Street Beerhouse',
-    anchor: dukeWest3Anchor,
+    title: 'The Crown P.H.',
+    subtitle: 'Duke Street Beerhouse',
+    anchor: crownAnchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
     viewDist: 6.8,
     facts: [
-      { label: '1901 Census (Sched. 77–79)', text: 'Jobbing gardener Robert Robbins (44, with railway porter son Robert & 7 younger children); painter Percy Avery (32) lodging Police Constable Percy Harwood (24); and The Crown P.H. (carpenter William Counter, 31).' },
-      { label: 'Kelly’s 1903 & 1907', text: 'The Crown P.H. on Duke Street was kept by John William Hall (1903) and George Jordan (1907).' }
+      { label: '1901 Census (Sched. 79)', text: 'The Crown P.H., kept by carpenter William Counter (31).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'The Crown P.H. on Duke Street was kept by John William Hall (1903) and George Jordan (1907).' },
+      {
+        label: 'Which house?',
+        text: 'Placed here by the 1901 census order and by distances given to the magistrates in 1929: 164 yards from the Star and 71 from the Buckingham Arms. Old photographs show its hanging sign, but not the design.',
+        links: [
+          { text: 'Bucks Herald, 8 Mar 1929', href: 'https://www.findmypast.co.uk/image-viewer?issue=BL%2F0000270%2F19290308&page=14&article=279' },
+          { text: 'SWOP BFP06553', href: 'https://swop.org.uk/bfp06553/' }
+        ]
+      }
     ],
     source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
@@ -1001,7 +1031,7 @@ export const MARKET_BUILDINGS = [
     zone: 'DUKE STREET • WEST SIDE',
     title: 'James Jacobs — Blacksmith',
     subtitle: 'Smithy & Carpenters’ Row South of The Crown',
-    anchor: dukeWest2Anchor,
+    anchor: dukeWestMidAnchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,
@@ -1025,7 +1055,7 @@ export const MARKET_BUILDINGS = [
     zone: 'DUKE STREET • WEST SIDE',
     title: 'Barber’s & Laundress’s Cottages',
     subtitle: 'Giles Rogers (Hairdresser), Laundress & Pupil Teacher',
-    anchor: dukeWest1Anchor,
+    anchor: dukeWestLowerAnchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
     targetH: 3.4,

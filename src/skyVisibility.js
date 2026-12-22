@@ -2,9 +2,9 @@ import * as THREE from 'three';
 
 // Half-metre cells, X fastest, then Z, then height. Shared with tools/bake-sky.html.
 export const SKY_GRID = {
-  origin: new THREE.Vector3(-96, -4, -96),
-  size: new THREE.Vector3(224, 24, 160),
-  width: 448, depth: 320, height: 48
+  origin: new THREE.Vector3(-96, -4, -176),
+  size: new THREE.Vector3(224, 24, 240),
+  width: 448, depth: 480, height: 48
 };
 
 export async function loadSkyVisibility(renderer, signal) {

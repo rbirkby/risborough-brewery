@@ -467,8 +467,8 @@
         radhuniWestRear: 'Old Library Rear West Wing',
         radhuniEastRear: 'Old Library Rear East Wing',
         dukeEastRear0: 'Jackman, Busby, Lacey & Bloss Rear Wing',
-        dukeWestRear2: 'Jacobs’ Smithy Rear Wing',
-        dukeWestRear3: 'Mid-Duke Street & Crown Rear Wing',
+        dukeWestRear2: 'Duke Street West Rear Wing',
+        dukeWestRear3: 'Mid-Duke Street Rear Wing',
         cesRearMid: 'Church St South Rear Mid Wing',
         cesRearSouth: 'Church St South Rear Wing',
         townFarmRear: 'Town Farm Rear Wing',
@@ -496,10 +496,18 @@
         TownFarm: 'Town Farm',
         '544': 'Belmont House (1 Market Square)',
         '555': 'High St West Terrace (555)',
-        'CE-S': 'Cromwell House',
-        'CE-S-West': 'The Star & South Cottages'
+        'CE-S': 'Cromwell House'
       };
       for (const s of SQUARE_BUILDINGS.southAndChurchEnd) {
+        if (s.label === 'CE-S-West') {
+          // One range in the model: The Star is west of the carriageway (its west jamb is at local x = 2.05).
+          // The Star comes first so its label wins when the two are close together.
+          const part = (x0, x1) => [[x0, -s.d / 2], [x1, -s.d / 2], [x1, s.d / 2], [x0, s.d / 2]]
+            .map(([lx, lz]) => localToWorld(s.x, s.z, s.rotY, lx, lz));
+          town.push({ name: 'The Star Inn', category: 'town', pts: part(2.05, s.w / 2) },
+            { name: 'South Cottages & Carriageway', category: 'town', pts: part(-s.w / 2, 2.05) });
+          continue;
+        }
         town.push({
           name: southLabels[s.label] || s.label || 'South Square',
           category: 'town',
@@ -523,14 +531,23 @@
         const pts = h.polyWorld || rectPoly(h.x, h.z, h.rotY, h.w, h.d);
         town.push({ name: highStEastLabels[h.label] || `High St East (${h.label})`, category: 'town', pts });
       }
-      function addStreetRow(row, labels) {
-        row.forEach((b,i) => town.push({ name: labels[i], label: labels[i], category: 'town',
-          pts: b.polyWorld || rectPoly(b.x,b.z,b.rotY,b.w,b.d) }));
+      // Label a group once, on its middle building. The census gives the order of
+      // the households but not which house in the group each one had.
+      function addStreetRow(row, groups) {
+        let i = 0;
+        for (const [name, count] of groups) {
+          for (let k = 0; k < count; k++) {
+            const b = row[i++];
+            town.push({ name, label: k === count >> 1 ? name : '', category: 'town',
+              pts: b.polyWorld || rectPoly(b.x,b.z,b.rotY,b.w,b.d) });
+          }
+        }
       }
-      addStreetRow(SQUARE_BUILDINGS.dukeWest, ['H. Nottingham','Giles Rogers & Cottages',
-        'Jacobs’ Smithy','Mid-Duke St & Crown','Tapping & Orchard','Buckingham Arms']);
-      addStreetRow(SQUARE_BUILDINGS.dukeEast, ['Jackman, Busby, Lacey & Bloss','Lacey & Syred',
-        'Duke St East Cottages','North Duke St & Gas Co.']);
+      addStreetRow(SQUARE_BUILDINGS.dukeWest, [['H. Nottingham',1],['Giles Rogers & Cottages',2],
+        ['Jacobs’ Smithy',4],['The Crown',1],['Tapping & Orchard',5]]);
+      addStreetRow([SQUARE_BUILDINGS.buckinghamArms], [['Buckingham Arms',1]]);
+      addStreetRow(SQUARE_BUILDINGS.dukeEast, [['Jackman, Busby, Lacey & Bloss',1],['Lacey & Syred',1],
+        ['Duke St East Cottages',4],['North Duke St & Gas Co.',1]]);
       if (SQUARE_BUILDINGS.dukeEastCottages) {
         const b = SQUARE_BUILDINGS.dukeEastCottages;
         town.push({ name: 'Samuel Adcock’s Shop & House', category: 'town', pts: b.polyWorld });
@@ -692,7 +709,13 @@
     const model3D = build3DFootprints();
     let osmData = { meta: {}, buildings: [], highways: [] };
 
-    // 1897 OS 25-inch Map background image registered via os1897ToWorld (1238x702 parent crop -> 1024x580 asset)
+    // 1897 OS 25-inch Map background image (1496x1512). Pixels are first placed on the smaller 1238x702 crop
+    // that os1897ToWorld was fitted to, so the footprints traced from that crop stay registered. The similarity
+    // comes from 1,745 points matched between the two scans (mean error 0.24 crop px, about 4 cm).
+    const os1897SheetToCrop = (u, v) => [
+      -276.204 + 1.286914 * u - 0.007849 * v,
+      -572.671 + 0.007849 * u + 1.286914 * v
+    ];
     const os1897Img = new Image();
     let os1897Ready = false;
     os1897Img.onload = () => { os1897Ready = true; render(); };
@@ -840,15 +863,14 @@
       if (ui.showOs1897 && os1897Ready && !ui.diffMode) {
         ctx.save();
         ctx.globalAlpha = ui.op1897;
-        // Project the same three crop corners used by the footprint survey.
+        const { naturalWidth: w, naturalHeight: h } = os1897Img;
         const project = (u, v) => {
-          const { x, z } = os1897ToWorld(u, v);
+          const { x, z } = os1897ToWorld(...os1897SheetToCrop(u, v));
           return worldToScreen(x, z);
         };
         const [ox, oy] = project(0, 0);
-        const [rx, ry] = project(1238, 0);
-        const [bx, by] = project(0, 702);
-        const { naturalWidth: w, naturalHeight: h } = os1897Img;
+        const [rx, ry] = project(w, 0);
+        const [bx, by] = project(0, h);
         ctx.transform((rx - ox) / w, (ry - oy) / w, (bx - ox) / h, (by - oy) / h, ox, oy);
         ctx.drawImage(os1897Img, 0, 0);
         ctx.restore();
@@ -1124,7 +1146,8 @@
           'Cromwell House': 'Cromwell House',
           'Corner Cottage': 'Corner Cottage',
           'The Rising Sun': 'Rising Sun',
-          'The Star & South Cottages': 'Star & South Cottages',
+          'The Star Inn': 'Star Inn',
+          'South Cottages & Carriageway': 'South Cottages',
           'High St West Terrace (555)': 'High St West',
           'Town Farm': 'Town Farm',
           'Friars Cottage (Plot 440)': 'Friars Cottage',
@@ -1144,7 +1167,7 @@
           'Church End Gable Cottage': view.scale >= 9 ? 'Gable Cottage' : view.scale >= 6 ? 'Gable' : null
         };
         for (const b of active3dPolys) {
-          const lbl = b.label || shortNames[b.name];
+          const lbl = b.label ?? shortNames[b.name];
           if (lbl) {
             drawLabel(lbl, b.center[0], b.center[1], '#fff', b.category === 'brewery' ? 'rgba(146, 64, 14, 0.85)' : 'rgba(153, 27, 27, 0.85)');
           }
@@ -1333,7 +1356,7 @@
       'btn-full':    { cx: (left+right)/2, cz: (north+south)/2, scale: 7,
                        width: right-left+18, height: south-north+12 },
       'btn-high':    { cx: 43, cz: 34, scale: 13, width: 68, height: 74 },
-      'btn-duke':    { cx: 5, cz: -48, scale: 14, width: 48, height: 83 },
+      'btn-duke':    { cx: 2, cz: -92, scale: 7, width: 64, height: 158 },
       'btn-brewery': { cx: 64,  cz: -26, scale: 6.4 },
       'btn-church':  { cx: -46, cz: 10,  scale: 6.8 }
     };

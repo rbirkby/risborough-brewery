@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './terrainData.js';
-import { GARDEN_POLYGONS_PX, mapToWorld, clearHighStreet } from './mapLayout.js';
+import { GARDEN_POLYGONS_PX, mapToWorld, clearHighStreet, clearDukeStreet } from './mapLayout.js';
 import { getSharedLeafClusterGeo } from './malthouseAndSquare.js';
 
 // Interpretive background planting. The surveyed town, roads and colliders
@@ -15,7 +15,7 @@ export function addLandscape(scene, mats) {
   function grove(x, z, count, spread, height) {
     for (let i = 0; i < count; i++) {
       const angle = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
-      const [tx,tz] = clearHighStreet(x + r * Math.cos(angle), z + r * Math.sin(angle));
+      const [tx,tz] = clearDukeStreet(...clearHighStreet(x + r * Math.cos(angle), z + r * Math.sin(angle)));
       trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h: height * (.59 + .5 * rand()) });
     }
   }
@@ -36,6 +36,15 @@ export function addLandscape(scene, mats) {
     const y = pts.reduce((s, p) => s + p[1], 0) / pts.length;
     const centre = mapToWorld(x, y);
     grove(centre.x, centre.z, 3, 2.7, 7.8);
+  }
+  // Between the two roads beyond the Buckingham Arms, and closing the view along each.
+  for (const [x, z, count, spread, height] of [[8, -167, 5, 5, 12], [12, -184, 6, 8, 15], [-32, -172, 6, 6, 14],
+    [-62, -186, 10, 12, 15], [-94, -170, 10, 12, 16], [62, -186, 10, 12, 15], [92, -168, 10, 12, 16]]) {
+    for (let i = 0; i < count; i++) {
+      const angle = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
+      const tx = x + r * Math.cos(angle), tz = z + r * Math.sin(angle);
+      trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h: height * (.59 + .5 * rand()) });
+    }
   }
 
   const card = document.createElement('canvas');

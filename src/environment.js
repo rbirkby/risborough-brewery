@@ -208,7 +208,7 @@ export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPo
     sunLight.shadow.mapSize.set(shadowMapSize, shadowMapSize);
     sunLight.shadow.camera.near = 5;
     sunLight.shadow.camera.far = 380;
-    sunLight.shadow.camera.left = -126;
+    sunLight.shadow.camera.left = -152; // reaches the Buckingham Arms
     sunLight.shadow.camera.right = 126;
     sunLight.shadow.camera.top = 100;
     sunLight.shadow.camera.bottom = -100;
