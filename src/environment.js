@@ -85,6 +85,12 @@ function createSmokeTexture() {
   return tex;
 }
 
+// Three r188 also reflects the hemisphere light in every physical material. The
+// sky panorama already supplies those reflections, so counting both greys the
+// foliage and paving. Keep the hemisphere light to diffuse bounce only.
+THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
+  /vec3 radiance = getIndirectLightRadiance\([^;]*;/, 'vec3 radiance = vec3( 0.0 );');
+
 export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPos, quality) {
   const shadowMapSize = quality.shadowMapSize || 2048;
   const enableShadows = quality.shadows !== false;

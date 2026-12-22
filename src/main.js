@@ -55,7 +55,7 @@ const renderer = new THREE.WebGLRenderer({
 renderer.setPixelRatio(pixelRatio(quality, window.innerWidth, window.innerHeight));
 renderer.setSize(window.innerWidth, window.innerHeight);
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = THREE.PCFShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.04;
 
@@ -736,7 +736,8 @@ window.__lionBrewery = {
 };
 
 // Main Cinematic Render Loop
-const clock = new THREE.Clock();
+const timer = new THREE.Timer();
+timer.connect(document); // time spent in a hidden tab does not count
 let elapsed = 0;
 const idleDelayMs = 2000;
 const idleFrameMs = 1000 / 5;
@@ -750,15 +751,13 @@ function wakeRenderer() {
 for (const event of ['pointerdown', 'pointermove', 'wheel', 'keydown', 'click', 'change', 'resize']) {
   window.addEventListener(event, wakeRenderer, { capture: true, passive: true });
 }
-document.addEventListener('visibilitychange', () => {
-  clock.start();
-  wakeRenderer();
-});
+document.addEventListener('visibilitychange', wakeRenderer);
 
 function animate(now) {
   requestAnimationFrame(animate);
   if (document.hidden) return;
-  const dt = Math.min(0.05, clock.getDelta());
+  timer.update();
+  const dt = Math.min(0.05, timer.getDelta());
   elapsed += dt;
 
   controller.update(dt);

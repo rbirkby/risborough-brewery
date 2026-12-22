@@ -10,7 +10,7 @@ Serve this directory over HTTP. No build step is needed.
 python3 -m http.server 8000 --bind 127.0.0.1
 ```
 
-Open [Market Square](http://127.0.0.1:8000/) or [the Grand Tour in golden light](http://127.0.0.1:8000/?view=grandtour&atmo=golden&weather=wet). The viewer uses WebGL 2, ES modules and an import map for Three.js r170. Three.js and the Basis texture decoder load from jsDelivr. All photographs, material maps and baked lighting are served from `assets/`.
+Open [Market Square](http://127.0.0.1:8000/) or [the Grand Tour in golden light](http://127.0.0.1:8000/?view=grandtour&atmo=golden&weather=wet). The viewer uses WebGL 2, ES modules and an import map for Three.js r188. Three.js and the Basis texture decoder load from jsDelivr. All photographs, material maps and baked lighting are served from `assets/`.
 
 ## Explore
 

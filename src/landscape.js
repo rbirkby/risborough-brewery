@@ -12,11 +12,12 @@ export function addLandscape(scene, mats) {
     return seed / 4294967296;
   };
   const trees = [];
-  function grove(x, z, count, spread, height) {
+  function grove(x, z, count, spread, height, cleared = false) {
     for (let i = 0; i < count; i++) {
       const angle = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
       const [tx,tz] = clearRearBuildings(...clearDukeStreet(...clearHighStreet(x + r * Math.cos(angle), z + r * Math.sin(angle))));
-      trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h: height * (.59 + .5 * rand()) });
+      const h = height * (.59 + .5 * rand());
+      if (!cleared) trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h });
     }
   }
 
@@ -26,9 +27,11 @@ export function addLandscape(scene, mats) {
     const setback = Math.cos(a) > 0 && Math.sin(a) < 0 ? 1.09 : 1;
     grove(setback * 157 * Math.cos(a), setback * 130 * Math.sin(a), 10, 14, 17);
   }
-  for (const [x, z] of [[-23,-80], [21,-84], [61,-81], [-67,-50], [-98,-22],
-    [-108,5], [-52,53], [-14,63], [65,54], [103,13], [131,-31], [139,-69], [88,49]]) {
-    grove(x, z, 6, 8, 14);
+  // The yard behind the Cross Keys is open. Its two groves still draw from the
+  // seed, so every other tree keeps its place.
+  for (const [x, z, cleared] of [[-23,-80], [21,-84], [61,-81], [-67,-50], [-98,-22],
+    [-108,5], [-52,53], [-14,63], [65,54,true], [103,13], [131,-31], [139,-69], [88,49,true]]) {
+    grove(x, z, 6, 8, 14, cleared);
   }
   for (const plot of GARDEN_POLYGONS_PX) {
     const pts = plot.pts;

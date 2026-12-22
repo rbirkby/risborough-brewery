@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { optionalAsset } from './assets.js';
-import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
+import { HDRLoader } from 'three/addons/loaders/HDRLoader.js';
 
 // The three panoramas share the same sun azimuth, ~36 degrees south of east.
 // Use the same rotation for the visible sky and Three's prefiltered reflections.
@@ -15,7 +15,7 @@ export function loadSky(mode) {
   if (!cache.has(mode)) {
     const url = new URL(`../assets/sky/${skies[mode].file}.hdr`, import.meta.url);
     const promise = optionalAsset('Sky panorama', async () => {
-      const texture = await new RGBELoader().loadAsync(url.href);
+      const texture = await new HDRLoader().loadAsync(url.href);
       texture.mapping = THREE.EquirectangularReflectionMapping;
       texture.wrapS = THREE.RepeatWrapping;
       return texture;

@@ -37,7 +37,7 @@ const effectsShader = /* glsl */`
   ${screen}
   ${noiseShader}
   uniform vec3 sunDirection, sunColour, reflectedSky;
-  uniform highp sampler2D sunDepth;
+  uniform highp sampler2DShadow sunDepth;
   uniform mat4 shadowMatrix;
   uniform float diffusion;
 
@@ -48,8 +48,7 @@ const effectsShader = /* glsl */`
     vec3 uv = start + jitter * stepUV;
     float amount = 0.;
     for (int i = 0; i < AIR_STEPS; ++i) {
-      float z = unpackRGBAToDepth(texture2D(sunDepth, uv.xy));
-      amount += step(uv.z, z);
+      amount += texture(sunDepth, uv);
       uv += stepUV;
     }
     return amount / float(AIR_STEPS) * (1. - exp(-distanceInAir * .017));
@@ -205,7 +204,7 @@ export function createPhotography(renderer, camera, env, quality) {
     const projection = camera.projectionMatrix.elements;
     uniforms.lens.value.set(2 / projection[0], 2 / projection[5]);
     uniforms.clip.value.set(camera.near, camera.far);
-    uniforms.sunDepth.value = env.sunLight.shadow.map?.texture;
+    uniforms.sunDepth.value = env.sunLight.shadow.map?.depthTexture;
     uniforms.sunColour.value.copy(env.sunLight.color).multiplyScalar(env.sunLight.intensity / 3.4);
     uniforms.reflectedSky.value.copy(scene.fog.color).multiplyScalar(.57);
     uniforms.diffusion.value = env.diffusion;
