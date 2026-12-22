@@ -146,7 +146,7 @@ export const VIEWPOINTS = [
   {
     id: 'grandtour',
     name: 'Grand Tour',
-    subtitle: 'Aerial overview → Market House & W. M. Harris → Lion Brewery → Stable Yard → Return & repeat',
+    subtitle: 'Aerial overview → Market House & Adcock’s → Lion Brewery & Stable Yard → High St (George & Dragon & Cross Keys) → Church St → Repeat',
     mode: 'tour',
     fov: 55
   }
@@ -269,17 +269,24 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     STABLE_CENTER_POS
   ];
 
-  // ONE unified C2-continuous outbound path: Aerial -> Descent -> Market House (W. M. Harris side) -> Lion Arch -> Brewery Yard -> Back Lane -> Stable Yard!
+  // ONE unified C2-continuous outbound path: Aerial -> Descent -> Market House (W. M. Harris / Post Office) ->
+  // Duke Street (Samuel Adcock's shopfront) -> Lion Arch -> Brewery Yard -> Back Lane -> Stable Yard!
   const outboundPosPts = [
     AERIAL_POS,                               // 0: Aerial overview
     new THREE.Vector3(-2.0, 44.0, 28.0),      // 1: Mid descent
     new THREE.Vector3(-10.5, 13.0, 14.0),     // 2: Low descent into Market Square
     MS_START_POS,                             // 3: Ground arrival SW of Market House
     new THREE.Vector3(-11.8, 1.75, -1.0),     // 4: Between Market House & Stratfords
-    new THREE.Vector3(-9.8, 1.75, -5.3),     // 5: Passing W. M. Harris entrance & horse trap
-    new THREE.Vector3(-5.9, 1.75, -9.8),     // 6: Passing Princes Risborough Post Office
+    new THREE.Vector3(-9.8, 1.75, -5.3),      // 5: Passing W. M. Harris entrance & horse trap
+    new THREE.Vector3(-5.9, 1.75, -9.8),      // 6: Passing Princes Risborough Post Office
     new THREE.Vector3(1.5, 1.75, -11.6),      // 7: Rounding NE side of Market House
-    ...yardPassage
+    new THREE.Vector3(5.8, 1.75, -17.5),      // 8: Entering mouth of Duke Street toward Adcock's
+    new THREE.Vector3(5.9, 1.75, -23.5),      // 9: Opposite Samuel Adcock's shopfront & striped awning
+    new THREE.Vector3(6.8, 1.75, -26.8),      // 10: Gentle sweep past Adcock's north bay
+    new THREE.Vector3(8.2, 1.75, -22.8),      // 11: Curving smoothly back down Duke Street past Adcock's
+    new THREE.Vector3(8.5, 1.75, -15.8),      // 12: Gliding past the Manager's Residence
+    new THREE.Vector3(9.0, 1.75, -9.0),       // 13: Sweeping smoothly onto Lion Arch
+    ...yardPassage                            // 14..27: Lion Arch -> Brewery Yard -> Back Lane -> Stable Yard
   ];
   const outboundLookPts = [
     AERIAL_LOOK,
@@ -289,7 +296,13 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     new THREE.Vector3(-13.8, 2.0, -7.8),      // W. M. Harris entrance & horse trap
     new THREE.Vector3(-12.6, 2.2, -9.2),      // Post Office bow window & doorway sign
     new THREE.Vector3(-3.0, 3.0, -14.5),      // Commercial Hotel & Duke St corner
-    new THREE.Vector3(11.5, 3.4, -13.0),      // Sweeping toward Lion Arch
+    new THREE.Vector3(8.5, 3.0, -21.5),       // Sweeping into Duke Street toward Adcock's
+    new THREE.Vector3(11.8, 2.8, -24.0),      // Adcock's frontage & part-open striped awning
+    new THREE.Vector3(11.9, 2.7, -25.4),      // Directly admiring Samuel Adcock's bays & awning
+    new THREE.Vector3(11.9, 2.7, -25.6),      // Holding Adcock's frontage while rounding the loop
+    new THREE.Vector3(12.2, 2.9, -20.5),      // Glancing back across Adcock's & Manager's House
+    new THREE.Vector3(14.2, 3.2, -10.5),      // Manager's Residence & Lion Brewery facade
+    LION_APPROACH_LOOK,                       // Sweeping onto Lion Arch
     LION_APPROACH_LOOK,
     vArch(12.0, 2.5, 0.0),
     vYard(20.0, 2.5, -0.2),
@@ -307,28 +320,46 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
   ];
 
   const uGroundStart = waypointFraction(outboundPosPts, 3);
-  const uLionStart = waypointFraction(outboundPosPts, 8);
-  const uStableGateTrigger = waypointFraction(outboundPosPts, 16);
+  const uAdcockStart = waypointFraction(outboundPosPts, 8);
+  const uAdcockEnd = waypointFraction(outboundPosPts, 11);
+  const uLionStart = waypointFraction(outboundPosPts, 13);
+  const uStableGateTrigger = waypointFraction(outboundPosPts, 22);
 
   const outboundWarp = buildSmoothWarp((u) => {
-    // Gentle ease-in out of Aerial View, brisk smooth aerial descent, calm ground walking pace, soft ease-out into Stable Yard!
+    // Gentle ease-in out of Aerial View, brisk smooth aerial descent, calm ground walking pace
+    // with an unhurried glance past Adcock's, then soft ease-out into Stable Yard!
     const startRamp = 0.25 + 0.75 * smoothstep(0.0, 0.06, u);
     const aerialBoost = 1.0 + 1.85 * (1.0 - smoothstep(uGroundStart * 0.55, uGroundStart * 1.08, u));
+    const adcockGlide = 1.0 - 0.22 * smoothstep(uAdcockStart - 0.02, uAdcockStart + 0.02, u) * (1.0 - smoothstep(uAdcockEnd - 0.01, uAdcockEnd + 0.03, u));
     const endRamp = 0.22 + 0.78 * (1.0 - smoothstep(0.92, 1.0, u));
-    return startRamp * aerialBoost * endRamp;
+    return startRamp * aerialBoost * adcockGlide * endRamp;
   });
 
   // ONE unified C2-continuous return path: Stable Yard -> Stable Gates -> Back Lane -> Brewery Yard ->
-  // Lion Arch -> Market Square -> Sweeping look down Church Street (Old Vicarage climbers on the right!) -> Smooth Aerial Rise!
+  // Lion Arch -> High Street SE (The George & Dragon, Owen West's Bakery & The Cross Keys Hotel) ->
+  // High Street NW -> Market Square -> Church Street Vista (Old Vicarage climbers) -> Smooth Aerial Rise!
   const returnPosPts = [
-    ...yardPassage.slice().reverse(),
-    new THREE.Vector3(8.4, 1.80, 3.8),        // 14: Sweeping cleanly past Market House's SE side
-    new THREE.Vector3(2.2, 1.85, 11.4),       // 15: Entering south side of Market Square
-    new THREE.Vector3(-5.8, 1.88, 14.2),      // 16: Framing Church Street with The Old Vicarage climbers on the right!
-    new THREE.Vector3(-11.6, 1.95, 15.0),     // 17: Lingering look straight down Church Street before rising
-    new THREE.Vector3(-6.0, 17.5, 20.5),      // 18: Smooth curved climb cleanly clear of South Square roofs
-    new THREE.Vector3(4.5, 48.0, 38.0),       // 19: Mid aerial rise
-    AERIAL_POS                                // 20: Aerial overview
+    ...yardPassage.slice().reverse(),         // 0..13: Exiting Stable Yard -> Brewery Yard -> Lion Arch
+    new THREE.Vector3(12.2, 1.80, 4.4),       // 14: Sweeping cleanly past Market House's SE side toward High St
+    new THREE.Vector3(17.6, 1.80, 17.6),      // 15: Entering High Street past Dr. Watson's & T. Jones
+    new THREE.Vector3(25.8, 1.82, 29.6),      // 16: Approaching The George & Dragon
+    new THREE.Vector3(34.6, 1.82, 40.4),      // 17: Across from The George & Dragon coaching inn & hanging sign
+    new THREE.Vector3(40.8, 1.82, 47.4),      // 18: Passing The George & Dragon's projecting shops
+    new THREE.Vector3(44.6, 1.82, 51.6),      // 19: Opposite Owen West's Bakery & V-shaped Hovis sign
+    new THREE.Vector3(53.1, 1.85, 59.5),      // 20: Opposite The Cross Keys Hotel frontage & hanging sign
+    new THREE.Vector3(59.1, 1.85, 64.6),      // 21: Passing Cross Keys' right wing & corner drainpipe
+    new THREE.Vector3(62.8, 1.85, 66.8),      // 22: Sweeping turnaround across curved open High St carriageway
+    new THREE.Vector3(62.4, 1.85, 64.0),      // 23: Turning back NW toward Cross Keys & High Street vista
+    new THREE.Vector3(54.4, 1.85, 58.2),      // 24: Returning NW past Cross Keys & Owen West's Bakery
+    new THREE.Vector3(37.4, 1.82, 38.6),      // 25: Gliding back up High Street past The George & Dragon
+    new THREE.Vector3(20.2, 1.82, 18.6),      // 26: Re-entering Market Square from High Street
+    new THREE.Vector3(10.2, 1.82, 10.8),      // 27: Sweeping across South Market Square
+    new THREE.Vector3(2.2, 1.85, 11.4),       // 28: Entering south side of Market Square
+    new THREE.Vector3(-5.8, 1.88, 14.2),      // 29: Framing Church Street with The Old Vicarage climbers on the right!
+    new THREE.Vector3(-11.6, 1.95, 15.0),     // 30: Lingering look straight down Church Street before rising
+    new THREE.Vector3(-6.0, 17.5, 20.5),      // 31: Smooth curved climb cleanly clear of South Square roofs
+    new THREE.Vector3(4.5, 48.0, 38.0),       // 32: Mid aerial rise
+    AERIAL_POS                                // 33: Aerial overview
   ];
   const returnLookPts = [
     STABLE_EXIT_LOOK,
@@ -343,35 +374,54 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     vArch(4.0, 2.6, 0.0),
     vArch(0.0, 2.6, 0.0),
     vArch(-6.0, 2.8, 0.0),
-    new THREE.Vector3(1.0, 3.2, -2.0),
-    new THREE.Vector3(-5.5, 3.4, 2.0),
-    new THREE.Vector3(-18.0, 3.4, 9.5),       // Sweeping onto The Old Vicarage (climbers) & Church St
-    new THREE.Vector3(-34.0, 3.4, 18.5),      // Looking down Church Street with Old Vicarage climbers on the right!
-    new THREE.Vector3(-54.0, 3.5, 27.5),      // Full Church Street vista (climbers on right, Church End ahead!)
-    new THREE.Vector3(-56.0, 3.6, 28.5),      // Holding the Church Street vista gently as climb begins
+    new THREE.Vector3(6.0, 3.2, 2.5),         // Exiting Lion Arch into Market Square
+    new THREE.Vector3(16.0, 3.4, 9.0),        // Turning SE toward High Street
+    new THREE.Vector3(23.0, 3.4, 15.0),       // Looking down High Street East
+    new THREE.Vector3(31.0, 3.5, 25.0),       // Dr. Watson's, T. Jones & George & Dragon ahead
+    new THREE.Vector3(41.2, 3.5, 33.8),       // Framing The George & Dragon & hanging sign
+    new THREE.Vector3(42.5, 3.4, 34.8),       // Admiring The George & Dragon coaching inn facade
+    new THREE.Vector3(48.5, 3.3, 42.8),       // Sweeping across George & Dragon shops toward West's Bakery
+    new THREE.Vector3(51.2, 3.8, 45.9),       // Admiring Owen West's Bakery & V-shaped gilt Hovis sign
+    new THREE.Vector3(59.1, 3.6, 54.0),       // Framing The Cross Keys Hotel frontage, ivy & hanging sign
+    new THREE.Vector3(61.5, 3.7, 56.0),       // Cross Keys right wing, half-hip roof & corner drainpipe
+    new THREE.Vector3(59.5, 3.8, 54.5),       // Sweeping back across Cross Keys during turnaround
+    new THREE.Vector3(51.5, 3.7, 46.5),       // Looking back NW toward West's Bakery & High Street
+    new THREE.Vector3(43.0, 3.6, 37.0),       // Returning NW past Cross Keys, Hovis sign & George & Dragon
+    new THREE.Vector3(22.0, 3.8, 20.0),       // Classic Edwardian High Street vista up toward Market Square
+    new THREE.Vector3(4.0, 3.6, 8.0),         // Market House coming back into view
+    new THREE.Vector3(-6.0, 3.4, 8.5),        // Sweeping across South Market Square
+    new THREE.Vector3(-20.0, 3.4, 13.0),      // Sweeping onto The Old Vicarage (climbers) & Church St
+    new THREE.Vector3(-46.0, 3.5, 24.5),      // Looking down Church Street with Old Vicarage climbers on the right!
+    new THREE.Vector3(-56.0, 3.6, 28.5),      // Full Church Street vista held gently as climb begins
     new THREE.Vector3(-14.0, 4.5, 10.0),
     new THREE.Vector3(8.0, 3.0, -5.0),
     AERIAL_LOOK
   ];
 
   const uReturnCloseGates = waypointFraction(returnPosPts, 5);
-  const uReturnChurchStVista = waypointFraction(returnPosPts, 15);
-  const uReturnRiseStart = waypointFraction(returnPosPts, 17);
+  const uReturnHighSt = waypointFraction(returnPosPts, 15);
+  const uReturnCrossKeys = waypointFraction(returnPosPts, 19);
+  const uReturnHighStBack = waypointFraction(returnPosPts, 23);
+  const uReturnChurchStVista = waypointFraction(returnPosPts, 28);
+  const uReturnRiseStart = waypointFraction(returnPosPts, 30);
 
   const returnWarp = buildSmoothWarp((u) => {
     const startRamp = 0.22 + 0.78 * smoothstep(0.0, 0.06, u);
+    // Slightly unhurried pace past The George & Dragon, West's Bakery & Cross Keys Hotel
+    const highStGlide = 1.0 - 0.18 * smoothstep(uReturnHighSt - 0.02, uReturnHighSt + 0.02, u) * (1.0 - smoothstep(uReturnHighStBack - 0.01, uReturnHighStBack + 0.03, u));
     // Slight unhurried slow-down while gazing down Church Street before smoothly accelerating up into the Aerial View!
     const churchStPause = 1.0 - 0.35 * smoothstep(uReturnChurchStVista - 0.04, uReturnChurchStVista + 0.03, u) * (1.0 - smoothstep(uReturnRiseStart - 0.01, uReturnRiseStart + 0.05, u));
     const aerialBoost = 1.0 + 1.85 * smoothstep(uReturnRiseStart, Math.min(0.96, uReturnRiseStart + 0.14), u);
     const endRamp = 0.22 + 0.78 * (1.0 - smoothstep(0.92, 1.0, u));
-    return startRamp * churchStPause * aerialBoost * endRamp;
+    return startRamp * highStGlide * churchStPause * aerialBoost * endRamp;
   });
 
   const TOUR_STAGES = [
     {
       name: 'outbound',
-      duration: 44.0,
+      duration: 52.0,
       warp: outboundWarp,
+      syncLook: true,
       caption: 'Grand Tour — Descending into Market Square toward the Market House & W. M. Harris',
       posCurve: makeCurve(outboundPosPts),
       lookCurve: makeCurve(outboundLookPts)
@@ -397,8 +447,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
     },
     {
       name: 'returnJourney',
-      duration: 36.0,
+      duration: 64.0,
       warp: returnWarp,
+      syncLook: true,
       caption: 'Grand Tour — Returning through the Brewery Yard back into Market Square',
       posCurve: makeCurve(returnPosPts),
       lookCurve: makeCurve(returnLookPts)
@@ -862,7 +913,9 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
           setCaption('Grand Tour — Opening Stable Yard gates & entering Lot Two');
         } else if (u >= uLionStart && !tourState.openedStableGatesThisLoop) {
           setCaption('Grand Tour — Entering Lion Brewery Yard & heading toward the Stable Yard');
-        } else if (u >= uGroundStart && u < uLionStart) {
+        } else if (u >= uAdcockStart && u < uLionStart) {
+          setCaption('Grand Tour — Passing Samuel Adcock’s shopfront in Duke Street');
+        } else if (u >= uGroundStart && u < uAdcockStart) {
           setCaption('Grand Tour — Walking past W. M. Harris, the Post Office & around the Market House');
         }
       } else if (stage.name === 'returnJourney') {
@@ -874,12 +927,22 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
           setCaption('Grand Tour — Rising back to the Aerial Overview of Princes Risborough');
         } else if (u >= uReturnChurchStVista) {
           setCaption('Grand Tour — Looking down Church Street past The Old Vicarage');
+        } else if (u >= uReturnHighStBack) {
+          setCaption('Grand Tour — Returning up High Street toward Market Square');
+        } else if (u >= uReturnCrossKeys) {
+          setCaption('Grand Tour — Passing Owen West’s Bakery & The Cross Keys Hotel');
+        } else if (u >= uReturnHighSt) {
+          setCaption('Grand Tour — Strolling down High Street past The George & Dragon');
         }
       }
 
       if (stage.holdPos) {
         tmpTourPos.copy(stage.holdPos);
         tmpTourLook.copy(stage.holdLook);
+      } else if (stage.syncLook) {
+        const t = stage.posCurve.getUtoTmapping(u);
+        stage.posCurve.getPoint(t, tmpTourPos);
+        stage.lookCurve.getPoint(t, tmpTourLook);
       } else {
         stage.posCurve.getPointAt(u, tmpTourPos);
         stage.lookCurve.getPointAt(u, tmpTourLook);

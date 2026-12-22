@@ -1054,31 +1054,65 @@ function toMapPair([x, z]) {
   return [p.px, p.py];
 }
 
-// Indicative continuation beyond the surveyed frontages. Measure both
-// sides along the inn's frontage so the street fades at one cross-section.
+// Curved continuation beyond the surveyed frontages following the actual
+// Princes Risborough High Street (OSM) gentle eastward curve past Cross Keys.
+// Measure longitudinal progress along George & Dragon's frontage so the street
+// and both pavements fade cleanly at one terminal cross-section (run = 70 m).
 const eastShopEnd = georgePoint(shopEnd, wall);
 const westTerraceEnd = [26.92, 39.70];
 const alongX = Math.cos(george.rotY), alongZ = -Math.sin(george.rotY);
 export const highStreetRun = (x, z) =>
   (x - eastShopEnd[0]) * alongX + (z - eastShopEnd[1]) * alongZ;
 export const highStreetLength = 70;
-// Keep background planting off the extended carriageway and both walks.
+const highStreetPoint = (run, across) => [
+  eastShopEnd[0] + run * alongX - across * alongZ,
+  eastShopEnd[1] + run * alongZ + across * alongX
+];
+// Surveyed curved back-of-pavement profiles [run, across, width] matching OSM High Street frontages:
+// East side runs straight past Cross Keys (run 0..26.5) then curves gently eastward along Wainrights & beyond;
+// West side runs straight past 555/B848 (run -18.6..1.0) then curves gently eastward from [40.23, 54.18] onward.
+const HIGH_ST_EAST_PROFILE = [
+  [0, 0, 3.80],
+  [26.5, 0.02, 3.15],
+  [50.4, -3.08, 2.65],
+  [highStreetLength, -6.40, 2.65]
+];
+const HIGH_ST_WEST_PROFILE = [
+  [highStreetRun(...westTerraceEnd), 14.86, 3.60],
+  [1.02, 14.76, 3.40],
+  [14.6, 13.10, 2.65],
+  [45.5, 9.40, 2.50],
+  [highStreetLength, 7.05, 2.45]
+];
+function interpProfile(profile, run) {
+  if (run <= profile[0][0]) return [profile[0][1], profile[0][2]];
+  for (let i = 0; i < profile.length - 1; i++) {
+    if (run <= profile[i + 1][0]) {
+      const t = (run - profile[i][0]) / (profile[i + 1][0] - profile[i][0]);
+      return [
+        profile[i][1] + t * (profile[i + 1][1] - profile[i][1]),
+        profile[i][2] + t * (profile[i + 1][2] - profile[i][2])
+      ];
+    }
+  }
+  const last = profile[profile.length - 1];
+  return [last[1], last[2]];
+}
+// Keep background planting off the curved carriageway and both pavements.
 export function clearHighStreet(x,z) {
   const run = highStreetRun(x,z);
   if (run < 0 || run > highStreetLength + 2) return [x,z];
   const across = (z-eastShopEnd[1])*alongX - (x-eastShopEnd[0])*alongZ;
-  const width = (westTerraceEnd[1]-eastShopEnd[1])*alongX - (westTerraceEnd[0]-eastShopEnd[0])*alongZ;
+  const [eastAc] = interpProfile(HIGH_ST_EAST_PROFILE, run);
+  const [westAc] = interpProfile(HIGH_ST_WEST_PROFILE, run);
   // Leave room behind the two new street ranges for canopy clearance.
   const setback = run < 30 ? 13 : 2;
-  if (across < 1-setback || across > width+1) return [x,z];
-  const shift = across < width/2 ? -setback - .4*Math.abs(across) - across
-                                 : width+2 + .4*(width-across) - across;
+  const minAc = eastAc + 1 - setback, maxAc = westAc + 1;
+  if (across < minAc || across > maxAc) return [x,z];
+  const midAc = (eastAc + westAc) / 2;
+  const shift = across < midAc ? (eastAc - setback - .4*Math.abs(across - eastAc)) - across
+                               : (westAc + 2 + .4*(westAc - across)) - across;
   return [x-shift*alongZ, z+shift*alongX];
-}
-
-function streetEnd([x,z], across = 0) {
-  const run = highStreetLength - highStreetRun(x,z);
-  return [x + run*alongX - across*alongZ, z + run*alongZ + across*alongX];
 }
 
 export const ROAD_POLYGONS_PX = {
@@ -1102,9 +1136,9 @@ export const ROAD_POLYGONS_PX = {
     [370, 358],
     [457, 355],
     [502, 368],
-    toMapPair(streetEnd(westTerraceEnd, -3.6)),
-    // Across High Street to East curb heading North -> Lion Arch -> Duke Street East building line (all the way to z = -98m!)
-    toMapPair(streetEnd(eastShopEnd, 3.8)),
+    ...HIGH_ST_WEST_PROFILE.map(([r, ac, w]) => toMapPair(highStreetPoint(r, ac - w))),
+    // Across High Street to curved East curb heading North -> Lion Arch -> Duke Street East building line (all the way to z = -98m!)
+    ...HIGH_ST_EAST_PROFILE.slice().reverse().map(([r, ac, w]) => toMapPair(highStreetPoint(r, ac + w))),
     [612, 354],
     [564, 282],
     [527, 220],
@@ -1199,27 +1233,28 @@ export const PAVEMENT_RIBBONS = [
     ],
     width: 4.00,
     // Building edge follows the Brewery Cottages facade (right of Lion Arch), then High Street East
+    // gently curving eastward past Cross Keys along the surveyed OSM frontage line.
     endReturn: 0,
-    widths: [4.20, 4.15, 4.10, 3.90, 3.80, 3.80, 3.80],
+    widths: [4.20, 4.15, 4.10, 3.90, 3.80, ...HIGH_ST_EAST_PROFILE.map(([, , w]) => w)],
     pts: [
       [17.89, -2.15],   // Brewery Front Cottages FL (Lion Arch side)
       [21.37, 6.28],    // Brewery Front Cottages FR — pavement runs the full cottage frontage
       [20.63, 8.86],    // High St East #1 (439A) NW corner (clear promenade past the 4 front steps)
       [29.31, 19.49],   // 439A / 439B seam
       [36.45, 28.10],   // 439B / George & Dragon (436) seam
-      eastShopEnd, // retain the kerb alignment past the projecting bays
-      streetEnd(eastShopEnd)
+      ...HIGH_ST_EAST_PROFILE.map(([r, ac]) => highStreetPoint(r, ac))
     ],
-    radii: [1.6, 4.8, 4.5, 4.5, 0]
+    radii: [1.6, 4.8, 4.5, 4.5, 0, 22, 24]
   },
   {
     name: 'HighStW_to_SouthSquare_to_TownFarm',
     width: 4.40,
     // Broad Square / High St West promenade tapering smoothly to Town Farm's west gatepost (curbs return cleanly for cart entrance!)
     startReturn: 0,
-    widths: [3.60, 3.60, 4.20, 4.60, 4.60, 4.30, 2.25],
+    runOriginIdx: HIGH_ST_WEST_PROFILE.length - 1,
+    widths: [...HIGH_ST_WEST_PROFILE.slice().reverse().map(([, , w]) => w), 4.20, 4.60, 4.60, 4.30, 2.25],
     pts: [
-      streetEnd(westTerraceEnd),
+      ...HIGH_ST_WEST_PROFILE.slice(1).reverse().map(([r, ac]) => highStreetPoint(r, ac)),
       westTerraceEnd,   // High Street West 555 SE end (exact OSM 311833860)
       [13.31, 26.71],   // High Street West 555 / 544 bend (exact OSM corner)
       [2.01, 23.32],    // Broad sweeping curve from High St West 544 into South Market Square!
@@ -1227,7 +1262,7 @@ export const PAVEMENT_RIBBONS = [
       [-19.84, 24.58],  // Whiteleaf / Town Farm seam
       [-31.90, 27.94]   // Town Farm west corner (left gatepost of Town Farm cart entrance)
     ],
-    radii: [14, 8.0, 8.0, 8.0, 8.0],
+    radii: [24, 22, 18, 14, 8.0, 8.0, 8.0, 8.0],
     endReturn: 0.85,
     skipEndGutter: true
   },

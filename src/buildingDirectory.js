@@ -250,7 +250,7 @@ export const MARKET_BUILDINGS = [
       { label: 'Architecture', text: 'Pale ashlar-rendered gable house carrying the historic enamel “Church Street” nameplate.' },
       historicEngland(1125829, 'Trev Childrens Wear')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'old-library',
@@ -263,11 +263,11 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.5,
     facts: [
       { label: '1901 Census (Sched. 93–97)', text: 'Working cottages: Henry Clark (41, farm labourer, with 6 children), dressmaker Sarah Barr (56) & carpenter boarder Charles Wright, and laundress Lydia Fox (65) with grandson George Bowden; two cottages unoccupied (#95, #97).' },
-      { label: 'Kelly’s 1899–1911', text: 'Neighbouring Church Street beerhouses & trades included Rising Sun P.H. (H. Hickman 1903–07), The Star P.H. (J. Rogers), beer retailer H. Talbot (1907) & R. Wood (dairyman, 1907).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Neighbouring Church Street beerhouses & trades included Rising Sun P.H. (H. Hickman 1903–07), The Star P.H. (J. Rogers), beer retailer H. Talbot (1907) & R. Wood (dairyman, 1907).' },
       { label: 'Heritage Note', text: 'Grade II listed 15th-century jettied timber-framed and brick cottage range with catslide dormers; later the town library.' },
       historicEngland(1125817, 'Library')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'malthouse',
@@ -318,11 +318,11 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.8,
     facts: [
       { label: '1901 Census (Sched. 105)', text: 'Timothy East (55), Coal Merchant (Employer), with wife Ann (49) and eight children — including coal assistant Rupert (24), schoolmistress Ruth (19), clerk Clement (16) and draper’s assistant Constance (14).' },
-      { label: 'Kelly’s 1899–1907', text: 'The only Private Resident listed on Church Street; coal, hide, skin & manure merchant, plus G.W. & G.C. Joint Railway Carting Agent from 1906.' },
-      { label: 'Kelly’s 1911', text: 'Expanded into wool & offal merchant (Telephone No. 4 Princes Risborough); Grade II 17th-c. range (later Old Garden Centre).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'The only Private Resident listed on Church Street; coal, hide, skin & manure merchant, plus G.W. & G.C. Joint Railway Carting Agent from 1906.' },
+      { label: 'Heritage Note', text: 'Grade II listed 17th-century range (later the Old Garden Centre).' },
       historicEngland(1159544, 'The Old Garden Centre')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'vine-house',
@@ -335,11 +335,11 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.2,
     facts: [
       { label: '1901 Census (Sched. 106–108)', text: 'East of Timothy East stood two unoccupied cottages (#106–107) and John Bernard Bailey (59) — the 1901 census enumerator himself — Assistant Overseer, Tax Collector, Clerk, Sexton, Carpenter & Painter, with wife Maria & five children.' },
-      { label: 'Kelly’s 1899–1911', text: 'John B. Bailey & dressmaker daughter Miss Maria Bailey (37) served Church Street for decades; son Francis (16, gardener in 1901) became a Church Street florist by 1911.' },
+      { label: 'Kelly’s 1903 & 1907', text: 'John B. Bailey (assistant overseer, sexton & tax collector) and dressmaker daughter Miss Maria Bailey (37) listed on Church Street in both 1903 and 1907.' },
       { label: 'Heritage Note', text: 'Grade II listed 16th/17th-century timber-framed pair famed for the mature grapevine climbing its east gable.' },
       historicEngland(1125819, 'Vine House')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911) • Historic England'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907) • Historic England'
   }),
   makeBuilding({
     id: 'church-st-south-cottages',
@@ -352,10 +352,10 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.2,
     facts: [
       { label: '1901 Census (Sched. 109–111)', text: 'The Star P.H. (Jesse Rogers, 31, general labourer, with wife Annie & 2 sons), coal carter Peter Rogers (46, with wheelwright’s labourer son Francis), and agricultural labourer/carman Harry Fox (57).' },
-      { label: 'Kelly’s 1903–11', text: 'Working terrace along Church Street South, near Albert Woods (shoemaker), Rupert Wood (dairyman) and Jesse Rogers (beer retailer, 1903).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Working terrace along Church Street South, near Albert Woods (shoemaker), Rupert Wood (dairyman) and Jesse Rogers (beer retailer, 1903).' },
       historicEngland(1159549, 'The Close and The Old Star')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1903–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'wheelwright-house',
@@ -387,7 +387,7 @@ export const MARKET_BUILDINGS = [
       { label: 'Kelly’s 1903 & 1907', text: 'Arthur Ives, farmer, served as Secretary of the Princes Risborough Society for the Protection of Property.' },
       historicEngland(1159566, 'Town Farmhouse')
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'ridley',
@@ -476,14 +476,17 @@ export const MARKET_BUILDINGS = [
     shortName: 'Cross Keys Hotel',
     zone: 'HIGH STREET • EAST SIDE',
     title: 'Cross Keys Hotel',
-    subtitle: 'High Street • Fred Hargreaves Wright',
+    subtitle: 'High Street • Fred Hargreaves Wright (1901–03)',
     anchor: rectFrontAnchor(SQUARE_BUILDINGS.crossKeys),
     targetH: 3.5, viewDist: 14,
     facts: [
       { label: '1901 Census (Sched. 29)', text: 'Fred Hargreaves Wright at the Cross Keys, adjoining Owen West’s bakery.' },
-      { label: 'Frontage', text: 'Four broad casements overlook the street. A projecting lantern lights the carriage passage below a hanging hotel sign.' }
+      { label: 'Kelly’s 1903', text: 'Listed under Hotels as “Wright Fred Hargreaves, Cross Keys hotel, High street”.' },
+      { label: 'Kelly’s 1907', text: 'Succeeded under Hotels by “Pridmore James, Cross Keys hotel, High street”.' },
+      { label: 'Town Role (Kelly’s 1903 & 1907)', text: 'Hosted the Princes Risborough Agricultural Association’s annual October dinner alternately with the George Hotel.' },
+      historicEngland(1159671, 'The Old Cross Keys')
     ],
-    source: '1901 Census RG13/1352 • Historic and modern frontage photographs'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907) • Historic England'
   }),
   makeBuilding({
     id: 'west-bakery',
@@ -495,9 +498,9 @@ export const MARKET_BUILDINGS = [
     targetH: 2.9, viewDist: 8,
     facts: [
       { label: '1901 Census (Sched. 30A)', text: 'Owen James West, aged 31, baker, lived between Hickman’s and the Cross Keys Hotel.' },
-      { label: 'Reconstruction', text: 'The narrow frontage, single upstairs sash, bread display and lettering are conjectural.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Listed in both the Commercial and County Bakers sections as “West Owen, baker, High street”.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory, 1899–1911'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'george-shops',
@@ -511,10 +514,10 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 31)', text: 'Left shop (4 rooms, adjoining the George & Dragon): Joseph Farrington Castle (61), Boot Maker (b. Aylesbury), with wife Jane (43, b. Highgate).' },
       { label: '1901 Census (Sched. 30B)', text: 'Right shop (4 rooms): Herbert Hickman (25), Green Fruit Dealer, with wife Julia (28), daughter Emma (2) and widowed mother Ann Hickman (64), Green Fruit Shopkeeper.' },
-      { label: 'Kelly’s 1899–1907', text: 'Castle moved from High Street (1899) to Parkfield by 1903, when Duke St clothier Charles Bloss briefly listed a High Street boot shop; Mrs. Ann Hickman kept her High Street greengrocer’s / shop through 1907 while Herbert took The Rising Sun P.H., Church Street.' },
-      { label: 'Next South (Sched. 30A)', text: 'Immediately beyond stood baker Owen James West (31, listed in Kelly’s 1899–1911), adjoining the Cross Keys Hotel (Sched. 29).' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Castle had moved to Parkfield by 1903, when Duke St clothier Charles Bloss briefly listed a High Street boot shop; Mrs. Ann Hickman kept her High Street greengrocer’s / shop through 1907 while Herbert took The Rising Sun P.H., Church Street.' },
+      { label: 'Next South (Sched. 30A)', text: 'Immediately beyond stood baker Owen James West (31, listed in Kelly’s 1903 & 1907), adjoining the Cross Keys Hotel (Sched. 29).' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'george-hotel',
@@ -545,9 +548,9 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 33)', text: 'George Jones (58), Draper Shopkeeper (b. Kingsey), with wife Maria (51) and draper’s assistant daughter Florence Jane (17) — between the George & Dragon and the Surgeon’s House.' },
       { label: '1901 Census (Sched. 34)', text: 'Back High Street House: Thomas Hopcroft (45), Tailor & Postman, with wife Emma and daughters Annie (6), Rose (3) and Hilda (1).' },
-      { label: 'Kelly’s 1903–11', text: 'Mrs. Maria Jones continued trading as a draper after George’s tenure.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Mrs. Maria Jones continued trading as a draper after George’s tenure.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1903–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'surgeons-house',
@@ -758,11 +761,11 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.5,
     facts: [
       { label: '1901 Census (Sched. 38)', text: 'Samuel Adcock (60), Grocer, Stationer & Postmaster, at Post Office, Market Square — with wife Annie (61) and sister Martha (63).' },
-      { label: 'Kelly’s 1899–1911', text: 'Post Office, Market place (1899–1901); grocer & stationer, Duke street (1903–07, after Post Office moved across to William Wright); Market place (1911).' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Grocer & stationer, Duke street (1903 & 1907, after the Post Office moved across to William Wright).' },
       { label: 'Neighbours', text: 'Directly south of William Ed Jackman (butcher) and Charles Busby (plumber) on Duke Street East.' },
       { label: 'Henry Taunt, 1908', text: 'Photograph of Mr and Mrs Samuel Adcock (Historic England Archive)', href: 'https://historicengland.org.uk/images-books/photos/item/HT13825' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911) • Historic England HT13825'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907) • Historic England HT13825'
   }),
   makeBuilding({
     id: 'bloss-hillsden',
@@ -778,9 +781,9 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 39–40)', text: 'Directly north of Samuel Adcock: William Ed Jackman (35, butcher, with assistant George Crook) and Charles Busby (38, plumber & painter, with telegraph messenger son Charles).' },
       { label: '1901 Census (Sched. 41–43)', text: 'Continuing north: George Lacey (44, builder, with 6 children), Charles Bloss (58, draper & clothier, with milliner & assistant children) and George Hillsden (81, grocery shopkeeper).' },
-      { label: 'Kelly’s 1899–1911', text: 'Jackman, Busby, Lacey, Bloss & Son and Hillsden all traded continuously along Duke Street through the 1900s.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Jackman, Busby, Lacey, Bloss & Son and Hillsden all traded along Duke Street in 1903 and 1907.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'george-lacey',
@@ -795,9 +798,9 @@ export const MARKET_BUILDINGS = [
     viewDist: 6.5,
     facts: [
       { label: '1901 Census (Sched. 41–44)', text: 'Builder George Lacey (44, with retired grocer mother-in-law Sarah Gomm), draper Charles Bloss (58), grocer George Hillsden (81) and bricklayer Thomas Syred (47).' },
-      { label: 'Kelly’s 1899–1911', text: 'George Lacey, builder & ironmonger, and Bloss & Son, clothiers & drapers (sec. of Literary Institute), listed across 1899–1911.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'George Lacey, builder & ironmonger, and Bloss & Son, clothiers & drapers (sec. of Literary Institute), listed in 1903 and 1907.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'duke-east-cottages',
@@ -829,9 +832,9 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.0,
     facts: [
       { label: '1901 Census (Sched. 51–52)', text: 'Last cottages before Back Lane & Aylesbury Road: brothers Harry (38, cowman) & Ernest Dorsett (36, carpenter), and widower Thomas Hanwell (81) with house painter grandson Philip Heath (22).' },
-      { label: 'Kelly’s 1903–1911', text: 'Princes Risborough Gas Light & Coke Co. Ltd. (founded 1865; George Lane, manager) moved its offices to Duke street by 1903, close to the Gas Works.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Princes Risborough Gas Light & Coke Co. Ltd. (founded 1865; George Lane, manager) moved its offices to Duke street by 1903, close to the Gas Works.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'buckingham-arms',
@@ -846,10 +849,10 @@ export const MARKET_BUILDINGS = [
     viewDist: 7.0,
     facts: [
       { label: '1901 Census (Sched. 72)', text: 'Henry James Rutland (39), Publican, with wife Kate Elizabeth (36) and young sons Charles Thomas (8) and Stanley (7).' },
-      { label: 'Kelly’s 1899–1911', text: 'Henry James Rutland, Buckingham Arms P.H., Duke street — listed continuously from 1899 through 1911.' },
+      { label: 'Kelly’s 1903 & 1907', text: 'Henry James Rutland, Buckingham Arms P.H., Duke street — listed in both 1903 and 1907.' },
       { label: 'Heritage Note', text: 'Stood near the Duke Street / Longwick Road entrance; rebuilt in 1937 and later demolished.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s Directory (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
   }),
   makeBuilding({
     id: 'jacobs-jackman',
@@ -866,7 +869,7 @@ export const MARKET_BUILDINGS = [
       { label: '1901 Census (Sched. 73–74)', text: 'Immediately south of the Buckingham Arms: hay & straw carter Thomas Foster (33), and butcher Solomon Tapping (60) with cooper lodger Anthony Beasley (57).' },
       { label: '1901 Census (Sched. 75–76)', text: 'Brewer’s labourer Frederick Orchard (26) & dressmaker wife Amber Matilda, and farm carter James Taylor (59).' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'duke-west-crown',
@@ -881,9 +884,9 @@ export const MARKET_BUILDINGS = [
     viewDist: 6.8,
     facts: [
       { label: '1901 Census (Sched. 77–79)', text: 'Jobbing gardener Robert Robbins (44, with railway porter son Robert & 7 younger children); painter Percy Avery (32) lodging Police Constable Percy Harwood (24); and The Crown P.H. (carpenter William Counter, 31).' },
-      { label: 'Kelly’s 1899–1911', text: 'The Crown P.H. on Duke Street was kept by Thomas Morris (1899), John William Hall (1903), George Jordan (1907) & Frederick Wilkins (1911); Herbert Newitt (cycle agent) joined in 1911.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'The Crown P.H. on Duke Street was kept by John William Hall (1903) and George Jordan (1907).' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'busby-coles',
@@ -898,9 +901,9 @@ export const MARKET_BUILDINGS = [
     viewDist: 6.5,
     facts: [
       { label: '1901 Census (Sched. 80–82)', text: 'Domestic gardener Harry George Law (35); blacksmith James Jacobs (38, Employer) with wife Edith & son Arthur; and carpenter William Wright (31) with American-born wife Mary (b. Allegheny, U.S.A.).' },
-      { label: 'Kelly’s 1899–1911', text: 'James Jacobs, blacksmith, traded here continuously across 1899–1911; by 1907 vet George Barras M.R.C.V.S. & sanitary inspector Arthur Stevens also had Duke St offices.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'James Jacobs, blacksmith, traded here in 1903 and 1907; by 1907 vet George Barras M.R.C.V.S. & sanitary inspector Arthur Stevens also had Duke St offices.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'duke-west-lower',
@@ -915,9 +918,9 @@ export const MARKET_BUILDINGS = [
     viewDist: 5.8,
     facts: [
       { label: '1901 Census (Sched. 83–85)', text: 'Laundress Louisa Bass (51); widow Jane Gill (44) with school pupil teacher son Stanley (17) & draper’s boy Cyril (14); and shepherd Robert Rogers (71) with barber son Giles Rogers (37).' },
-      { label: 'Kelly’s 1899–1907', text: 'Giles Rogers, hairdresser, traded on Duke street from 1899 through 1907 before moving to High Street by 1911.' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Giles Rogers, hairdresser, traded on Duke street in both 1903 and 1907.' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'nottingham',
@@ -932,9 +935,9 @@ export const MARKET_BUILDINGS = [
     viewDist: 5.5,
     facts: [
       { label: '1901 Census (Sched. 86)', text: 'Harry Nottingham (49), Boot Maker (Employer), with wife Elizabeth, baker son Frederick (19), school teacher daughter Annie (15), young Hilda (3) and retired housekeeper mother Sarah (85).' },
-      { label: 'Kelly’s 1899–1911', text: 'Henry / Harry Nottingham, boot maker, Duke street — listed continuously from 1899 through 1911 right beside The Wheatsheaf (Sched. 87).' }
+      { label: 'Kelly’s 1903 & 1907', text: 'Henry / Harry Nottingham, boot maker, Duke street — listed in both 1903 and 1907 right beside The Wheatsheaf (Sched. 87).' }
     ],
-    source: '1901 Census RG13/1352 • Kelly’s (1899–1911)'
+    source: '1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   })
 ];
 

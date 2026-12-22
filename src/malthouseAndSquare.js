@@ -10065,7 +10065,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const topIdx = [];
     // Keep the Market Square loose-stone margins registered to the old
     // start of the west terrace even as the pavement grows down High Street.
-    const runOrigin = ribbon.name === 'HighStW_to_SouthSquare_to_TownFarm' ? ctrlS[1] : 0;
+    const runOrigin = ribbon.runOriginIdx != null
+      ? ctrlS[ribbon.runOriginIdx]
+      : (ribbon.name === 'HighStW_to_SouthSquare_to_TownFarm' ? ctrlS[1] : 0);
     const strips = Math.ceil((Math.max(...widthsHere) - kerbWidth) / 0.45);
     for (let k = 0; k < rows.length; k++) {
       const row = rows[k], prev = rows[k - 1];
