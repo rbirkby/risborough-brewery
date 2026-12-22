@@ -472,6 +472,34 @@ export const MARKET_BUILDINGS = [
     source: 'Kelly’s Directory (1903, 1907) • Historic England'
   }),
   makeBuilding({
+    id: 'cross-keys',
+    shortName: 'Cross Keys Hotel',
+    zone: 'HIGH STREET • EAST SIDE',
+    title: 'Cross Keys Hotel',
+    subtitle: 'High Street • Fred Hargreaves Wright',
+    anchor: rectFrontAnchor(SQUARE_BUILDINGS.crossKeys),
+    targetH: 3.5, viewDist: 14,
+    facts: [
+      { label: '1901 Census (Sched. 29)', text: 'Fred Hargreaves Wright at the Cross Keys, adjoining Owen West’s bakery.' },
+      { label: 'Frontage', text: 'Four broad casements overlook the street. A projecting lantern lights the carriage passage below a hanging hotel sign.' }
+    ],
+    source: '1901 Census RG13/1352 • Historic and modern frontage photographs'
+  }),
+  makeBuilding({
+    id: 'west-bakery',
+    shortName: 'West’s Bakery',
+    zone: 'HIGH STREET • EAST SIDE',
+    title: 'Owen West’s Bakery',
+    subtitle: 'Baker • High Street',
+    anchor: rectFrontAnchor(SQUARE_BUILDINGS.westBakery),
+    targetH: 2.9, viewDist: 8,
+    facts: [
+      { label: '1901 Census (Sched. 30A)', text: 'Owen James West, aged 31, baker, lived between Hickman’s and the Cross Keys Hotel.' },
+      { label: 'Reconstruction', text: 'The narrow frontage, single upstairs sash, bread display and lettering are conjectural.' }
+    ],
+    source: '1901 Census RG13/1352 • Kelly’s Directory, 1899–1911'
+  }),
+  makeBuilding({
     id: 'george-shops',
     shortName: 'Castle & Hickman',
     zone: 'HIGH STREET • EAST SIDE',

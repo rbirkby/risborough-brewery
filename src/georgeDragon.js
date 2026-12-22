@@ -83,7 +83,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt
   front.position.z = d / 2;
   root.add(front);
   const left = -w / 2, end = w / 2 - returnW;
-  const entry = -3.48, gate = 2.65;
+  const entry = -3.48, gate = site.cartX;
   const { ironDark: iron, woodDark: oak, whitePaint: white, stone } = mats;
   const gateWood = mats.woodOak.clone();
   gateWood.color.set('#b38b66');
@@ -122,6 +122,13 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt
     return walls;
   }
   const body = range((left+end)/2,end-left,h,0,2.42,'slateTile');
+  // The inn drains at the left end of the High Street frontage.
+  const gutterY = h-.02, gutterZ = .27;
+  const pipeX = left+.15, pipeZ = .08;
+  const pipeBase = pavement(pipeX,pipeZ);
+  addIronGutter(front,mats,[left-.045,gutterY,gutterZ],[end,gutterY,gutterZ]);
+  place(createDownpipe(gutterY-pipeBase,mats,gutterZ-pipeZ),pipeX,pipeBase,pipeZ);
+
   const shopWidth = returnW + shopExtension;
   range(end+shopWidth/2,shopWidth,5.14,projection,2.55,'clayTile');
   for (const x of [-7.42,-1.05,3.94,8.10,12.04]) {
@@ -137,7 +144,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt
   facade.lineTo(entry-radius,spring);
   facade.absarc(entry,spring,radius,Math.PI,0,true);
   facade.lineTo(entry+radius,0);
-  const half = 1.38;
+  const half = site.cartWidth/2;
   facade.lineTo(gate-half,0);
   facade.lineTo(gate-half,2.78);
   facade.quadraticCurveTo(gate,3.27,gate+half,2.78);
@@ -205,7 +212,7 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt
 
   // Paired full-height boarded cart doors set back behind brick reveals.
   box(shade,gate,1.68,-.63,2.92,3.36,.08);
-  box(stone,gate,.10,-.29,2.76,.16,.64);
+  box(stone,gate,.10,-.29,site.cartWidth,.16,.64);
   for (const side of [-1,1]) {
     const x = gate+side*half/2;
     box(body.material[0],gate+side*(half+.08),1.42,-.32,.16,2.84,.634);
@@ -413,8 +420,8 @@ export function buildGeorgeDragon(site, mats, createFlowerWindowBox, kerbAngleAt
     for (let i=0;i<9;i++) ivy.push([stem+Math.sin(i*8)*.37,3.12+i*.14,.17,.92]);
   }
   for (let i=0;i<21;i++) {
-    ivy.push([left+.43+.11*Math.sin(i),.47+i*.223,.17,1.32]);
-    if (i<10) ivy.push([left+.68+.10*Math.cos(i),.6+i*.45,.16,1.22]);
+    ivy.push([left+.65+.05*Math.sin(i),.47+i*.223,.17,.90]);
+    if (i<10) ivy.push([left+.78+.07*Math.cos(i),.6+i*.45,.16,1.05]);
     if (i<12) ivy.push([.52+.10*Math.cos(i),2.1+i*.23,.16,.89]);
     if (i<10) {
       ivy.push([end+.18,2.34+i*.20,projection+.13,.92]);

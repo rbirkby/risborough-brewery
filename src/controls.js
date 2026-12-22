@@ -992,7 +992,7 @@ export function createWalkerController(camera, domElement, colliders, onViewChan
 
       // Clamp to town bounds (Church End & Malthouse across Back Lane to Stables N/P/O; Duke St to High St)
       nx = Math.max(-105, Math.min(165, nx));
-      nz = Math.max(-96, Math.min(62, nz));
+      nz = Math.max(-96, Math.min(80, nz));
 
       // Smooth sliding collision resolution
       const res = colliders.resolve(nx, nz, 0.44);

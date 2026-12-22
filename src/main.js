@@ -297,6 +297,7 @@ function drawMinimap() {
   for (const b of [
     SQUARE_BUILDINGS.frontCottages,
     ...SQUARE_BUILDINGS.highStEast,
+    SQUARE_BUILDINGS.westBakery, SQUARE_BUILDINGS.crossKeys,
     ...SQUARE_BUILDINGS.dukeWest,
     ...SQUARE_BUILDINGS.dukeEast,
     SQUARE_BUILDINGS.plot451,

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { gardenPlants } from './gardenPlants.js';
+import { STABLE_HORSE_SPECS, createStableHorse } from './stableHorses.js';
 import {
   createBrickBox,
   createWindow,
@@ -2990,246 +2991,9 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     }));
     stG.add(createPolygonCollider(stPts, h, 'isStablesCollider', 'n: Modern 7-Stall Stables (2 fls)'));
 
-    // Smooth anatomical cross-section lofting helper (guarantees genuine organic equine neck & head curves with smooth normals!)
-    const buildLoftedEquinePart = (stations, radialSegs = 16) => {
-      const positions = [];
-      const indices = [];
-      const nSt = stations.length;
-      for (let s = 0; s < nSt; s++) {
-        const st = stations[s];
-        const cy = (st.yTop + st.yBot) * 0.5;
-        const ry = Math.max(0.005, (st.yTop - st.yBot) * 0.5);
-        const rx = Math.max(0.005, st.halfW);
-        for (let j = 0; j < radialSegs; j++) {
-          const a = (j / radialSegs) * Math.PI * 2;
-          positions.push(Math.cos(a) * rx, cy + Math.sin(a) * ry, st.z);
-        }
-      }
-      for (let s = 0; s < nSt - 1; s++) {
-        const row0 = s * radialSegs;
-        const row1 = (s + 1) * radialSegs;
-        for (let j = 0; j < radialSegs; j++) {
-          const jn = (j + 1) % radialSegs;
-          indices.push(row0 + j, row0 + jn, row1 + jn);
-          indices.push(row0 + j, row1 + jn, row1 + j);
-        }
-      }
-      // Close rear & front pole caps smoothly
-      const startCenterIdx = positions.length / 3;
-      const st0 = stations[0];
-      positions.push(0, (st0.yTop + st0.yBot) * 0.5, st0.z - 0.015);
-      for (let j = 0; j < radialSegs; j++) {
-        const jn = (j + 1) % radialSegs;
-        indices.push(startCenterIdx, jn, j);
-      }
-      const endCenterIdx = positions.length / 3;
-      const stL = stations[nSt - 1];
-      const lastRow = (nSt - 1) * radialSegs;
-      positions.push(0, (stL.yTop + stL.yBot) * 0.5, stL.z + 0.015);
-      for (let j = 0; j < radialSegs; j++) {
-        const jn = (j + 1) % radialSegs;
-        indices.push(endCenterIdx, lastRow + j, lastRow + jn);
-      }
-
-      const geo = new THREE.BufferGeometry();
-      geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-      geo.setIndex(indices);
-      geo.computeVertexNormals();
-      return geo;
-    };
-
-    // Shared smooth lofted anatomical equine geometries (body, arched neck, sculpted horse head!)
-    const horseBodyGeo = buildLoftedEquinePart([
-      { z: -2.05, yTop: 1.48, yBot: 0.96, halfW: 0.24 },
-      { z: -1.70, yTop: 1.56, yBot: 0.88, halfW: 0.34 },
-      { z: -1.15, yTop: 1.54, yBot: 0.86, halfW: 0.35 },
-      { z: -0.68, yTop: 1.62, yBot: 0.92, halfW: 0.32 }, // withers & deep Shire chest cleanly INSIDE stall (z <= -0.34!)
-      { z: -0.36, yTop: 1.52, yBot: 1.04, halfW: 0.23 }
-    ], 16);
-
-    // Neck curves cleanly UP from withers (z = -0.52) and OVER the lower door (z = 0.00, door top y = 1.22 -> throat at y = 1.44 = 22cm clear!)
-    const horseNeckGeo = buildLoftedEquinePart([
-      { z: -0.52, yTop: 1.58, yBot: 1.14, halfW: 0.24 },
-      { z: -0.34, yTop: 1.65, yBot: 1.24, halfW: 0.20 },
-      { z: -0.16, yTop: 1.75, yBot: 1.34, halfW: 0.165 },
-      { z:  0.00, yTop: 1.84, yBot: 1.44, halfW: 0.138 },
-      { z:  0.15, yTop: 1.91, yBot: 1.56, halfW: 0.116 },
-      { z:  0.26, yTop: 1.93, yBot: 1.67, halfW: 0.104 }
-    ], 16);
-
-    // Anatomically sculpted Equine Head (broad flat forehead, deep rounded cheek jowl, slender tapered nose bridge, flared nostrils & velvety muzzle!)
-    const horseHeadGeo = buildLoftedEquinePart([
-      { z: -0.07, yTop: 0.055, yBot: -0.055, halfW: 0.052 },
-      { z: -0.01, yTop: 0.098, yBot: -0.115, halfW: 0.095 },
-      { z:  0.05, yTop: 0.112, yBot: -0.218, halfW: 0.118 }, // deep curved equine cheek jowl!
-      { z:  0.13, yTop: 0.108, yBot: -0.205, halfW: 0.122 }, // wide forehead & eye orbit
-      { z:  0.22, yTop: 0.088, yBot: -0.132, halfW: 0.090 }, // cheekbone tapering cleanly to nose
-      { z:  0.32, yTop: 0.072, yBot: -0.080, halfW: 0.068 }, // slender nasal bridge
-      { z:  0.41, yTop: 0.064, yBot: -0.066, halfW: 0.066 }, // lower nasal bridge
-      { z:  0.48, yTop: 0.062, yBot: -0.072, halfW: 0.082 }, // flared soft nostrils!
-      { z:  0.53, yTop: 0.036, yBot: -0.066, halfW: 0.070 }, // upper lip & soft chin
-      { z:  0.56, yTop: 0.006, yBot: -0.034, halfW: 0.038 }  // rounded muzzle tip
-    ], 18);
-
-    // 4 Split Dutch Stable Doors with open top halves & anatomically sculpted Shire/Dray Horses standing INSIDE the stalls!
+    // 4 Split Dutch Stable Doors with open top halves & anatomically sculpted, coat-textured Shire/Dray Horses!
     const animatedHorses = [];
-
-    const createStableHorse = (spec) => {
-      const hGroup = new THREE.Group();
-      const coatMat = new THREE.MeshStandardMaterial({ color: spec.coat, roughness: 0.72, metalness: 0.03 });
-      const muzzleMat = new THREE.MeshStandardMaterial({ color: spec.muzzle, roughness: 0.64, metalness: 0.02 });
-      const maneMat = new THREE.MeshStandardMaterial({ color: spec.mane, roughness: 0.90, metalness: 0.0 });
-      const blazeMat = new THREE.MeshStandardMaterial({ color: '#efe9dd', roughness: 0.78, metalness: 0.0 });
-      const eyeMat = new THREE.MeshStandardMaterial({ color: '#110e0c', roughness: 0.10, metalness: 0.18 });
-      const innerEarMat = new THREE.MeshStandardMaterial({ color: '#3b2922', roughness: 0.85, metalness: 0.0 });
-      const leatherMat = new THREE.MeshStandardMaterial({ color: '#3c2111', roughness: 0.58, metalness: 0.08 });
-      const brassMat = new THREE.MeshStandardMaterial({ color: '#cfa34a', roughness: 0.32, metalness: 0.82 });
-
-      // 1. Full Shire Body & Legs standing cleanly INSIDE the stall behind the closed lower door (z = -2.05 .. -0.36!)
-      const bodyMesh = new THREE.Mesh(horseBodyGeo, coatMat);
-      hGroup.add(bodyMesh);
-      for (const [lx, lz] of [[-0.18, -0.58], [0.18, -0.58], [-0.20, -1.72], [0.20, -1.72]]) {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 1.05, 8), coatMat);
-        leg.position.set(lx, 0.52, lz);
-        hGroup.add(leg);
-        const hoof = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.072, 0.10, 8), eyeMat);
-        hoof.position.set(lx, 0.05, lz);
-        hGroup.add(hoof);
-      }
-
-      // 2. Smooth Lofted Arched Equine Neck rising cleanly OVER the closed lower stable door (22cm vertical clearance!)
-      const neckPivot = new THREE.Group();
-      neckPivot.position.set(0, 0, 0);
-      const neckMesh = new THREE.Mesh(horseNeckGeo, coatMat);
-      neckPivot.add(neckMesh);
-
-      // Flowing layered horsehair mane cascading gently down one side of the arched neck crest!
-      for (let m = 0; m < 10; m++) {
-        const mt = m / 9;
-        const mz = -0.44 + mt * 0.66;
-        const my = 1.60 + mt * 0.33;
-        const lock = new THREE.Mesh(new THREE.ConeGeometry(0.048 - mt * 0.010, 0.28, 6), maneMat);
-        lock.scale.set(0.55, 1.0, 1.15);
-        lock.position.set(0.078, my - 0.04, mz);
-        lock.rotation.set(0.28, 0, -0.52);
-        neckPivot.add(lock);
-      }
-
-      // 3. Anatomically Sculpted Equine Head pivoted cleanly at the poll (0, 1.85, 0.24)
-      const headPivot = new THREE.Group();
-      headPivot.position.set(0, 1.85, 0.24);
-      headPivot.rotation.set(0.76 + spec.basePitch, spec.baseYaw, 0);
-      neckPivot.add(headPivot);
-
-      const headMesh = new THREE.Mesh(horseHeadGeo, coatMat);
-      headPivot.add(headMesh);
-
-      // Soft slightly darker velvety muzzle tip cap & subtle mouth cleft line
-      const muzzleTip = new THREE.Mesh(new THREE.SphereGeometry(0.074, 12, 10), muzzleMat);
-      muzzleTip.scale.set(0.95, 0.72, 0.85);
-      muzzleTip.position.set(0, -0.014, 0.515);
-      headPivot.add(muzzleTip);
-
-      const mouthLine = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.009, 0.06), eyeMat);
-      mouthLine.position.set(0, -0.046, 0.51);
-      headPivot.add(mouthLine);
-
-      // Recessed flared dark nostrils on left & right sides of the muzzle
-      for (const side of [-1, 1]) {
-        const nostril = new THREE.Mesh(new THREE.SphereGeometry(0.020, 8, 6), eyeMat);
-        nostril.scale.set(0.45, 1.15, 1.45);
-        nostril.position.set(side * 0.068, 0.008, 0.488);
-        nostril.rotation.y = side * 0.35;
-        headPivot.add(nostril);
-      }
-
-      // Authentic Shire white facial blaze or forehead star conforming smoothly to the nasal bridge
-      if (spec.blaze === 'full') {
-        const blaze = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.016, 0.40), blazeMat);
-        blaze.position.set(0, 0.088, 0.28);
-        blaze.rotation.x = 0.11;
-        headPivot.add(blaze);
-      } else if (spec.blaze === 'star') {
-        const star = new THREE.Mesh(new THREE.SphereGeometry(0.038, 8, 8), blazeMat);
-        star.scale.set(0.85, 0.28, 1.25);
-        star.position.set(0, 0.106, 0.14);
-        headPivot.add(star);
-      }
-
-      // Expressive side-set glossy almond equine eyes beneath subtle supraorbital brow arches
-      for (const side of [-1, 1]) {
-        const brow = new THREE.Mesh(new THREE.SphereGeometry(0.036, 8, 6), coatMat);
-        brow.scale.set(0.6, 0.55, 1.35);
-        brow.position.set(side * 0.106, 0.056, 0.135);
-        headPivot.add(brow);
-        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.024, 10, 8), eyeMat);
-        eye.scale.set(0.65, 0.85, 1.15);
-        eye.position.set(side * 0.114, 0.028, 0.138);
-        headPivot.add(eye);
-      }
-
-      // Alert tulip-curved hollow equine ears (outer coat shell + dark inner hollow, curving subtly inward at tips!)
-      for (const side of [-1, 1]) {
-        const earG = new THREE.Group();
-        earG.position.set(side * 0.068, 0.095, 0.005);
-        earG.rotation.set(-0.35, side * 0.18, -side * 0.20);
-        const earOuter = new THREE.Mesh(new THREE.ConeGeometry(0.036, 0.165, 10), coatMat);
-        earOuter.scale.set(0.85, 1.0, 0.58);
-        earOuter.position.y = 0.082;
-        earG.add(earOuter);
-        const earInner = new THREE.Mesh(new THREE.ConeGeometry(0.022, 0.125, 8), innerEarMat);
-        earInner.scale.set(0.8, 1.0, 0.35);
-        earInner.position.set(0, 0.072, 0.014);
-        earG.add(earInner);
-        headPivot.add(earG);
-      }
-
-      // Soft wispy forelock falling gracefully between the ears onto the forehead
-      for (const fx of [-0.016, 0.012]) {
-        const lock = new THREE.Mesh(new THREE.ConeGeometry(0.028, 0.17, 7), maneMat);
-        lock.scale.set(0.9, 1.0, 0.45);
-        lock.position.set(fx, 0.118, 0.085);
-        lock.rotation.x = 1.32;
-        headPivot.add(lock);
-      }
-
-      // Fitted brown leather stable headcollar / halter with gleaming brass rings!
-      const noseband = new THREE.Mesh(new THREE.TorusGeometry(0.078, 0.011, 6, 18), leatherMat);
-      noseband.scale.set(0.95, 0.92, 1.0);
-      noseband.position.set(0, -0.004, 0.375);
-      headPivot.add(noseband);
-
-      const headpiece = new THREE.Mesh(new THREE.TorusGeometry(0.112, 0.011, 6, 18), leatherMat);
-      headpiece.scale.set(0.96, 1.15, 1.0);
-      headpiece.position.set(0, -0.02, -0.005);
-      headPivot.add(headpiece);
-
-      for (const side of [-1, 1]) {
-        const cheekStrap = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.020, 0.38), leatherMat);
-        cheekStrap.position.set(side * 0.095, -0.012, 0.185);
-        cheekStrap.rotation.y = -side * 0.09;
-        headPivot.add(cheekStrap);
-        const cheekRing = new THREE.Mesh(new THREE.TorusGeometry(0.017, 0.004, 6, 10), brassMat);
-        cheekRing.rotation.y = Math.PI / 2;
-        cheekRing.position.set(side * 0.078, -0.005, 0.375);
-        headPivot.add(cheekRing);
-      }
-      const chinRing = new THREE.Mesh(new THREE.TorusGeometry(0.020, 0.0045, 6, 10), brassMat);
-      chinRing.rotation.x = Math.PI / 2;
-      chinRing.position.set(0, -0.088, 0.365);
-      headPivot.add(chinRing);
-
-      hGroup.add(neckPivot);
-      animatedHorses.push({ neckPivot, headPivot, baseYaw: spec.baseYaw, basePitch: 0.76 + spec.basePitch, phase: spec.phase });
-      return hGroup;
-    };
-
-    const horseSpecs = [
-      { coat: '#7e4524', muzzle: '#4d2b17', mane: '#2e180b', blaze: 'star', baseYaw: 0.20, basePitch: 0.04, phase: 0.0 },
-      { coat: '#b8b6b0', muzzle: '#7c7672', mane: '#4d4b47', blaze: 'none', baseYaw: -0.08, basePitch: -0.02, phase: 1.7 },
-      { coat: '#582e17', muzzle: '#351d11', mane: '#161210', blaze: 'full', baseYaw: -0.22, basePitch: 0.06, phase: 3.1 },
-      { coat: '#24201e', muzzle: '#1a1817', mane: '#100e0d', blaze: 'full', baseYaw: 0.14, basePitch: 0.02, phase: 4.6 }
-    ];
+    const horseSpecs = STABLE_HORSE_SPECS;
 
     for (let i = 0; i < 4; i++) {
       const dist = doorDists[i];
@@ -3307,8 +3071,8 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       plaque.position.set(0, dh + 0.26, 0.03);
       bayG.add(plaque);
 
-      // Anatomically lofted Shire Horse standing cleanly INSIDE the stall with neck & head arching over the lower door (ZERO intersection!)
-      bayG.add(createStableHorse(horseSpecs[i]));
+      // Anatomically sculpted, coat-textured Shire Horse standing cleanly INSIDE the stall with neck & head arching over the lower door
+      bayG.add(createStableHorse(horseSpecs[i], animatedHorses));
 
       stG.add(bayG);
 
@@ -3507,24 +3271,46 @@ export function buildStablesAcrossBackLane(mats, colliders) {
     mrG.position.y = mrInfo.baseY;
     mrG.add(createFoundationSkirt({ polyLocal: mp, depth: mrInfo.skirtDepth, mats, brickType: 'brickRed' }));
     mrG.add(createPolygonPrism(mp, mh, mats, 'brickRed', 0.015));
+
+    // Compute exact rotated 4th corner (opposite mp[1] across the ridge) so the yard-side eave
+    // follows mp[0] -> mp[4] cleanly and the brick wall never pokes through the clay-tile roof!
+    const trueB0 = [
+      mp[2][0] + (mp[0][0] - mp[1][0]),
+      mp[2][1] + (mp[0][1] - mp[1][1])
+    ];
     mrG.add(createQuadGableRoof({
       pA0: mp[0], pA1: mp[1],
-      pB0: [mp[0][0], mp[2][1]], pB1: mp[2],
+      pB0: trueB0, pB1: mp[2],
       yBase: mh, pitchH: 1.12, overhangEave: 0.16, overhangGable: 0.04,
       roofSet: 'breweryClayTile', gableBrickType: 'brickRed', mats
     }));
+    // Close the underside of the overhanging roof corner above the 45° chamfer (mp[3] -> mp[4])
+    {
+      const soffShape = new THREE.Shape();
+      soffShape.moveTo(mp[3][0], -mp[3][1]);
+      soffShape.lineTo(trueB0[0], -trueB0[1]);
+      soffShape.lineTo(mp[4][0], -mp[4][1]);
+      soffShape.closePath();
+      const soffGeo = new THREE.ExtrudeGeometry(soffShape, { depth: 0.05, bevelEnabled: false });
+      soffGeo.rotateX(-Math.PI / 2);
+      const soffMesh = new THREE.Mesh(soffGeo, mats.woodDark);
+      soffMesh.position.y = mh - 0.04;
+      mrG.add(soffMesh);
+    }
     mrG.add(createPolygonCollider(mp, mh, 'isStablesCollider', "p: Men's Room / Harness Room"));
 
-    const mCx = mp[0][0] + 0.02;
-    const mCz = (mp[0][1] + mp[4][1]) / 2;
-    const pDoor = createDoor({ w: 0.96, h: 2.02, mats, doorMat: mats.woodDark });
-    pDoor.rotation.y = Math.PI / 2;
-    pDoor.position.set(mCx, 0, mCz - 0.9);
-    mrG.add(pDoor);
-    const pWin = createWindow({ w: 0.95, h: 1.05, style: 'diamond', lights: 2, mats });
-    pWin.rotation.y = Math.PI / 2;
-    pWin.position.set(mCx, 1.55, mCz + 0.9);
-    mrG.add(pWin);
+    // Place yard-facing door and diamond casement window flush along the actual tilted wall mp[4] -> mp[0]
+    const ydx = mp[0][0] - mp[4][0], ydz = mp[0][1] - mp[4][1];
+    const yLen = Math.hypot(ydx, ydz) || 1;
+    const ynx = ydz / yLen, ynz = -ydx / yLen; // outward into Stable Yard (+X)
+    const yAng = Math.atan2(ynx, ynz);
+    const placeOnYardWall = (mesh, t, py, outOff = 0.02) => {
+      mesh.position.set(mp[4][0] + ydx * t + ynx * outOff, py, mp[4][1] + ydz * t + ynz * outOff);
+      mesh.rotation.y = yAng;
+      mrG.add(mesh);
+    };
+    placeOnYardWall(createDoor({ w: 0.96, h: 2.02, mats, doorMat: mats.woodDark }), 0.28, 0, 0.015);
+    placeOnYardWall(createWindow({ w: 0.95, h: 1.05, style: 'diamond', lights: 2, mats }), 0.72, 1.55, 0.015);
     root.add(mrG);
   }
 
@@ -3768,7 +3554,10 @@ export function buildStablesAcrossBackLane(mats, colliders) {
   setShadow(root, true, true);
 
   for (const { pivot } of stableGatePivots) pivot.userData.animated = true;
-  for (const { headPivot } of root.userData.animatedHorses || []) headPivot.userData.animated = true;
+  for (const h of root.userData.animatedHorses || []) {
+    h.headPivot.userData.animated = true;
+    for (const ear of h.ears || []) ear.pivot.userData.animated = true;
+  }
 
   const applyStableGateAngles = () => {
     for (const gp of stableGatePivots) {
@@ -3797,9 +3586,14 @@ export function buildStablesAcrossBackLane(mats, colliders) {
       }
       const horses = root.userData.animatedHorses || [];
       for (const h of horses) {
-        // Gentle, lifelike Shire horse head nodding & curious look-around from the poll (neck stays 22cm clear of lower door!)
+        // Gentle, lifelike Shire horse head nodding, curious look-around & subtle independent ear pricking
         h.headPivot.rotation.x = h.basePitch + Math.sin(elapsed * 1.10 + h.phase) * 0.055;
         h.headPivot.rotation.y = h.baseYaw + Math.sin(elapsed * 0.52 + h.phase * 1.7) * 0.14;
+        for (const ear of h.ears || []) {
+          const twitch = Math.sin(elapsed * 1.85 + h.phase * 2.3 + ear.side * 1.1);
+          ear.pivot.rotation.y = ear.base.y + twitch * 0.16;
+          ear.pivot.rotation.x = ear.base.x + Math.sin(elapsed * 0.95 + h.phase) * 0.07;
+        }
       }
       return moving;
     },

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { buildCrossKeys, buildWestBakery } from './crossKeys.js';
 import { buildGeorgeDragon } from './georgeDragon.js';
 import { buildKilnYard, createSackMaker, roadster } from './kilnYard.js';
 import {
@@ -5529,7 +5530,8 @@ function buildDukeStreetThreeCottages(mats) {
   const cottagePoly = [pBL, pBR, pFR, pFL];
 
   // Continuous lime render across both storeys above the brick plinth.
-  const shopW = 5.86, shopX = (w-shopW)/2;
+  const {shopW, jamb, turn, returnZ, depth} = cfg.display;
+  const shopX = (w-shopW)/2;
   const plinthH = .62, head = 2.37;
   // Leave a real opening through both the brick base and the rendered wall.
   const recessed = [pBL,pBR,pFR,
@@ -5649,11 +5651,10 @@ function buildDukeStreetThreeCottages(mats) {
   block(timber,dx,2.82,.22,1.33,.09,.43,frontage);
   block(mats.stone,dx,2.89,.24,1.44,.065,.51,frontage);
 
-  const bottom = .52, top = 3.01, transom = 2.63, depth = .59;
+  const bottom = .52, top = 3.01, transom = 2.63;
   // Bring the outer face of the bay posts to the residence corner.
   // All display contents share this depth scale, independent of the house door.
   shop.scale.z = cfg.bayProjection / (depth + .045);
-  const jamb = .57, turn = .94, returnZ = .12;
   const bayW = shopW/2-turn;
   // Quarter-elliptical returns, tangent to the front and the door jamb.
   // Extrude the same plan for each rail so it follows the curved glass.
@@ -6130,13 +6131,12 @@ function buildDukeStreetThreeCottages(mats) {
 // 5B-1. HIGH STREET EAST BUILDING 1 (OSM 186237873 — Buckinghamshire Georgian Vitrified-Header Brick House with
 //       Red-Brick Quoins & Splayed Lintels, Tripartite White Sash Windows, Classical Pedimented Royal-Blue Front Door,
 //       4 Weathered Stone Front Steps with Black Wrought-Iron Handrails, & Right-Bay Cart / Carriage Entranceway!)
-function buildHighStEast439A(w, d, mats) {
+function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mats) {
   const g = new THREE.Group();
   const h = 6.35; // stately 2-story Georgian height
   const frontZ = d / 2;
 
   // Main Georgian facade (left ~80%) + slightly recessed right wing/bay (~20%) with ground-floor cart entranceway
-  const wRight = 2.68;
   const wMain = w - wRight; // 11.045m
   const mainCx = -w / 2 + wMain / 2;   // -1.34
   const rightCx = w / 2 - wRight / 2;  // +5.5225
@@ -6160,7 +6160,6 @@ function buildHighStEast439A(w, d, mats) {
 
   // Right bay: open ground-floor cart/carriage entranceway (h = 2.68m, w = 2.08m, recessed 3.20m deep) beneath solid upper story!
   const cartH = 2.68;
-  const cartW = 2.08;
   const cartD = 3.20;
   const pierW = (wRight - cartW) / 2; // 0.30m brick jamb piers
   const rightDepth = d - rightRecess;
@@ -9130,8 +9129,10 @@ function addChurchEndTimothyEastPair(root, mats) {
     g.add(aRearWin);
 
     // Iconic tall weathered brick chimney perched prominently at the front-right gable roof edge + 2 ridge chimneys!
-    const frontChim = createChimneyStack({ w: 0.92, d: 1.02, h: 4.55, pots: 2, mats, embed: 0.25 });
-    frontChim.position.set(alleyWallX - 0.42, teH - 0.25, frontZ - 1.10);
+    const frontChimWidth = 0.92;
+    const frontChim = createChimneyStack({ w: frontChimWidth, d: 1.02, h: 4.55, pots: 2, mats, embed: 0.25 });
+    // Keep the embedded shaft behind the recessed upstairs window on the alley wall.
+    frontChim.position.set(alleyWallX - frontChimWidth / 2 - 0.12, teH - 0.25, frontZ - 1.10);
     g.add(frontChim);
 
     const midChim = createChimneyStack({ w: 0.96, d: 0.74, h: 2.35, pots: 2, mats });
@@ -9900,6 +9901,26 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const H_curb = 0.10;
     const kerbWidth = 0.18;
     const backPts = buildCircularFilletedPolyline(ribbon.pts, ribbon.radii, ribbon.kerbs);
+    const crossings = (ribbon.crossings || []).map(({site, offset, width}) => {
+      const c = Math.cos(site.rotY), s = Math.sin(site.rotY);
+      const x = site.x + c*offset + s*site.d/2;
+      const z = site.z - s*offset + c*site.d/2;
+      // Leave clearance beyond the jambs, then ease up over a metre on either side.
+      const half = width/2 + .15;
+      return { x, z, half, distance: ([px,pz]) => Math.abs((px-x)*c - (pz-z)*s) };
+    });
+    // The usual metre spacing is too coarse for the sloping kerb stones.
+    // Subdivide only the straight sections beside the carriage entrances.
+    for (const {x,z,half} of crossings) {
+      for (let i=backPts.length-1; i>0; i--) {
+        const [ax,az] = backPts[i-1], [bx,bz] = backPts[i];
+        if (Math.hypot(ax-x,az-z) > half+3) continue;
+        const count = Math.ceil(Math.hypot(bx-ax,bz-az)/.15);
+        for (let k=count-1; k>0; k--) {
+          backPts.splice(i,0,[ax+(bx-ax)*k/count, az+(bz-az)*k/count]);
+        }
+      }
+    }
     const curbPts = [];
     const widthsHere = [];
     const arcS = [0];
@@ -9986,7 +10007,16 @@ export function buildMalthouseAndSquare(mats, colliders) {
       const slopeDrop = Math.max(0.055, Math.min(0.11, widthsHere[i] * 0.032));
       const cTop = curbY[i] + H_curb;
       const bTop = Math.max(backY[i] + H_curb + slopeDrop, cTop + slopeDrop);
-      curbTopY.push(cTop);
+      // Keep the frontage height fixed. The paving and bevel share the
+      // lowered outer edge, meeting the existing gutter without a step.
+      let height = cTop;
+      for (const {x,z,half,distance} of crossings) {
+        const [px,pz] = curbPts[i];
+        if (Math.hypot(px-x,pz-z) > widthsHere[i]+half+2) continue;
+        const blend = THREE.MathUtils.smoothstep(distance(curbPts[i]),half,half+1);
+        height = Math.min(height, curbY[i] + THREE.MathUtils.lerp(.004,H_curb,blend));
+      }
+      curbTopY.push(height);
       backTopY.push(bTop);
     }
 
@@ -10957,7 +10987,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
   // Continuing High Street East historic frontage (3 distinct OSM-aligned buildings: 439A, 439B & 436 George & Dragon!)
   for (const hs of SQUARE_BUILDINGS.highStEast) {
     const th = hs.label === '439A'
-      ? buildHighStEast439A(hs.w, hs.d, mats)
+      ? buildHighStEast439A(hs, mats)
       : hs.label === '439B'
         ? buildHighStEast439B(hs.w, hs.d, mats)
         : hs.label === '436'
@@ -10969,6 +10999,14 @@ export function buildMalthouseAndSquare(mats, colliders) {
             });
     seatBuildingOnTerrain(th, hs, { brickType: hs.brickType || 'brickWarm' });
     root.add(th);
+  }
+
+  // Further along the existing High Street pavement beyond Hickman’s.
+  for (const [site, build] of [[SQUARE_BUILDINGS.westBakery, buildWestBakery],
+                               [SQUARE_BUILDINGS.crossKeys, buildCrossKeys]]) {
+    const range = build(site, mats);
+    seatBuildingOnTerrain(range, site, { brickType: 'brickWarm' });
+    root.add(range);
   }
 
   // Duke Street cottages and shops on both sides of the street.
@@ -11338,7 +11376,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     // West and south of the Malthouse and Church End
     [55, 255, 14.5, 224], [52, 320, 13.0, 255], [190, 460, 13.5, 286], [360, 445, 14.0, 317],
     // High Street East burgage gardens (439, 436, 434) + majestic skyline tree framing distant High Street!
-    [725, 215, 12.5, 379], [765, 270, 13.5, 410], [815, 230, 13.0, 441], [740, 355, 13.5, 472], [678, 435, 16.5, 503],
+    [725, 215, 12.5, 379], [765, 270, 13.5, 410], [815, 230, 13.0, 441], [740, 355, 13.5, 472], [708, 408, 16.5, 503],
     // Beyond Back Lane (NE countryside behind Dray Sheds O & SE of Stable Yard)
     [995, -18, 14.5, 534], [1030, 52, 15.0, 565], [990, 145, 14.0, 596], [640, -15, 13.5, 627]
   ];

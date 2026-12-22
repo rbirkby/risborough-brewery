@@ -847,11 +847,13 @@ export const SQUARE_BUILDINGS = {
   frontCottages: { x: 22.072, z: 1.063, rotY: -1.18, w: 9.12, d: 5.28 },
   highStEast: [
     // Building 1 (OSM 186237873): Silver-grey vitrified-header Georgian house with red-brick quoins/lintels, tripartite sashes, blue pedimented door & front steps!
-    { x: 29.398, z: 10.559, rotY: -0.8860, w: 13.725, d: 11.436, h: 6.35, brickType: 'brickSilverGrey', hasAwning: false, isRender: false, label: '439A' },
+    { x: 29.398, z: 10.559, rotY: -0.8860, w: 13.725, d: 11.436, h: 6.35, brickType: 'brickSilverGrey', hasAwning: false, isRender: false, label: '439A',
+      cartBayWidth: 2.68, cartWidth: 2.08 },
     // Building 2 (OSM 186237885): Taller pale-cream 2.5-story Georgian terrace with twin dormers & raised entrance
     { x: 35.722, z: 21.298, rotY: -0.8503, w: 11.183, d: 7.870, h: 5.95, brickType: 'brickWarm', hasAwning: false, isRender: true, label: '439B' },
     // Building 3 (OSM 186237897): The George & Dragon (74 High Street) — red-brick coaching inn with hanging sign & rear courtyard wing
     { x: 45.462, z: 30.959, rotY: -0.8325, w: 16.361, d: 9.471, h: 5.55, brickType: 'brickRed', hasAwning: false, isRender: false, label: '436',
+      cartX: 2.65, cartWidth: 2.76,
       returnW: 3.70, projection: 1.35, shopExtension: 4.45 // estimated from the High Street photographs
     }
   ],
@@ -880,6 +882,7 @@ export const SQUARE_BUILDINGS = {
     // residence's north wall from its modelled front corner (11.686, -19.872).
     x: 15.00766, z: -25.43618, rotY: -1.547682, w: 10.86015, d: 6.30,
     bayProjection: 0.3048,
+    display: { shopW: 5.86, jamb: .57, turn: .94, returnZ: .12, depth: .59 },
     polyWorld: [[18.181, -31.638], [18.181, -21.238], [11.984, -19.935], [11.733, -30.792]]
   },
 
@@ -943,6 +946,25 @@ george.polyWorld = [
   georgePoint(shopEnd,wall+george.projection), georgePoint(join,wall+george.projection),
   georgePoint(join,wall), georgePoint(west,wall)
 ];
+
+// The frontage of OSM way 186237880 supplies the two surviving corners.
+// Estimate the street range only, excluding the modern surgery extensions.
+function streetRange([ax,az], [bx,bz], d) {
+  const w = Math.hypot(bx-ax,bz-az);
+  const rotY = Math.atan2(az-bz,bx-ax);
+  return { w, d, rotY,
+    x: (ax+bx-d*Math.sin(rotY))/2, z: (az+bz-d*Math.cos(rotY))/2 };
+}
+// West’s now adjoins Hickman’s. Retain the narrow bakery width and
+// translate both OSM hotel corners together to preserve its bearing and span.
+const shopsEnd = george.polyWorld[2];
+const mappedLeft = [55.452,50.739], mappedRight = [68.705,63.563];
+const shift = shopsEnd.map((v,i) => (v-mappedLeft[i])/2);
+const keysLeft = mappedLeft.map((v,i) => v+shift[i]);
+const keysRight = mappedRight.map((v,i) => v+shift[i]);
+SQUARE_BUILDINGS.westBakery = streetRange(shopsEnd, keysLeft, 8.2);
+SQUARE_BUILDINGS.crossKeys = streetRange(keysLeft, keysRight, 8.4);
+SQUARE_BUILDINGS.crossKeys.passage = [11.42, 14.02]; // from the left party wall
 
 // Helper: generate a raised stone flagstone pavement flush along the front (+Z) face of any building!
 function makeFrontPavement(b, depth = 2.0, frontOffset = 0.0, extraW = 0.8) {
@@ -1046,8 +1068,11 @@ export function clearHighStreet(x,z) {
   if (run < 0 || run > highStreetLength + 2) return [x,z];
   const across = (z-eastShopEnd[1])*alongX - (x-eastShopEnd[0])*alongZ;
   const width = (westTerraceEnd[1]-eastShopEnd[1])*alongX - (westTerraceEnd[0]-eastShopEnd[0])*alongZ;
-  if (across < -1 || across > width+1) return [x,z];
-  const shift = across < width/2 ? -2 - 1.4*across : width+2 + .4*(width-across) - across;
+  // Leave room behind the two new street ranges for canopy clearance.
+  const setback = run < 30 ? 13 : 2;
+  if (across < 1-setback || across > width+1) return [x,z];
+  const shift = across < width/2 ? -setback - .4*Math.abs(across) - across
+                                 : width+2 + .4*(width-across) - across;
   return [x-shift*alongZ, z+shift*alongX];
 }
 
@@ -1112,6 +1137,11 @@ export const ROAD_POLYGONS_PX = {
 
 // Continuous smoothly curved street-side pavement ribbons joining adjacent building frontages cleanly around corners!
 // Each ribbon runs along the building-side back edge with the street/curb on the right-hand outward normal (+width).
+// Project the carriage openings onto the High Street kerb in each
+// building's local coordinates, even where the street changes bearing.
+const watson = SQUARE_BUILDINGS.highStEast[0];
+const hotel = SQUARE_BUILDINGS.crossKeys;
+const [gateL, gateR] = hotel.passage;
 export const PAVEMENT_RIBBONS = [
   {
     name: 'NW_MarketSq_to_DukeStW',
@@ -1162,6 +1192,11 @@ export const PAVEMENT_RIBBONS = [
   },
   {
     name: 'LionArchSouth_to_HighStE',
+    crossings: [
+      { site: watson, offset: (watson.w-watson.cartBayWidth)/2, width: watson.cartWidth },
+      { site: george, offset: george.cartX, width: george.cartWidth },
+      { site: hotel, offset: (gateL+gateR-hotel.w)/2, width: gateR-gateL }
+    ],
     width: 4.00,
     // Building edge follows the Brewery Cottages facade (right of Lion Arch), then High Street East
     endReturn: 0,

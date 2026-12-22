@@ -1208,6 +1208,7 @@ export function createHipRoof({
   ridgeLength = null,
   overhang = 0.40,
   mats,
+  soffitMat = mats.whitePaint,
   roofSet = 'slateTile'
 }) {
   const g = new THREE.Group();
@@ -1219,7 +1220,7 @@ export function createHipRoof({
   // Boxed Georgian painted timber eaves soffit / cornice beneath the hipped slate overhang
   const soffit = new THREE.Mesh(
     new THREE.BoxGeometry(hw * 2, 0.16, hd * 2),
-    mats.whitePaint
+    soffitMat
   );
   soffit.position.y = -0.06;
   g.add(soffit);
@@ -1545,7 +1546,7 @@ export function createPicketFence(length, height, mats) {
 }
 
 // Victorian Cast-Iron Gas Street Lamp (returns group + light reference)
-export function createGasLamp(mats, { isWallBracket = false, ladderRestY = 0 } = {}) {
+export function createGasLamp(mats, { isWallBracket = false, ladderRestY = 0, paneText = null } = {}) {
   const g = new THREE.Group();
   let lanternY = 3.72;
   let lanternZ = 0;
@@ -1623,6 +1624,31 @@ export function createGasLamp(mats, { isWallBracket = false, ladderRestY = 0 } =
   );
   glassCore.rotation.y = Math.PI / 4;
   lanternGroup.add(glassCore);
+
+  if (paneText) {
+    // Repeat the painted lettering once per tapered face, leaving the
+    // original glowing glass underneath responsive to the time of day.
+    const canvas = document.createElement('canvas');
+    canvas.width = 256;
+    canvas.height = 512;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#291e16';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.font = 'bold 82px Georgia, serif';
+    paneText.forEach((word,i)=>ctx.fillText(word,128,96+320*(i+.5)/paneText.length,181));
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.wrapS = THREE.RepeatWrapping;
+    map.repeat.x = 4;
+    map.anisotropy = 8;
+    const letters = new THREE.Mesh(
+      new THREE.CylinderGeometry(rTop+.002,rBot+.002,glassH,4,1,true),
+      new THREE.MeshBasicMaterial({map,alphaTest:.4})
+    );
+    letters.rotation.y = glassCore.rotation.y;
+    lanternGroup.add(letters);
+  }
 
   // Dark iron corner glazing ribs hugging all four tapered edges of the lantern
   const ribLen = Math.hypot(rTop - rBot, glassH) + 0.02;
