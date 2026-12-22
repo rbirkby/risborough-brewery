@@ -39,6 +39,8 @@ import {
   maltLocalToWorld,
   SQUARE_BUILDINGS,
   OSM_MARKET_REAR_POLYS,
+  HIGH_STREET_GARDEN_WALLS,
+  clearRearBuildings,
   CHURCH_END_ALLEY,
   EASTS_YARD,
   ROAD_POLYGONS_PX,
@@ -3317,7 +3319,7 @@ function buildTwinGableTudorHouses(mats, animatedTrees = null) {
 
     // Leafy sunlit orchard tree in Plot 562 just beyond the far NW paddock gate of W. M. Harris yard
     const yardTree = createChilternTree(mats, 9.6, 419);
-    yardTree.position.set(1.2, localGroundY(1.2, -57.5), -57.5);
+    yardTree.position.set(10.6, localGroundY(10.6, -64.4), -64.4);
     yard.add(yardTree);
     if (animatedTrees && yardTree.userData.canopy) {
       animatedTrees.push(yardTree);
@@ -9911,17 +9913,14 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
   // Low brick boundary walls dividing the long High Street burgage gardens (439, 436, 434) —
   // aligned to the 1897 OS plot lines and stopping cleanly at the SW edge of Back Lane (never crossing the lane!)
-  const burgageWallWorldSpecs = [
-    [39.0,  2.5, 78.2, -35.8],
-    [47.5, 12.8, 87.8, -26.8],
-    [56.5, 22.8, 97.4, -19.2]
-  ];
-  for (const [x0, z0, x1, z1] of burgageWallWorldSpecs) {
+  const burgageWalls = HIGH_STREET_GARDEN_WALLS.flatMap(line =>
+    line.slice(1).map((end, i) => [...line[i], ...end]));
+  for (const [x0, z0, x1, z1] of burgageWalls) {
     const p0 = { x: x0, z: z0 };
     const p1 = { x: x1, z: z1 };
     const totalLen = Math.hypot(p1.x - p0.x, p1.z - p0.z);
     const ang = Math.atan2(-(p1.z - p0.z), p1.x - p0.x);
-    const segs = Math.max(4, Math.ceil(totalLen / 5.0));
+    const segs = Math.ceil(totalLen / 5.0);
     const segLen = totalLen / segs;
     for (let s = 0; s < segs; s++) {
       const t = (s + 0.5) / segs;
@@ -11580,9 +11579,10 @@ export function buildMalthouseAndSquare(mats, colliders) {
     [995, -18, 14.5, 534], [1030, 52, 15.0, 565], [990, 145, 14.0, 596], [640, -15, 13.5, 627]
   ];
   treePxCoords.forEach(([tpx, tpy, th, seed]) => {
-    const tw = mapToWorld(tpx, tpy);
+    const spot = mapToWorld(tpx, tpy);
+    const [tx, tz] = clearRearBuildings(spot.x, spot.z);
     const tree = createChilternTree(mats, th, seed);
-    tree.position.set(tw.x, getTerrainHeight(tw.x, tw.z) - 0.18, tw.z);
+    tree.position.set(tx, getTerrainHeight(tx, tz) - 0.18, tz);
     root.add(tree);
     if (tree.userData.canopy) animatedTrees.push(tree);
   });

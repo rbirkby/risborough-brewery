@@ -576,214 +576,160 @@ export const DUKE_STREET_FENCES = [
   sheetOutline([677, 302], [680, 278], [685, 258], [691, 238], [699, 221])
 ];
 
-// Retain modern survey data where the 1897 sheet ends.
+// Extensions and outbuildings behind the frontages, traced from the outer ink of the
+// 1897 sheet (assets/os-map-1897.jpg pixels). Each keeps four sides so that it can carry
+// its own roof. Only the outlines are recorded: heights, materials and names are assumed.
 export const OSM_MARKET_REAR_POLYS = {
-  'Cottage yard link': { h: 3.1, pts: osOutline([729, 439], [736, 456], [755, 445], [750, 435]) },
-  'High Street end bay': { h: 4.6, pts: osOutline([869, 419], [894, 398], [884, 377], [859, 398]) },
-  'High Street rear range': { h: 4.6, pts: osOutline([804, 473], [847, 437], [831, 423], [790, 454]) },
-  'Duke Street west rear bay': { h: 4.2, pts: osOutline([532, 174], [538, 197], [553, 193], [547, 170]) },
-  'Harris stable return': { h: 3.8, pts: osOutline([449, 375], [464, 383], [479, 370], [470, 361]) },
-  'Town Farm west return': { h: 4.2, pts: osOutline([416, 664], [425, 684], [442, 678], [436, 658]) },
-  'Post Office yard return': { h: 4.4, pts: osOutline([493, 399], [536, 360], [514, 353], [496, 367]) },
-  'Harris paddock shed': { h: 3.1, pts: osOutline([238, 224], [246, 239], [309, 187], [300, 175]) },
-  'Harris north store': { h: 3.2, pts: osOutline([233, 178], [254, 199], [277, 177], [256, 155]) },
-  'Duke Street west yard': { h: 4.3, pts: osOutline([563, 342], [578, 330], [564, 310], [549, 320]) },
-  'Duke Street west store': { h: 3.8, pts: osOutline([431, 56], [427, 86], [442, 89], [447, 59]) },
-  'Duke Street west link': { h: 4.2, pts: osOutline([447, 58], [445, 74], [500, 63], [495, 46]) },
-  'Duke Street west outbuilding': { h: 3.4, pts: osOutline([385, 26], [437, 9], [433, -5], [380, 12]) },
-  'Duke Street east yard range': { h: 4.2, pts: osOutline([686, 263], [689, 288], [773, 257], [763, 238]) },
-  'Duke Street east return': { h: 4.3, pts: osOutline([689, 288], [698, 318], [808, 273], [794, 249]) },
-  'Duke Street east outbuilding': { h: 3.1, pts: osOutline([724, 113], [737, 144], [791, 121], [776, 90]) },
-  'Duke Street north-west rear range': { h: 4.2, pts: sheetOutline([558, 382], [561, 399], [599, 394], [597, 379]) },
-  'Duke Street north-west rear wing': { h: 3.8, pts: sheetOutline([578, 346], [580, 358], [601, 356], [600, 344]) },
+  // Behind Duke Street, west side, from the north
+  'Buckingham Arms outbuilding': { h: 2.8, pts: sheetOutline([560, 87], [565, 113], [578, 110], [574, 81]) },
+  'Buckingham Arms rear range': { h: 3.2, pts: sheetOutline([527, 77], [531, 91], [578, 78], [573, 59]) },
+  'Buckingham Arms stable': { h: 3.6, pts: sheetOutline([579, 50], [579, 78], [609, 69], [595, 42]) },
   'Duke Street north-west store': { h: 3.4, pts: sheetOutline([577, 303], [579, 318], [608, 314], [606, 300]) },
-  'Duke Street north-east wing': { h: 3.4, pts: sheetOutline([707, 380], [709, 394], [730, 391], [727, 379]) },
+  'Duke Street north-west rear wing': { h: 3.8, pts: sheetOutline([577, 345], [579, 359], [602, 356], [601, 344]) },
+  'Duke Street north-west rear range': { h: 4.2, pts: sheetOutline([558, 382], [561, 399], [600, 394], [598, 379]) },
+  'Duke Street north-west link': { h: 3.2, pts: sheetOutline([587, 398], [590, 421], [603, 419], [600, 396]) },
+  'The Crown yard store': { h: 3.0, pts: sheetOutline([568, 452], [572, 464], [599, 458], [595, 445]) },
+  'Duke Street west outbuilding': { h: 3.4, pts: sheetOutline([515, 449], [519, 461], [559, 448], [556, 435]) },
+  'Duke Street west boundary sheds': { h: 2.5, pts: sheetOutline([502, 452], [532, 516], [541, 513], [517, 450]) },
+  'Duke Street west yard shed': { h: 2.4, pts: sheetOutline([557, 472], [560, 481], [575, 476], [572, 467]) },
+  dukeWestRear3: { h: 4.4, brickType: 'brickWarm', pts: sheetOutline([574, 500], [581, 519], [614, 510], [608, 491]) },
+  'Duke Street west garden sheds': { h: 2.5, pts: sheetOutline([556, 546], [572, 581], [585, 577], [566, 543]) },
+  'Duke Street west rear bay': { h: 4.0, pts: sheetOutline([630, 575], [637, 597], [650, 594], [644, 571]) },
+  dukeWestRear2: { h: 3.2, brickType: 'brickWarm', pts: sheetOutline([590, 616], [597, 623], [648, 601], [636, 594]) },
+  'Duke Street west yard': { h: 3.0, pts: sheetOutline([657, 689], [661, 704], [668, 698], [665, 684]) },
+  // Market Square, north-west side
+  postOfficeNorthRear: { h: 5.2, brickType: 'brickWarm', pts: sheetOutline([636, 668], [616, 681], [642, 723], [662, 706]) },
+  'Post Office north store': { h: 4.4, pts: sheetOutline([613, 632], [587, 648], [607, 683], [635, 665]) },
+  struttRear: { h: 5.4, brickType: 'brickWarm', pts: sheetOutline([620, 716], [578, 650], [564, 658], [609, 724]) },
+  'Post Office yard return': { h: 4.4, pts: sheetOutline([602, 737], [606, 748], [638, 719], [631, 714]) },
+  // Harris’s two parallel ranges. The cart sheds and stables face the coachyard, and
+  // their third and fourth points give the line of its paving and walls.
+  harrisCartShed: { h: 4.3, brickType: 'brickWarm', pts: sheetOutline([577, 722], [529, 652], [511, 663], [562, 733]) },
+  harrisStables: { h: 4.7, brickType: 'brickWarm', pts: sheetOutline([529, 652], [486, 588], [463, 596], [511, 663]) },
+  'Harris east stables': { h: 4.7, pts: sheetOutline([548, 650], [502, 583], [486, 588], [529, 652]) },
+  'Harris east cart shed': { h: 4.3, pts: sheetOutline([589, 713], [545, 652], [529, 652], [577, 722]) },
+  'Harris stable return': { h: 3.8, pts: sheetOutline([563, 734], [573, 744], [590, 737], [579, 723]) },
+  'Harris paddock shed': { h: 3.1, pts: sheetOutline([400, 618], [409, 630], [458, 588], [449, 576]) },
+  'Harris north store': { h: 3.2, pts: sheetOutline([400, 578], [415, 595], [434, 580], [418, 562]) },
+  harrisNorthShed: { h: 3.4, brickType: 'brickBrewery', pts: sheetOutline([458, 570], [464, 581], [491, 567], [480, 552]) },
+  stratfordsRear: { h: 4.9, brickType: 'brickWarm', pts: osOutline([435, 448], [471, 417], [454, 412], [419, 437]) },
+  oldVicarageRear1: { h: 5.5, brickType: 'brickBrewery', roofSet: 'slateTile', pts: sheetOutline([565, 837], [540, 815], [527, 829], [548, 850]) },
+  oldVicarageRear2: { h: 4.8, brickType: 'brickBrewery', roofSet: 'slateTile', pts: sheetOutline([540, 815], [512, 795], [503, 812], [527, 829]) },
+  'Old Vicarage yard store': { h: 2.4, pts: sheetOutline([489, 812], [490, 822], [515, 821], [513, 813]) },
+  // Three low projections behind the Old Library. The large W over the yard marks a well.
+  radhuniWestRear: { h: 3.2, isRender: true, pts: sheetOutline([454, 884], [458, 896], [480, 889], [476, 883]) },
+  'Old Library middle projection': { h: 3.2, isRender: true, pts: sheetOutline([484, 879], [488, 887], [503, 882], [499, 873]) },
+  radhuniEastRear: { h: 4.4, isRender: true, pts: sheetOutline([506, 866], [511, 878], [531, 871], [523, 857]) },
+  // Behind Duke Street, east side, from the north
   'Back Lane smithy range': { h: 2.7, pts: sheetOutline([726, 210], [715, 229], [772, 290], [786, 283]) },
-  'Buckingham Arms outbuilding': { h: 2.8, pts: sheetOutline([561, 85], [565, 112], [576, 110], [573, 83]) },
-  'Duke Street east store': { h: 3.4, pts: osOutline([691, 49], [696, 65], [723, 62], [719, 47]) },
-  'Duke Street east yard shed': { h: 3.5, pts: osOutline([727, 186], [733, 201], [764, 184], [756, 171]) },
-  'Back Lane west return': { h: 4.0, pts: osOutline([837, 122], [848, 143], [918, 109], [902, 91]) },
-  'Back Lane east store': { h: 3.9, pts: osOutline([1151, 64], [1167, 79], [1245, 14], [1231, 0]) },
-  'High Street yard store': { h: 4.2, pts: osOutline([918, 578], [941, 560], [926, 545], [908, 567]) },
-  'High Street long range': { h: 4.6, pts: osOutline([907, 628], [922, 650], [1052, 524], [1033, 503]) },
-  'High Street yard return': { h: 4.1, pts: osOutline([937, 636], [945, 646], [967, 625], [957, 616]) },
-  'George and Dragon south return': { h: 4.6, pts: osOutline([885, 610], [893, 619], [908, 606], [899, 597]) },
-  struttRear: {
-    h: 5.4,
-    brickType: 'brickWarm',
-    roofSet: 'clayTile',
-    pts: osOutline([514, 353], [461, 270], [445, 281], [499, 364])
-  },
-  postOfficeNorthRear: {
-    h: 5.2,
-    brickType: 'brickWarm',
-    roofSet: 'clayTile',
-    pts: osOutline([562, 343], [506, 244], [478, 261], [539, 361])
-  },
-  // W. M. Harris real 1897 OS Cart Sheds & Stables range lining the SW side of the coachyard behind the trap entrance!
-  harrisCartShed: {
-    h: 4.3,
-    brickType: 'brickWarm',
-    roofSet: 'clayTile',
-    pts: osOutline([480, 354], [423, 277], [395, 297], [449, 375])
-  },
-  harrisStables: {
-    h: 4.9,
-    brickType: 'brickWarm',
-    roofSet: 'clayTile',
-    pts: osOutline([423, 277], [361, 184], [327, 204], [395, 297])
-  },
-  harrisNorthShed: {
-    h: 3.6,
-    brickType: 'brickBrewery',
-    roofSet: 'clayTile',
-    pts: osOutline([351, 190], [326, 152], [307, 167], [332, 202])
-  },
-  // Stratfords rear return
-  stratfordsRear: {
-    h: 4.9,
-    brickType: 'brickWarm',
-    roofSet: 'clayTile',
-    pts: osOutline([435, 448], [471, 417], [454, 412], [419, 437])
-  },
-  // The Old Vicarage stepped rear garden wings extending NW (trimmed cleanly to the 1897 OS ink lines!)
-  oldVicarageRear1: {
-    h: 5.5,
-    brickType: 'brickBrewery',
-    roofSet: 'slateTile',
-    pts: osOutline([414, 535], [441, 509], [401, 476], [381, 496])
-  },
-  oldVicarageRear2: {
-    h: 4.8,
-    brickType: 'brickBrewery',
-    roofSet: 'slateTile',
-    pts: osOutline([381, 496], [401, 476], [375, 464], [361, 478])
-  },
-  // Radhuni (The Old Library) rear-west extension & rear-east link behind radhuniGable (aligned to 1897 OS!)
-  radhuniWestRear: {
-    h: 4.6,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([309, 583], [290, 564], [324, 530], [338, 539])
-  },
-  radhuniEastRear: {
-    h: 5.2,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([380, 558], [396, 553], [391, 526], [372, 539])
-  },
-  // Duke Street rear wings (aligned directly to the 1897 OS ink lines!)
-  dukeEastRear0: {
-    h: 5.0,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([685, 255], [740, 239], [732, 200], [679, 217])
-  },
-  dukeWestRear2: {
-    h: 5.0,
-    brickType: 'brickWarm',
-    roofSet: 'clayTile',
-    pts: osOutline([545, 192], [550, 209], [483, 229], [479, 218])
-  },
-  dukeWestRear3: {
-    h: 5.0,
-    brickType: 'brickWarm',
-    roofSet: 'clayTile',
-    pts: osOutline([469, 71], [478, 103], [509, 95], [500, 63])
-  },
-  // South Market Square, Church Street South & High Street West rear wings (aligned to 1897 OS!)
-  cesRearMid: {
-    h: 5.0,
-    brickType: 'brickBrewery',
-    roofSet: 'clayTile',
-    pts: [[-41.403, 36.591], [-45.074, 37.889], [-43.155, 43.294], [-39.488, 41.997]]
-  },
-  cesRearSouth: {
-    h: 5.2,
-    brickType: 'brickBrewery',
-    roofSet: 'clayTile',
-    pts: [[-39.488, 41.997], [-44.200, 43.650], [-42.800, 46.800], [-38.100, 45.100]]
-  },
-  townFarmRear: {
-    h: 5.2,
-    brickType: 'brickRed',
-    roofSet: 'clayTile',
-    pts: osOutline([445, 656], [468, 689], [493, 673], [484, 645])
-  },
-  whiteleafRearMid: {
-    h: 5.5,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([492, 645], [495, 692], [514, 692], [512, 645])
-  },
-  whiteleafRearEast: {
-    h: 5.3,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([543, 646], [543, 689], [560, 688], [562, 646])
-  },
-  jnpRearBay: {
-    h: 5.0,
-    brickType: 'brickBrewery',
-    roofSet: 'slateTile',
-    pts: [[4.734, 29.644], [4.045, 31.870], [7.003, 32.794], [7.713, 30.490]]
-  },
-  highStWestRear1: {
-    h: 5.2,
-    brickType: 'brickRed',
-    roofSet: 'slateTile',
-    pts: [[12.354, 39.072], [5.665, 45.707], [9.003, 49.069], [16.012, 42.138]]
-  },
-  highStWestRear2: {
-    h: 5.2,
-    brickType: 'brickRed',
-    roofSet: 'slateTile',
-    pts: [[16.012, 42.138], [9.003, 49.069], [13.533, 52.620], [20.244, 46.178]]
-  },
-  highStWestRear3: {
-    h: 4.8,
-    brickType: 'brickRed',
-    roofSet: 'slateTile',
-    pts: [[9.003, 49.069], [6.686, 51.128], [10.975, 55.091], [13.533, 52.620]]
-  },
-  // High Street East rear wings (aligned to the 1897 OS burgage plots!)
-  highStEast1RearMain: {
-    h: 5.2,
-    brickType: 'brickWarm',
-    roofSet: 'slateTile',
-    pts: osOutline([768, 494], [801, 535], [821, 518], [789, 486])
-  },
-  highStEast1RearSE: {
-    h: 4.8,
-    brickType: 'brickWarm',
-    roofSet: 'slateTile',
-    pts: osOutline([789, 486], [803, 500], [900, 420], [894, 398])
-  },
-  highStEast2RearSE: {
-    h: 5.2,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([805, 572], [828, 598], [844, 583], [822, 557])
-  },
-  highStEast2RearNW: {
-    h: 5.2,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([786, 550], [802, 570], [820, 555], [804, 536])
-  },
-  highStEast2RearLong: {
-    h: 4.8,
-    isRender: true,
-    roofSet: 'clayTile',
-    pts: osOutline([804, 536], [820, 555], [849, 529], [837, 511])
-  },
-  highStEast3RearNW: {
-    h: 5.1,
-    brickType: 'brickRed',
-    roofSet: 'clayTile',
-    pts: osOutline([834, 591], [867, 628], [920, 578], [883, 542])
-  }
+  'Back Lane smithy store': { h: 2.4, pts: sheetOutline([784, 297], [793, 313], [800, 309], [791, 291]) },
+  'Duke Street north-east shed': { h: 2.4, pts: sheetOutline([696, 319], [698, 330], [705, 329], [702, 318]) },
+  'Duke Street north-east washhouse': { h: 2.4, pts: sheetOutline([701, 355], [702, 364], [713, 362], [711, 353]) },
+  'Duke Street north-east wing': { h: 3.4, pts: sheetOutline([707, 380], [709, 394], [730, 391], [727, 379]) },
+  'Duke Street east shed': { h: 2.4, pts: sheetOutline([726, 437], [728, 447], [737, 445], [734, 434]) },
+  'Duke Street east washhouse': { h: 2.3, pts: sheetOutline([733, 463], [735, 470], [746, 467], [745, 460]) },
+  'Duke Street east store': { h: 3.0, pts: sheetOutline([754, 479], [755, 490], [781, 488], [779, 477]) },
+  'Duke Street east garden shed': { h: 2.4, pts: sheetOutline([768, 490], [771, 501], [785, 499], [784, 489]) },
+  'Duke Street east outbuilding': { h: 3.1, pts: sheetOutline([780, 528], [791, 552], [833, 533], [821, 510]) },
+  'Duke Street east yard shed': { h: 3.2, pts: sheetOutline([779, 586], [785, 600], [826, 581], [820, 572]) },
+  dukeEastRear0: { h: 5.0, isRender: true, pts: sheetOutline([785, 597], [748, 607], [752, 636], [788, 625]) },
+  'Duke Street east yard range': { h: 4.2, pts: sheetOutline([752, 645], [755, 664], [819, 640], [812, 626]) },
+  'Duke Street east return': { h: 4.3, pts: sheetOutline([754, 664], [762, 687], [843, 657], [832, 636]) },
+  'Duke Street east return store': { h: 3.2, pts: sheetOutline([833, 636], [841, 654], [857, 643], [849, 627]) },
+  'Back Lane west return': { h: 4.0, pts: sheetOutline([868, 535], [877, 551], [931, 524], [918, 511]) },
+  'Plot 451 west shed': { h: 2.6, pts: sheetOutline([851, 607], [855, 621], [879, 609], [873, 599]) },
+  'Plot 451 middle shed': { h: 2.6, pts: sheetOutline([899, 586], [905, 597], [924, 584], [917, 573]) },
+  'Plot 451 lane shed': { h: 2.3, pts: sheetOutline([946, 576], [950, 584], [961, 577], [957, 568]) },
+  'Back Lane garden shed': { h: 2.3, pts: sheetOutline([880, 454], [884, 464], [891, 461], [889, 451]) },
+  'Back Lane east store': { h: 3.6, pts: sheetOutline([1112, 488], [1125, 500], [1172, 462], [1160, 449]) },
+  // Behind Market Square, south side, and round the yard beyond
+  'Town Farm west return': { h: 4.4, pts: sheetOutline([549, 953], [555, 972], [578, 969], [573, 947]) },
+  townFarmRear: { h: 4.8, brickType: 'brickRed', pts: sheetOutline([584, 947], [598, 976], [618, 970], [606, 943]) },
+  whiteleafRearMid: { h: 3.4, isRender: true, pts: sheetOutline([607, 942], [613, 960], [621, 960], [620, 942]) },
+  whiteleafRearEast: { h: 5.0, isRender: true, pts: sheetOutline([645, 943], [646, 984], [660, 984], [659, 943]) },
+  'Market Square south lean-to': { h: 2.8, pts: sheetOutline([659, 943], [659, 963], [666, 963], [666, 943]) },
+  'Market Square south return': { h: 4.2, pts: sheetOutline([646, 984], [634, 1001], [660, 1000], [660, 984]) },
+  'Market Square south rear wing': { h: 4.6, pts: sheetOutline([675, 944], [675, 971], [689, 974], [689, 943]) },
+  'Belmont House privy': { h: 2.4, pts: sheetOutline([687, 984], [687, 1003], [697, 1002], [696, 983]) },
+  'Town Farm yard range': { h: 4.0, pts: sheetOutline([609, 1004], [640, 1057], [663, 1045], [633, 993]) },
+  'Town Farm yard store': { h: 3.2, pts: sheetOutline([652, 1051], [661, 1072], [677, 1067], [663, 1045]) },
+  'Town Farm yard return': { h: 3.8, pts: sheetOutline([661, 1072], [669, 1097], [694, 1097], [677, 1067]) },
+  'Town Farm south range': { h: 4.2, pts: sheetOutline([668, 1097], [619, 1131], [632, 1158], [694, 1097]) },
+  'Town Farm west range': { h: 4.2, pts: sheetOutline([558, 1070], [617, 1172], [632, 1153], [575, 1064]) },
+  // Behind Church Street, south side
+  cesRearMid: { h: 5.0, brickType: 'brickBrewery', pts: sheetOutline([482, 975], [493, 1012], [509, 1009], [495, 971]) },
+  'Church Street south side wing': { h: 3.6, pts: sheetOutline([501, 984], [509, 1009], [518, 1006], [510, 980]) },
+  cesRearSouth: { h: 4.4, brickType: 'brickBrewery', pts: sheetOutline([493, 1012], [497, 1031], [533, 1020], [527, 1003]) },
+  'Church Street south long range': { h: 4.6, pts: sheetOutline([418, 996], [431, 1050], [464, 1048], [447, 986]) },
+  'Church Street south cross range': { h: 4.2, pts: sheetOutline([431, 1050], [438, 1084], [470, 1070], [464, 1048]) },
+  'Church Street south workshop': { h: 3.4, pts: sheetOutline([464, 1048], [470, 1070], [485, 1064], [479, 1044]) },
+  'Church Street south store': { h: 3.2, pts: sheetOutline([478, 1036], [485, 1064], [500, 1060], [491, 1032]) },
+  'Church Street south shed': { h: 3.0, pts: sheetOutline([401, 1082], [407, 1096], [435, 1085], [429, 1069]) },
+  'Vine House yard range': { h: 4.4, pts: sheetOutline([355, 1027], [387, 1084], [411, 1066], [377, 1022]) },
+  'Vine House yard return': { h: 3.8, pts: sheetOutline([371, 1052], [350, 1073], [359, 1084], [372, 1072]) },
+  'Vine House south range': { h: 4.2, pts: sheetOutline([372, 1072], [321, 1117], [333, 1132], [384, 1086]) },
+  'Vine House far shed': { h: 3.2, pts: sheetOutline([280, 1161], [291, 1171], [322, 1146], [309, 1135]) },
+  'Rising Sun rear range': { h: 4.4, pts: sheetOutline([273, 1053], [292, 1066], [323, 1022], [306, 1009]) },
+  'Rising Sun west store': { h: 3.4, pts: sheetOutline([240, 1050], [261, 1071], [273, 1053], [252, 1039]) },
+  'Rising Sun yard range': { h: 4.2, pts: sheetOutline([273, 1053], [259, 1075], [279, 1092], [294, 1067]) },
+  'Rising Sun south range': { h: 4.2, pts: sheetOutline([258, 1076], [214, 1135], [236, 1152], [274, 1092]) },
+  'Rising Sun yard store': { h: 3.0, pts: sheetOutline([262, 1110], [242, 1133], [261, 1139], [271, 1122]) },
+  'Rising Sun south store': { h: 3.0, pts: sheetOutline([246, 1137], [238, 1154], [261, 1163], [270, 1151]) },
+  // Behind High Street, west side
+  highStWestRear1: { h: 5.2, brickType: 'brickRed', roofSet: 'slateTile', pts: sheetOutline([709, 1000], [722, 1014], [750, 990], [735, 977]) },
+  highStWestRear2: { h: 4.8, brickType: 'brickRed', roofSet: 'slateTile', pts: sheetOutline([769, 1010], [739, 1036], [752, 1054], [787, 1026]) },
+  highStWestRear3: { h: 4.4, brickType: 'brickRed', roofSet: 'slateTile', pts: sheetOutline([739, 1036], [707, 1064], [720, 1080], [752, 1054]) },
+  'High Street west wash-house': { h: 3.0, pts: sheetOutline([703, 1026], [711, 1042], [732, 1031], [722, 1016]) },
+  'High Street west yard store': { h: 2.8, pts: sheetOutline([677, 1032], [687, 1051], [702, 1038], [688, 1017]) },
+  // Behind High Street, east side
+  'Cottage yard link': { h: 3.1, pts: sheetOutline([786, 782], [793, 795], [806, 787], [802, 778]) },
+  highStEast1RearSE: { h: 4.8, brickType: 'brickWarm', roofSet: 'slateTile', pts: sheetOutline([811, 813], [836, 822], [918, 764], [903, 748]) },
+  highStEast1RearMain: { h: 4.6, brickType: 'brickWarm', roofSet: 'slateTile', pts: sheetOutline([820, 826], [845, 858], [858, 846], [835, 822]) },
+  highStEast2RearNW: { h: 5.0, isRender: true, pts: sheetOutline([835, 867], [865, 903], [874, 892], [851, 857]) },
+  highStEast2RearLong: { h: 2.8, isRender: true, pts: sheetOutline([854, 857], [860, 875], [867, 870], [862, 851]) },
+  'High Street east wash-house': { h: 2.6, pts: sheetOutline([860, 848], [865, 855], [883, 841], [877, 832]) },
+  highStEast3RearNW: { h: 5.0, brickType: 'brickRed', pts: sheetOutline([868, 886], [890, 922], [932, 881], [905, 851]) },
+  'George and Dragon south return': { h: 3.4, pts: sheetOutline([889, 921], [897, 931], [909, 918], [902, 909]) },
+  'High Street yard store': { h: 3.8, pts: sheetOutline([927, 870], [934, 884], [957, 866], [944, 856]) },
+  'High Street long range': { h: 4.4, pts: sheetOutline([946, 894], [958, 908], [1035, 838], [1021, 822]) },
+  'High Street yard range': { h: 4.0, pts: sheetOutline([925, 926], [935, 941], [963, 910], [950, 898]) },
+  'High Street yard return': { h: 3.0, pts: sheetOutline([951, 926], [957, 932], [970, 917], [963, 910]) },
+  'High Street lane barn': { h: 4.6, pts: sheetOutline([1067, 756], [1094, 780], [1134, 742], [1106, 717]) },
+  'Bakery rear range': { h: 4.6, pts: sheetOutline([942, 990], [962, 1008], [1015, 949], [1000, 935]) },
+  'Bakery yard store': { h: 3.4, pts: sheetOutline([996, 975], [1008, 992], [1028, 972], [1015, 959]) },
+  'Cross Keys lean-to': { h: 2.8, pts: sheetOutline([966, 1011], [977, 1024], [993, 1011], [981, 996]) },
+  'Cross Keys rear wing': { h: 4.4, pts: sheetOutline([982, 1032], [995, 1048], [1018, 1033], [1004, 1018]) },
+  'Cross Keys stable': { h: 3.8, pts: sheetOutline([1023, 1003], [1040, 1018], [1067, 993], [1052, 979]) },
+  'Cross Keys coach house': { h: 4.2, pts: sheetOutline([1044, 970], [1062, 985], [1106, 946], [1089, 930]) },
+  'Cross Keys coach house return': { h: 3.6, pts: sheetOutline([1090, 964], [1098, 977], [1118, 957], [1105, 943]) },
+  'High Street far garden shed': { h: 2.8, pts: sheetOutline([1167, 881], [1180, 892], [1209, 864], [1197, 852]) }
 };
+
+// Garden walls between the High Street plots, from the same sheet.
+export const HIGH_STREET_GARDEN_WALLS = [
+  sheetOutline([886, 859], [1062, 682]),
+  sheetOutline([957, 860], [1016, 799], [1006, 785], [1091, 704]),
+  sheetOutline([1036, 837], [1092, 782])
+];
+
+// Move background planting out of the yards' buildings.
+export function clearRearBuildings(x, z, margin = 2.5) {
+  for (const { pts } of Object.values(OSM_MARKET_REAR_POLYS)) {
+    const cx = (pts[0][0] + pts[1][0] + pts[2][0] + pts[3][0]) / 4;
+    const cz = (pts[0][1] + pts[1][1] + pts[2][1] + pts[3][1]) / 4;
+    let gap = -Infinity, nx = 0, nz = 0;
+    pts.forEach(([ax, az], i) => {
+      const [bx, bz] = pts[(i + 1) % pts.length];
+      const length = Math.hypot(bx - ax, bz - az);
+      let ex = (bz - az) / length, ez = (ax - bx) / length;
+      if ((cx - ax) * ex + (cz - az) * ez > 0) { ex = -ex; ez = -ez; }
+      const d = (x - ax) * ex + (z - az) * ez;
+      if (d > gap) { gap = d; nx = ex; nz = ez; }
+    });
+    if (gap < margin) { x += nx * (margin - gap); z += nz * (margin - gap); }
+  }
+  return [x, z];
+}
 
 // Surrounding Market Square, Duke Street, High Street & Church End Buildings
 // West, North-West & South Market Square buildings mapped 1:1 to exact modern OSM positions, sizes & angles;

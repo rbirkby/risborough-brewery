@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './terrainData.js';
-import { GARDEN_POLYGONS_PX, mapToWorld, clearHighStreet, clearDukeStreet } from './mapLayout.js';
+import { GARDEN_POLYGONS_PX, mapToWorld, clearHighStreet, clearDukeStreet, clearRearBuildings } from './mapLayout.js';
 import { getSharedLeafClusterGeo } from './malthouseAndSquare.js';
 
 // Interpretive background planting. The surveyed town, roads and colliders
@@ -15,7 +15,7 @@ export function addLandscape(scene, mats) {
   function grove(x, z, count, spread, height) {
     for (let i = 0; i < count; i++) {
       const angle = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
-      const [tx,tz] = clearDukeStreet(...clearHighStreet(x + r * Math.cos(angle), z + r * Math.sin(angle)));
+      const [tx,tz] = clearRearBuildings(...clearDukeStreet(...clearHighStreet(x + r * Math.cos(angle), z + r * Math.sin(angle))));
       trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h: height * (.59 + .5 * rand()) });
     }
   }
@@ -42,7 +42,7 @@ export function addLandscape(scene, mats) {
     [-62, -186, 10, 12, 15], [-94, -170, 10, 12, 16], [62, -186, 10, 12, 15], [92, -168, 10, 12, 16]]) {
     for (let i = 0; i < count; i++) {
       const angle = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
-      const tx = x + r * Math.cos(angle), tz = z + r * Math.sin(angle);
+      const [tx, tz] = clearRearBuildings(x + r * Math.cos(angle), z + r * Math.sin(angle));
       trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h: height * (.59 + .5 * rand()) });
     }
   }
