@@ -429,7 +429,7 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
     if (!key && !hasSkyAO && !mat.defines.SITE_GRASS && !mat.defines.SITE_MASONRY && !mat.defines.SITE_WATER) continue;
     if (hasSkyAO) mat.defines.SITE_AO = 1;
     mat.onBeforeCompile = shader => shadeSurface(shader, uniforms);
-    if (!key) continue;
+    if (!key || !mat.map) continue; // a plain colour has no texture to upgrade
     if (key.startsWith('brick') || key === 'creamRender') mat.defines.SITE_MASONRY = 1;
     if (key === 'footpath') mat.defines.SITE_FOOTPATH = 1;
     if (key === 'gutter') mat.defines.SITE_GUTTER = 1;

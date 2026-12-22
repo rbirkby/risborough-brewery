@@ -896,35 +896,36 @@ export const SQUARE_BUILDINGS = {
   // Duke Street West & East frontages heading NNW from Market Square (aligned to 1897 OS!)
   dukeWest: [
     {
-      x: -0.138, z: -31.703, rotY: 1.7601, w: 7.878, d: 6.236, h: 5.8, isRender: true, hasAwning: false,
+      x: -0.138, z: -31.703, rotY: 1.7601, w: 7.878, d: 6.236, h: 5.8, downpipe: 'left', isRender: true, hasAwning: false,
       polyWorld: [[-1.906, -24.146], [-4.010, -35.423], [2.183, -36.158], [3.665, -28.421]]
     },
-    { ...osFront([599, 263], [591, 216], 23), h: 5.0, front: 'creeper' },
+    { ...osFront([599, 263], [591, 216], 23), brickType: 'brickBrewery', h: 5.0, front: 'creeper' },
     // The next five follow the 1897 party walls and the Frith photograph looking south.
     { ...osFront([589.8, 190], [575.3, 140.3], 36), h: 4.2, front: 'range' },
-    { ...osFront([575.3, 140.3], [570.4, 123.6], 42), h: 4.4, front: 'narrow' },
+    { ...osFront([575.3, 140.3], [570.4, 123.6], 42), brickType: 'brickBrewery', h: 4.4, front: 'narrow' },
     { ...osFront([570.4, 123.6], [562.9, 97.9], 55), h: 5.1, front: 'rendered' },
     { ...osFront([562.9, 97.9], [546.6, 40], 51), h: 5.0, front: 'shop' },
-    { ...osFront([546.6, 40], [540, 16], 46), h: 5.2, isRender: false, hasAwning: false },
+    { ...osFront([546.6, 40], [540, 16], 46), brickType: 'brickBrewery', h: 5.2, downpipe: 'left', isRender: false, hasAwning: false },
     // North of the old map edge, traced from the larger 1897 scan. The Crown is placed by the
     // distances given to the magistrates in 1929 and by the census order of the houses.
-    { ...sheetFront([638, 452], [638, 418], 36), h: 5.8, isRender: false, hasAwning: false, sign: 'crown' },
-    { ...sheetFront([638, 418], [635, 393], 36), h: 5.4, isRender: false, hasAwning: false },
-    { ...sheetFront([635, 393], [631, 361], 32), h: 5.5, isRender: true, hasAwning: false },
-    { ...sheetFront([631, 361], [630, 343], 29), h: 4.9, isRender: false, hasAwning: false },
-    { ...sheetFront([630, 343], [628, 320], 31), h: 5.0, isRender: false, hasAwning: false },
-    { ...sheetFront([628, 320], [626, 298], 18), h: 4.8, isRender: false, hasAwning: false }
+    { ...sheetFront([638, 452], [638, 418], 36), brickType: 'brickRed', h: 5.8, downpipe: 'left', isRender: false, hasAwning: false, sign: 'crown' },
+    { ...sheetFront([638, 418], [635, 393], 36), brickType: 'brickBrewery', h: 5.4, downpipe: 'right', isRender: false, hasAwning: false }, // dark line at this corner c.1910, SWOP BFP06553
+    { ...sheetFront([635, 393], [631, 361], 32), h: 5.5, downpipe: 'right', isRender: true, hasAwning: false },
+    { ...sheetFront([631, 361], [630, 343], 29), brickType: 'brickRed', h: 4.9, downpipe: 'right', isRender: false, hasAwning: false },
+    { ...sheetFront([630, 343], [628, 320], 31), h: 5.0, downpipe: 'right', isRender: false, hasAwning: false },
+    { ...sheetFront([628, 320], [626, 298], 18), brickType: 'brickBrewery', h: 4.8, downpipe: 'right', isRender: false, hasAwning: false }
   ],
   // Detached at the fork, its bay windows facing back down Duke Street.
   buckinghamArms: { ...sheetFront([586, 154], [628, 148], 57), h: 5.3 },
   dukeEast: [
     { x: 14.002, z: -38.464, rotY: -1.4398, w: 14.619, d: 6.503, h: 5.3, isRender: true, hasAwning: true },
-    { ...osFront([635.1, 166.4], [641, 211], 50), h: 5.1, front: 'whitePair' },
-    { ...osFront([622, 80], [643, 151], 56), h: 5.4, isRender: true, hasAwning: false },
-    { ...osFront([597.15, -4], [622, 80], 55), h: 5.2, isRender: false, hasAwning: false },
-    { ...sheetFront([679, 389], [684, 438], 28), h: 5.3, isRender: false, hasAwning: false },
-    { ...sheetFront([675, 349], [679, 389], 24), h: 5.1, isRender: false, hasAwning: false },
-    { ...sheetFront([672, 321], [675, 349], 23), h: 5.0, isRender: false, hasAwning: false }
+    { ...osFront([635.1, 166.4], [641, 211], 50), brickType: 'brickBrewery', h: 5.1, front: 'whitePair' },
+    // Set back from the pavement, on bare ground
+    { ...osFront([622, 80], [643, 151], 56), h: 5.4, setBack: true, downpipe: 'right', isRender: true, hasAwning: false },
+    { ...osFront([597.15, -4], [622, 80], 55), h: 5.2, downpipe: 'right', isRender: false, hasAwning: false },
+    { ...sheetFront([679, 389], [684, 438], 28), h: 5.3, downpipe: 'left', isRender: false, hasAwning: false },
+    { ...sheetFront([675, 349], [679, 389], 24), h: 5.1, downpipe: 'left', isRender: false, hasAwning: false },
+    { ...sheetFront([672, 321], [675, 349], 23), h: 5.0, downpipe: 'left', isRender: false, hasAwning: false }
   ],
   // Duke Street East shop/terrace (left of Manager's Residence) filling the trapezoidal gap to dukeEast[0]!
   dukeEastCottages: {

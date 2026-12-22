@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   createBrickBox, createQuadGableRoof, createChimneyStack, createWindow, createDoor,
-  createStoneStep, createDownpipe, createIvyCluster, addIronGutter, setShadow
+  createDownpipe, createIvyCluster, addIronGutter, setShadow
 } from './archHelpers.js';
 
 // Duke Street houses seen in the Frith view looking south from about z = -82.
@@ -9,7 +9,7 @@ import {
 // footprints come from the 1897 sheet. Work rightwards from the left end of
 // each front, with the wall face at z = 0.
 export function buildDukeStreetHouse(site, mats) {
-  const { w, d, h } = site;
+  const { w, d, h, brickType = 'brickRed' } = site;
   const root = new THREE.Group(), front = new THREE.Group();
   root.name = `Duke Street — ${site.front}`;
   front.position.set(-w/2, 0, d/2);
@@ -23,15 +23,14 @@ export function buildDukeStreetHouse(site, mats) {
   const box = (mat, x, y, z, bw, bh, bd) => place(new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), mat), x, y, z);
   const sash = (x, y, ww, wh, lift = 0) => place(createWindow({ w: ww, h: wh, lift, mats }), x, y);
   const casement = (x, y, ww, wh) => place(createWindow({ w: ww, h: wh, style: 'casement', lights: 2, mats, hasArchLintel: false }), x, y);
-  const door = (x, dw = .85, dh = 2.0, doorMat = mats.woodGreen) => {
-    place(createDoor({ w: dw, h: dh, mats, doorMat, hasStep: false }), x, .08);
-    place(createStoneStep(dw + .3, .12, .34, mats), x, .05, .2);
-  };
+  // Raised onto its threshold stone once the house is seated on the street
+  const door = (x, dw = .85, dh = 2.0, doorMat = mats.woodGreen) =>
+    place(createDoor({ w: dw, h: dh, mats, doorMat, hasStep: false }), x, 0);
   const stack = (x, base, top, sw, sd, pots) =>
     place(createChimneyStack({ w: sw, d: sd, h: top - base, pots, mats }), x, base, -d/2);
-  const pipe = x => place(createDownpipe(h - .1, mats), x, 0, .07);
+  const pipe = x => place(createDownpipe(h - .1, mats, .17), x, 0, .08);
 
-  function shell({ finish = 'brickWarm', roofSet = 'clayTile', pitchH = 2.3, eave = .2 } = {}) {
+  function shell({ finish = brickType, roofSet = 'clayTile', pitchH = 2.3, eave = .2 } = {}) {
     const body = createBrickBox(w, h, d, mats, finish);
     body.position.y = h/2;
     body.userData.isSquareCollider = true;
@@ -39,7 +38,7 @@ export function buildDukeStreetHouse(site, mats) {
     root.add(createQuadGableRoof({
       pA0: [-w/2, -d/2], pA1: [-w/2, d/2], pB0: [w/2, -d/2], pB1: [w/2, d/2],
       yBase: h, pitchH, overhangEave: eave, overhangGable: .04, roofSet,
-      gableBrickType: finish, gutterEdge: 1, mats
+      gableBrickType: finish, gableRepeat: 1, gutterEdge: 1, mats
     }));
     return body;
   }
@@ -48,11 +47,16 @@ export function buildDukeStreetHouse(site, mats) {
     const skin = box(material, (a + b)/2, h/2, .015, b - a, h, .03);
     skin.userData.isWindowWall = true;
   };
-  const colourWash = colour => {
-    const finish = mats.creamRender.clone();
-    finish.userData = { ...mats.creamRender.userData };
-    finish.color.set(colour);
-    finish.map = null; // fresh limewash, without the old render's staining
+  const smoothRender = colour => {
+    const finish = new THREE.MeshStandardMaterial({ color: colour, roughness: .92 });
+    finish.defines.SITE_LIMEWASH = 1;
+    return finish;
+  };
+  // White-painted brick, with the courses still showing through
+  const paintedBrick = () => {
+    const finish = mats.makeScaledBrick(mats.sets.brickSilverGrey, w/2.2, h/1.9).clone();
+    finish.userData.finish = 'brickLimewash';
+    finish.color.set('#f7f6f1');
     return finish;
   };
 
@@ -61,6 +65,7 @@ export function buildDukeStreetHouse(site, mats) {
     range() {
       shell({ roofSet: 'slateTile', pitchH: 1.95 });
       const mid = w*.485, right = w;
+      // Pipes at the middle and north end, as in the Frith and c.1910 views.
       // Openings measured from the middle stack leftwards, then from the right-hand end.
       for (const x of [.55, 2.15, 3.85]) sash(mid - x, 3.32, .7, 1.05, x === 2.15 ? .14 : 0);
       for (const x of [.95, 2.0, 3.05, 4.1]) sash(right - x, 3.32, .7, 1.05, x === 3.05 ? .16 : 0);
@@ -78,10 +83,11 @@ export function buildDukeStreetHouse(site, mats) {
       shell({ pitchH: 2.0 });
       for (const x of [.6, w/2, w - .6]) sash(x, 3.45, .62, 1.2);
       sash(.62, 1.42, .72, 1.3);
+      pipe(w - .08);
       door(w - .9, .85, 2.0, mats.woodDark);
-      box(mats.woodDark, w - .9, 2.34, .3, 1.3, .07, .62);
+      box(mats.woodDark, w - .9, 2.62, .3, 1.3, .07, .62);
       for (const side of [-1, 1]) {
-        const bracket = box(mats.woodDark, w - .9 + side*.52, 2.14, .2, .06, .06, .46);
+        const bracket = box(mats.woodDark, w - .9 + side*.52, 2.42, .2, .06, .06, .46);
         bracket.rotation.x = -Math.PI/4;
       }
     },
@@ -89,7 +95,7 @@ export function buildDukeStreetHouse(site, mats) {
     // over the timber shop window at its right-hand end.
     rendered() {
       shell({ pitchH: 2.1, eave: .5 });
-      coat(colourWash('#d9d2c0'));
+      coat(smoothRender('#d3cbb8'));
       for (const x of [w*.2, w*.5, w*.8]) {
         place(createWindow({ w: .52, h: 1.3, mats, frameMat: mats.woodDark, hasArchLintel: false }), x, 3.95, .04);
       }
@@ -98,7 +104,7 @@ export function buildDukeStreetHouse(site, mats) {
       door(w*.42, .85, 2.05, mats.woodDark);
       // Shop window: brick base, glazed on three sides, with a fascia above.
       const bw = 1.75, bd = .95, x = w - bw/2 - .05, sill = .72, head = 2.42;
-      const base = place(createBrickBox(bw, sill, bd, mats, 'brickWarm'), x, sill/2, bd/2);
+      const base = place(createBrickBox(bw, sill, bd, mats, 'brickBrewery'), x, sill/2, bd/2);
       base.userData.isSquareCollider = true;
       const joinery = mats.whitePaint;
       box(mats.windowInteriorBacking, x, (sill + head)/2, bd/2, bw - .3, head - sill, bd - .3);
@@ -133,11 +139,11 @@ export function buildDukeStreetHouse(site, mats) {
       shell({ pitchH: 2.4 });
       for (const t of [.12, .34, .60, .85]) casement(w*t, 3.92, 1.0, 1.2);
       door(.72, .9, 2.05, mats.woodDark);
-      const hood = box(mats.slateRoof, .95, 2.52, .4, 1.75, .06, .92);
+      const hood = box(mats.slateRoof, .95, 2.80, .4, 1.75, .06, .92);
       hood.rotation.x = .3;
-      box(mats.woodDark, .95, 2.42, .72, 1.75, .08, .06);
+      box(mats.woodDark, .95, 2.70, .72, 1.75, .08, .06);
       const curve = new THREE.QuadraticBezierCurve3(
-        new THREE.Vector3(1.75, 1.7, .02), new THREE.Vector3(1.75, 2.2, .1), new THREE.Vector3(1.75, 2.4, .72));
+        new THREE.Vector3(1.75, 1.98, .02), new THREE.Vector3(1.75, 2.48, .1), new THREE.Vector3(1.75, 2.68, .72));
       place(new THREE.Mesh(new THREE.TubeGeometry(curve, 10, .018, 6), mats.ironDark), 0, 0, 0);
       for (const t of [.34, .60]) {
         casement(w*t, 1.45, .95, 1.4);
@@ -160,6 +166,7 @@ export function buildDukeStreetHouse(site, mats) {
       sash(w*.18, 1.5, .95, 1.4);
       sash(w*.5, 1.5, .95, 1.4);
       door(w*.8, .95, 2.1);
+      pipe(.1);
       stack(w*.3, h + 2.1, h + 4.0, .95, .75, 2);
       const leaves = [];
       for (let i = 0; i < 26; i++) {
@@ -173,7 +180,7 @@ export function buildDukeStreetHouse(site, mats) {
     // White-fronted pair at the passage, its north gable left in brick, with a small shop.
     whitePair() {
       shell({ pitchH: 2.7 });
-      coat(colourWash('#f1ede2'));
+      coat(paintedBrick());
       const pair = w*.68; // the two cottages; the shop takes the rest
       for (const [x, ww] of [[1.05, .8], [2.55, .62], [pair - .85, .8]]) sash(x, 3.78, ww, 1.25).position.z = .04;
       for (const x of [.6, pair/2 + .55]) {
@@ -185,6 +192,7 @@ export function buildDukeStreetHouse(site, mats) {
       place(createWindow({ w: 1.15, h: 1.5, lights: 2, mats }), w - .75, 1.5, .04);
       const awning = box(mats.awningStripe, (pair + w)/2, 2.5, .68, w - pair - .1, .07, 1.4);
       awning.rotation.x = .42;
+      pipe(w - .1); // at the south end in the Frith view
       stack(pair, h + 1.9, h + 3.5, .95, .8, 2);
     }
   };

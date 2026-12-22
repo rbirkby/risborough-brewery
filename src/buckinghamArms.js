@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import {
   createBrickBox, createGableRoof, createHipRoof, createChimneyStack, createWindow,
-  createDoor, createStoneStep, createHangingSign, createDownpipe, addIronGutter, setShadow
+  createDoor, createHangingSign, createDownpipe, addIronGutter, setShadow
 } from './archHelpers.js';
 
 // The Buckingham Arms at the Longwick Road fork, before its rebuilding in 1937.
@@ -14,7 +14,7 @@ export function buildBuckinghamArms(site, mats) {
   g.name = 'Buckingham Arms';
   const { w, d, h: eave } = site;
   const front = d/2, east = w/2;
-  const brick = 'brickWarm';
+  const brick = 'brickRed';
   const apexZ = front - 3.7, apexY = 8.9;
   const backZ = front - 9.2, backY = 3.3;
 
@@ -118,7 +118,6 @@ export function buildBuckinghamArms(site, mats) {
     add(createHipRoof({ width: bw, depth: bd*2, pitchHeight: .72, overhang: .12, mats, roofSet: 'clayTile' }), x, head, front);
   }
   add(createDoor({ w: 1.05, h: 2.1, mats, doorMat: mats.woodGreen, hasStep: false }), 0, .08, front + .02);
-  add(createStoneStep(1.5, .12, .4, mats), 0, .05, front + .24);
 
   // Gable: attic sash, two pairs of windows behind and the door of the rear range.
   const wall = east + .02, faceEast = Math.PI/2;

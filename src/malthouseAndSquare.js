@@ -15,7 +15,7 @@ import {
   createQuadGableRoof,
   createChimneyStack,
   openBrickFlue,
-  createDownpipe, addIronGutter,
+  createDownpipe, addIronGutter, fitYardSteps, recessDoor,
   createIvyCluster,
   createPicketFence,
   createHangingSign,
@@ -9677,6 +9677,8 @@ function addJackmanFront(g, w, d, h, mats) {
   box(iron,right-.06,2.85,.34,.082,5.55,.09);
   addIronGutter(front,mats,[-right,h-.02,.33],[cx-shopW/2,h-.02,.33]);
   addIronGutter(front,mats,[cx-shopW/2,5.65,.48],[right,5.65,.48]);
+  // Between the two halves of the block, as in Taunt's view of May 1905 (SWOP RHW40304).
+  place(createDownpipe(h-.02,mats,.24),-.1,0,.09);
   box(iron,right-.06,5.58,.405,.085,.085,.17);
   const curtain = box(mats.windowCurtainBacking,cx,4.40,.322,1.56,1.65,.018);
   curtain.userData.isWindowBacking = true;
@@ -9691,7 +9693,6 @@ function addJackmanFront(g, w, d, h, mats) {
   const narrowX = (cx-shopW/2)/2+.28;
   place(createWindow({w:.94,h:1.41,style:'sash',mats}),narrowX,4.01,.11);
   place(createDoor({w:1.0,h:2.14,doorMat:timber,hasStep:false,mats}),narrowX,.25,.11);
-  place(createStoneStep(1.28,.2,.59,mats),narrowX,.15,.29);
 
   // Glazed entrance, shallow threshold and angled side windows.
   const sill = .315, head = 2.65, postZ = .78;
@@ -9744,7 +9745,7 @@ function addJackmanFront(g, w, d, h, mats) {
 }
 
 // Generic charming Buckinghamshire Edwardian cottage/shopfront for perimeter & Duke Street
-function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = 'brickWarm', roofSet = 'clayTile', hasAwning = false, isRender = false, polyLocal = null, jackman = false, mats }) {
+function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = 'brickWarm', roofSet = 'clayTile', hasAwning = false, isRender = false, polyLocal = null, jackman = false, downpipe = null, hasStep = true, mats }) {
   const g = new THREE.Group();
   if (polyLocal && polyLocal.length === 4) {
     const body = createPolygonPrism(polyLocal, h, mats, brickType, 0.0);
@@ -9761,9 +9762,15 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
       pB0: pBR, pB1: pFR,
       yBase: h, pitchH,
       overhangEave: 0.20, overhangGable: 0.04,
-      roofSet, gableBrickType: brickType, mats
+      roofSet, gableBrickType: brickType, gableRepeat: 1, gutterEdge: downpipe ? 1 : null, mats
     });
     g.add(roof);
+    if (downpipe) {
+      const t = downpipe === 'left' ? .025 : .975;
+      const pipe = createDownpipe(h-.1, mats, .17);
+      pipe.position.set(pFL[0]+(pFR[0]-pFL[0])*t, 0, pFL[1]+(pFR[1]-pFL[1])*t+.08);
+      g.add(pipe);
+    }
   } else {
     let body;
     if (isRender) {
@@ -9784,6 +9791,12 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
     roof.rotation.y = Math.PI / 2;
     roof.position.y = h;
     g.add(roof);
+    if (downpipe) {
+      addIronGutter(g, mats, [-w/2, h-.02, d/2+.33], [w/2, h-.02, d/2+.33]);
+      const pipe = createDownpipe(h-.02, mats, .24);
+      pipe.position.set((downpipe === 'left' ? -1 : 1)*(w/2-.12), 0, d/2+.09);
+      g.add(pipe);
+    }
   }
 
   const chim = createChimneyStack({ w: 0.85, d: 0.65, h: 1.85, pots: 2, mats });
@@ -9800,7 +9813,7 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
     g.add(uw);
 
     if (i === 0) {
-      const door = createDoor({ w: 1.05, h: 2.15, mats, doorMat: mats.woodGreen });
+      const door = createDoor({ w: 1.05, h: 2.15, mats, doorMat: mats.woodGreen, hasStep });
       door.position.set(wx, 0, d / 2 + 0.03);
       g.add(door);
     } else {
@@ -11121,21 +11134,44 @@ export function buildMalthouseAndSquare(mats, colliders) {
     root.add(range);
   }
 
+  // Recess every street door and give it a threshold stone, clear of the pavement or road before it.
+  const fitThresholds = (building, site, surfaceHeight) => {
+    const c = Math.cos(site.rotY), s = Math.sin(site.rotY);
+    const doors = [];
+    building.traverse(obj => { if (obj.userData.isDoor) doors.push(obj); });
+    for (const door of doors) {
+      // Doors may hang in a facade group that is offset within the building.
+      const offset = new THREE.Vector3();
+      for (let p = door.parent; p && p !== building; p = p.parent) offset.add(p.position);
+      const ground = (x, z) => {
+        const lx = x + offset.x, lz = z + offset.z;
+        return getTerrainHeight(site.x + lx*c + lz*s, site.z - lx*s + lz*c);
+      };
+      recessDoor(door, mats);
+      const parts = door.children.length;
+      fitYardSteps(door, door.userData.doorWidth, building.position.y, ground, surfaceHeight, mats,
+        { landing: .3, clearance: .14, back: .28 });
+      // The top stone runs back beneath the door and forms the floor of the recess.
+      door.children[parts].userData.isStoneSill = true;
+    }
+  };
+
   // Duke Street cottages and shops on both sides of the street.
   for (const ds of [...SQUARE_BUILDINGS.dukeWest, ...SQUARE_BUILDINGS.dukeEast]) {
     const polyLocal = ds.polyWorld ? worldPolyToLocal(ds.polyWorld, ds.x, ds.z, ds.rotY) : null;
     const th = ds.front ? buildDukeStreetHouse(ds, mats) : buildTownhouse({
       w: ds.w, d: ds.d, h: ds.h, pitchH: 2.5,
-      brickType: 'brickWarm', roofSet: 'clayTile',
-      hasAwning: ds.hasAwning, isRender: ds.isRender, polyLocal, mats,
-      jackman: ds === SQUARE_BUILDINGS.dukeEast[0]
+      brickType: ds.brickType || 'brickRed', roofSet: 'clayTile',
+      hasAwning: ds.hasAwning, isRender: ds.isRender, polyLocal, downpipe: ds.downpipe, mats,
+      jackman: ds === SQUARE_BUILDINGS.dukeEast[0], hasStep: false
     });
     if (ds.sign === 'crown') {
       const sign = createHangingSign(mats.signCrown, mats);
       sign.position.set(0, 4.75, ds.d / 2);
       th.add(sign);
     }
-    seatBuildingOnTerrain(th, ds, { polyLocal, brickType: 'brickWarm' });
+    seatBuildingOnTerrain(th, ds, { polyLocal, brickType: ds.brickType || 'brickRed' });
+    fitThresholds(th, ds, ds.setBack ? -.08 : .16);
     root.add(th);
   }
 
@@ -11143,7 +11179,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
   {
     const site = SQUARE_BUILDINGS.buckinghamArms;
     const pub = buildBuckinghamArms(site, mats);
-    seatBuildingOnTerrain(pub, site, { brickType: 'brickWarm' });
+    seatBuildingOnTerrain(pub, site, { brickType: 'brickRed' });
+    fitThresholds(pub, site, .1);
     root.add(pub);
   }
   // Openings on the lane side of the smithy range. Only its outline is recorded.

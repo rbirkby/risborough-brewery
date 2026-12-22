@@ -938,6 +938,7 @@ export function createDoor({
   hasHeadFrame = true
 }) {
   const g = new THREE.Group();
+  Object.assign(g.userData, { isDoor: true, doorWidth: w, doorHeight: h });
   const dMat = doorMat || mats.woodDark;
   const frameDepth = 0.17;
   const jambW = 0.095;
@@ -1895,7 +1896,8 @@ export function createQuadGableRoof({
   gableBrickType = 'brickBrewery',
   mats,
   gutterEdge = null,
-  omitGables = false
+  omitGables = false,
+  gableRepeat = 0.45 // 1 matches the courses of createBrickBox and createPolygonPrism
 }) {
   const g = new THREE.Group();
   const rA = new THREE.Vector3((pA0[0] + pA1[0]) / 2, yBase + pitchH, (pA0[1] + pA1[1]) / 2);
@@ -2065,7 +2067,7 @@ export function createQuadGableRoof({
   // Two brick gable triangles (inset slightly inward along ridge & below roof so zero Z-fighting!)
   // Callers that supply their own thick parapet walls can pass omitGables: true.
   if (!omitGables) {
-    const gableMat = mats.makeScaledBrick(mats.sets[gableBrickType] || mats.sets.brickRed, 0.45, 0.45);
+    const gableMat = mats.makeScaledBrick(mats.sets[gableBrickType] || mats.sets.brickRed, gableRepeat, gableRepeat);
     gableMat.side = THREE.DoubleSide;
     const addGableTri = (p0, p1, rTop, insetDirSign) => {
       const shift = rUnit.clone().multiplyScalar(insetDirSign * 0.03);
@@ -2098,19 +2100,33 @@ export function createQuadGableRoof({
   return g;
 }
 
+// Set a finished door back into the wall like the windows. Call before adding its
+// threshold, which stays at the facade. finishWindowReveals then matches the jambs to the wall.
+export function recessDoor(door, mats) {
+  const { doorWidth, doorHeight } = door.userData;
+  const joinery = new THREE.Group();
+  joinery.add(...door.children);
+  joinery.traverse(obj => { if (obj.isMesh) obj.renderOrder = RECESSED_WINDOW_ORDER; });
+  const w = doorWidth + .18, h = doorHeight + .09;
+  const seatFrame = attachWindowRecess(door, {
+    w, h, y: h/2, backingMat: mats.ironDark, recessDepth: .28, markBacking: false
+  });
+  door.add(joinery);
+  seatFrame(.16); // front of the door frame
+}
+
 // The doorway is positioned in its building's horizontal coordinates.
 // Sample across the sill and the leading edge of the lowest tread so the
 // steps meet the sloping paving while the door and treads stay level.
-export function fitYardSteps(door, width, baseY, groundFn, surfaceHeight, mats) {
+export function fitYardSteps(door, width, baseY, groundFn, surfaceHeight, mats, { landing = 0.44, clearance = 0.095, back = 0.05 } = {}) {
   const { x, z } = door.position;
   const c = Math.cos(door.rotation.y), s = Math.sin(door.rotation.y);
   const level = (across, out) => groundFn(x + c * across + s * out, z - s * across + c * out)
     + surfaceHeight - baseY;
   const treadWidth = width + 0.30;
   const sample = out => [-0.5, 0, 0.5].map(t => level(t * treadWidth, out));
-  const landing = 0.44;
   const going = 0.30;
-  const threshold = Math.max(0, Math.max(...sample(0), ...sample(landing)) + 0.095);
+  const threshold = Math.max(0, Math.max(...sample(0), ...sample(landing)) + clearance);
   door.position.y = threshold;
 
   // Preserve the floor of the uphill range where it stands above the yard.
@@ -2123,8 +2139,8 @@ export function fitYardSteps(door, width, baseY, groundFn, surfaceHeight, mats) 
     const bottom = i === count - 1
       ? Math.min(...edge, ...sample(0)) - threshold - 0.09
       : top - rise;
-    const step = createStoneStep(treadWidth + i * 0.08, top - bottom, out + 0.05, mats);
-    step.position.set(0, (bottom + top) / 2, (out - 0.05) / 2);
+    const step = createStoneStep(treadWidth + i * 0.08, top - bottom, out + back, mats);
+    step.position.set(0, (bottom + top) / 2, (out - back) / 2);
     door.add(step);
   }
 }
