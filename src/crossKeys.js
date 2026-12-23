@@ -40,8 +40,8 @@ function frontage(site, mats, name) {
     const foot = pavement(x);
     place(createDownpipe(h-foot,mats,.18),x,foot,.08);
   }
-  function windowAt(x,y,w,h,lights,curtains=false) {
-    return place(createWindow({w,h,mats,lights,hasArchLintel:false,hasCurtains:curtains}),x,y,.02);
+  function windowAt(x,y,w,h,lights,curtains=false,lift=0) {
+    return place(createWindow({w,h,mats,lights,lift,hasArchLintel:false,hasCurtains:curtains}),x,y,.02);
   }
   function wire(points,r,mat=mats.ironDark) {
     const line = new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
@@ -81,7 +81,14 @@ function signArtwork(w,h,lines,arched=false,hasBottomBar=true) {
   ctx.textAlign='center';
   ctx.textBaseline='middle';
   ctx.fillStyle='#372a22';
-  for (const [text,y,size] of lines) {
+  for (const [text,y,size,pitch] of lines) {
+    if (pitch) {
+      // Plain block capitals, set out at an even pitch.
+      ctx.font='bold '+size+'px Arial, Helvetica, sans-serif';
+      [...text].forEach((letter,i) =>
+        ctx.fillText(letter,256+(i-(text.length-1)/2)*pitch,y*H));
+      continue;
+    }
     ctx.font='bold '+size+'px Georgia';
     ctx.fillText(text,256,y*H,446);
   }
@@ -132,6 +139,28 @@ function signArtwork(w,h,lines,arched=false,hasBottomBar=true) {
     ctx.fillRect((i*157.33)%512,(i*353.4)%H,3,6);
   }
   return canvas;
+}
+
+// Cream lettering on a dark painted board, w x h metres. Each line is
+// [text, height of its centre as a fraction of the board, size as a fraction].
+function darkBoardMaterial(w,h,lines,pixelsPerMetre) {
+  const canvas = document.createElement('canvas');
+  const W = canvas.width = Math.round(w*pixelsPerMetre);
+  const H = canvas.height = Math.round(h*pixelsPerMetre);
+  const ctx = canvas.getContext('2d');
+  ctx.fillStyle = '#2c241e';
+  ctx.fillRect(0,0,W,H);
+  ctx.textAlign = 'center';
+  ctx.textBaseline = 'middle';
+  ctx.fillStyle = '#e6d9b4';
+  for (const [text,y,size] of lines) {
+    ctx.font = 'bold '+Math.round(size*H)+'px Georgia, serif';
+    ctx.fillText(text,W/2,y*H,W*.93);
+  }
+  const map = new THREE.CanvasTexture(canvas);
+  map.colorSpace = THREE.SRGBColorSpace;
+  map.anisotropy = 8;
+  return new THREE.MeshStandardMaterial({map,roughness:.88});
 }
 
 // Bake the limewash and lettering into the front face only. Keep the original
@@ -347,47 +376,80 @@ export function buildCrossKeys(site,mats) {
   const glazing = mats.windowGlassPlain.clone();
   glazing.emissiveIntensity = .025;
   const lace = new THREE.MeshStandardMaterial({color:'#ede4ca',roughness:.95});
-  function light(x,y,width,height,lights,curtains=false) {
-    const win = windowAt(x,y,width,height,lights,curtains);
-    // A slim lead bar divides each light. The lower windows have
-    // short cream curtains behind the glass, drawn to the sides.
-    const pane = win.children.find(part=>part.material===mats.windowGlassSash);
-    pane.material = glazing;
-    function detail(mat,px,py,pz,w,h) {
+  function glaze(win) {
+    for (const part of win.children) {
+      if (part.material===mats.windowGlassSash) part.material = glazing;
+    }
+    return (mat,px,py,pz,w,h) => {
       const part = new THREE.Mesh(new THREE.BoxGeometry(w,h,.012),mat);
       part.position.set(px,py,pz);
       part.renderOrder = RECESSED_WINDOW_ORDER;
       win.add(part);
+    };
+  }
+  // Short cream curtain gathered in folds, hung behind the glass.
+  function curtain(detail,cx,z,span,height) {
+    for(let j=0;j<12;j++) {
+      detail(lace,cx+(j-5.5)*span/12,-height*.19,z+.008*(j%2),
+        span/12+.003,height*.53+.013*Math.sin(j));
     }
-    for(let i=0;i<lights;i++) {
-      const cx = width*((i+.5)/lights-.5);
-      detail(iron,cx,0,-.104,.015,height-.13);
-      if(y<3 && (i===0 || i===lights-1)) {
-        for(let j=0;j<12;j++) {
-          detail(lace,cx+(j-5.5)*width/(lights*12),-height*.19,-.147+.008*(j%2),
-            width/(lights*12)+.003,height*.53+.013*Math.sin(j));
-        }
-      }
-    }
-    const rows = height>1.8 ? 4 : 3;
-    for (let j=1;j<rows;j++) {
-      detail(iron,0,(j/rows-.5)*height,-.105,width-.13,.016);
-    }
+  }
+  function surround(x,y,width,height) {
     for(const side of [-1,1]) {
       place(createBrickBox(.142,height,.032,mats,'brickWarm'),x+side*(width/2+.071),y,-.01);
     }
     arch(x,y+height/2,width);
   }
+  function light(x,y,width,height,lights,curtains=false) {
+    // A slim lead bar divides each light. The lower windows have
+    // short cream curtains behind the glass, drawn to the sides.
+    const detail = glaze(windowAt(x,y,width,height,lights,curtains));
+    for(let i=0;i<lights;i++) {
+      const cx = width*((i+.5)/lights-.5);
+      detail(iron,cx,0,-.104,.015,height-.13);
+      if(y<3 && (i===0 || i===lights-1)) {
+        curtain(detail,cx,-.147,width/lights,height);
+      }
+    }
+    for (let j=1;j<3;j++) {
+      detail(iron,0,(j/3-.5)*height,-.105,width-.13,.016);
+    }
+    surround(x,y,width,height);
+  }
+  // Vertical sliding sashes, two panes high and `columns` wide in each leaf. The
+  // lower leaf is raised by `lift` metres behind the upper, as createWindow sets it.
+  function sashes(x,y,width,height,columns,lift) {
+    const detail = glaze(windowAt(x,y,width,height,1,true,lift));
+    const leafW = width-.1, leafH = (height-.1)/2;
+    for (const [cy,z] of [[leafH/2,-.112],[lift-leafH/2,-.138]]) {
+      for (let i=1;i<columns;i++) {
+        detail(mats.whitePaint,leafW*(i/columns-.5),cy,z,.02,leafH-.06);
+      }
+      detail(mats.whitePaint,0,cy,z,leafW-.06,.02);
+    }
+    if (y<3) {
+      for (const side of [-1,1]) curtain(detail,side*width/3,-.18,width/3,height);
+    }
+    surround(x,y,width,height);
+  }
   for(const x of [1.99,5.59,9.18,12.68]) light(x,4.48,2.04,1.39,3);
   const upperWingWindowWidth = 1.18, lowerWingWindowWidth = 1.68;
-  light(wingX,4.94,upperWingWindowWidth,1.94,2,true);
-  light(wingX,1.99,lowerWingWindowWidth,2.05,3,true);
+  sashes(wingX,4.94,upperWingWindowWidth,1.94,3,.2);
+  sashes(wingX,1.99,lowerWingWindowWidth,2.05,4,.15);
   light(3.55,1.74,1.48,1.64,2,true);
   light(8.34,1.74,2.21,1.64,3,true);
   const doorY = pavement(1.94)+.08;
   place(createDoor({w:1.04,h:2.54-doorY,mats,doorMat:oak,hasStep:false,hasHeadFrame:false}),1.94,doorY,.022);
   place(createStoneStep(1.32,.16,.4,mats),1.94,doorY-.08,.19);
   arch(1.94,2.57,1.18);
+  // Richard supplied the wording. The board's size, colours and lettering are guesses.
+  const doorSign = {x:1.94, y:3.13, w:1.6, h:.36};
+  box(oak,doorSign.x,doorSign.y,.03,doorSign.w+.05,doorSign.h+.05,.06);
+  box([oak,oak,oak,oak,darkBoardMaterial(doorSign.w,doorSign.h,[
+    ['The only Free House in the district -',.21,.25],
+    ['horses and carriages for hire,',.52,.25],
+    ['with or without driver',.82,.25]
+  ],1024),oak],doorSign.x,doorSign.y,.04,doorSign.w,doorSign.h,.06);
 
   // The earlier photograph shows a clear passage under the fourth window.
   const mid = (gateL+gateR)/2, span = gateR-gateL;
@@ -409,7 +471,10 @@ export function buildCrossKeys(site,mats) {
     {x:10.62,y:1.81,w:1.19,h:2.13,lines:[
       ['FAMILY',.13,86],['AND',.29,51],['COMMERCIAL',.46,76],
       ['HOTEL',.65,92],['GARAGE',.85,89]]},
-    {x:3.55,y:.53,w:1.56,h:.63},
+    // Lettering from a photograph of the right-hand end: "...HEONS", "...A S", "...ATHS".
+    // The rest of each word is inferred.
+    {x:3.55,y:.49,w:1.56,h:.63,lines:[
+      ['LUNCHEONS',.24,46,45],['TEAS',.53,46,66],['BATHS',.82,46,45]]},
     {x:8.34,y:.53,w:1.56,h:.63}
   ]);
   const wingNoticeX = (wing + (wingX - lowerWingWindowWidth/2 - .142)) / 2;
@@ -446,7 +511,9 @@ export function buildCrossKeys(site,mats) {
   }
   // Separate suspended dark-painted lower rectangular panel (world y = 3.70 .. 3.945, crisp ~4 cm open daylight slot!)
   const subPanelMat = new THREE.MeshStandardMaterial({color:'#2c241e',roughness:.88});
-  box(subPanelMat, signX, 3.822, signZ, .054, .225, .98);
+  const cyclists = darkBoardMaterial(.98, .225, [['For Cyclists',.53,.62]], 1024);
+  box([cyclists, cyclists, subPanelMat, subPanelMat, subPanelMat, subPanelMat],
+    signX, 3.822, signZ, .054, .225, .98);
 
   // Authentic surviving wrought-iron Cross Keys projecting sign bracket:
   // forged horizontal boom (barley-twisted inner section + slim spearhead tip),
@@ -673,6 +740,8 @@ export function buildCrossKeys(site,mats) {
     if(y<2.78 && Math.abs(x-6.07)>.23+y*.30) continue;
     if(y>3.61 && y<5.34 && [1.99,5.59,9.18].some(cx=>Math.abs(cx-x)<1.12)) continue;
     if((x>9.6 && y<3.34) || x>10.9-.21*Math.sin(j*1.9) || (x<2.58 && y<2.94)) continue;
+    // Clipped back from the board over the door.
+    if(Math.abs(x-doorSign.x)<doorSign.w/2+.32 && Math.abs(y-doorSign.y)<doorSign.h/2+.32) continue;
     leaves.push([x,y,.16,1.05+.15*Math.sin(7*x+3*y)]);
   }
   front.add(createIvyCluster(leaves,mats,.213,521));

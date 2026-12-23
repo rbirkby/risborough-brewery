@@ -156,7 +156,7 @@ const finishShader = /* glsl */`
 `;
 
 export function createPhotography(renderer, camera, env, quality) {
-  const direct = { render: scene => renderer.render(scene, camera), resize() {}, dispose() {} };
+  const direct = { render: scene => renderer.render(scene, camera), prepare: compile => compile(), resize() {}, dispose() {} };
   if (!quality.effects || !supportsHDR(renderer)) return direct;
 
   const gl = renderer.getContext();
@@ -220,6 +220,14 @@ export function createPhotography(renderer, camera, env, quality) {
     renderer.render(quad, camera);
   }
 
+  // Programs drawn to the linear HDR frame differ from those drawn to the screen.
+  function prepare(compile) {
+    const target = renderer.getRenderTarget();
+    renderer.setRenderTarget(frame);
+    compile();
+    renderer.setRenderTarget(target);
+  }
+
   function dispose() {
     frame.dispose();
     lighting.dispose();
@@ -227,5 +235,5 @@ export function createPhotography(renderer, camera, env, quality) {
     effects.dispose();
     finish.dispose();
   }
-  return { render, resize, dispose };
+  return { render, prepare, resize, dispose };
 }

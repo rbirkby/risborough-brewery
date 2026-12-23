@@ -9,6 +9,7 @@ import { addLandscape } from './landscape.js';
 import { createEnvironment } from './environment.js';
 import { VIEWPOINTS, createWalkerController } from './controls.js';
 import { detectQuality, pixelRatio } from './quality.js';
+import { createShaderQueue } from './shaders.js';
 import {
   MARKET_HALL_LAYOUT,
   BREWERY_LAYOUT,
@@ -68,6 +69,30 @@ const camera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerH
 // Direct ?view= or ?wait=1 URLs still await full photographic assets for deterministic captures.
 const waitForFullAssets = urlParams.has('view') || urlParams.get('wait') === '1';
 const loaderStatusEl = document.querySelector('#loader p');
+const shaders = createShaderQueue(renderer, scene, camera);
+let photography = null;
+let onShow = false; // changes made before the first compile need no preparation
+
+// Compile, wait for the driver, then make the change between two frames.
+function showWhenReady(prepare, show) {
+  if (!onShow) return show();
+  return shaders.enqueue(async () => {
+    prepare();
+    await shaders.ready();
+    show();
+  });
+}
+
+function prepareLighting(texture, show) {
+  return showWhenReady(() => {
+    scene.environment = texture;
+    photography.prepare(() => shaders.compile());
+    scene.environment = null;
+  }, () => {
+    show();
+    shaders.warm();
+  });
+}
 let scanGen = 0;
 
 function createStreamBadge() {
@@ -94,6 +119,23 @@ async function prepareScene() {
   let liveSurfaces = null;
   let loadedScans = 0;
   let badge = null;
+  let applied = null;
+
+  // Change one scan at a time, so that no single frame has much new to draw.
+  const applyScan = (id, pair) => {
+    const pack = new Map([[id, pair]]);
+    let changed = null;
+    applied = showWhenReady(() => {
+      changed = liveSurfaces.prepare(pack, mats => photography.prepare(() => shaders.compile(scene, mats)));
+    }, () => {
+      if (gen !== scanGen) {
+        for (const tex of pair) tex.dispose();
+        return;
+      }
+      liveSurfaces.apply(pack);
+      shaders.warm(scene, changed);
+    });
+  };
 
   const updateStreamStatus = () => {
     if (!badge) return;
@@ -107,8 +149,8 @@ async function prepareScene() {
     }
     loadedScans++;
     if (liveSurfaces) {
-      liveSurfaces.apply(new Map([[id, pair]]));
       updateStreamStatus();
+      applyScan(id, pair);
     } else {
       readyPack.set(id, pair);
     }
@@ -123,7 +165,7 @@ async function prepareScene() {
     }
   });
   addLandscape(scene, world.mats);
-  const env = createEnvironment(renderer, scene, world.mats, world.allGasLights, world.chimneyTopWorld, quality);
+  const env = createEnvironment(renderer, scene, world.mats, world.allGasLights, world.chimneyTopWorld, quality, prepareLighting);
   const skyPromise = env.setAtmosphere(initAtmo, true);
 
   if (waitForFullAssets) {
@@ -140,10 +182,11 @@ async function prepareScene() {
 
   // Stream remaining photographic upgrades (KTX2 scans, 3D sky AO, HDRI sky, sculpted Lion GLB) asynchronously!
   const lionSwap = world.lionFigure.then((fig) => {
-    if (fig) {
+    if (!fig) return;
+    return showWhenReady(() => photography.prepare(() => shaders.compile(fig)), () => {
       world.lionArch.setFigure(fig);
       env.sunLight.shadow.needsUpdate = true;
-    }
+    });
   });
   const skyAoSwap = visibilityPromise.then((skyAccess) => {
     if (skyAccess) surfaces.setSkyAccess(skyAccess);
@@ -153,16 +196,19 @@ async function prepareScene() {
     badge = createStreamBadge();
     updateStreamStatus();
   }
-  Promise.allSettled([scansPromise, skyAoSwap, skyPromise, lionSwap]).then(() => {
+  Promise.allSettled([scansPromise, skyAoSwap, skyPromise, lionSwap]).then(() => applied).finally(() => {
     badge?.done();
   });
 
+  // Give the sky a moment to arrive. Without it every material compiles twice.
+  if (loaderStatusEl) loaderStatusEl.textContent = 'Preparing light and surfaces…';
+  await Promise.race([skyPromise, new Promise(resolve => setTimeout(resolve, 2000))]);
   return { ...world, env, surfaces };
 }
 
 const { colliders, marketHall, lionArch, stablesAcrossBackLane,
   squareAndMalthouse, env, surfaces } = await prepareScene();
-let photography = createPhotography(renderer, camera, env, quality);
+photography = createPhotography(renderer, camera, env, quality);
 
 const easterEgg = createEasterEggBattle({
   scene,
@@ -179,6 +225,7 @@ const easterEgg = createEasterEggBattle({
 
 function renderFrame() {
   photography.render(scene, controller.isTourRunning());
+  shaders.warmed();
 }
 
 // =========================================================================
@@ -545,12 +592,19 @@ async function setQuality(name) {
   try {
     const pack = await loadScans(renderer, next);
     if (gen !== scanGen) return;
-    surfaces.apply(pack);
-    photography.dispose();
-    quality = next;
-    env.setShadowSize(quality.shadowMapSize);
-    photography = createPhotography(renderer, camera, env, quality);
-    resize();
+    // Keep drawing at the old setting until the new programs are ready.
+    const nextPhotography = createPhotography(renderer, camera, env, next);
+    await showWhenReady(() => {
+      surfaces.prepare(pack, () => nextPhotography.prepare(() => shaders.compile()));
+    }, () => {
+      surfaces.apply(pack);
+      photography.dispose();
+      quality = next;
+      env.setShadowSize(quality.shadowMapSize);
+      photography = nextPhotography;
+      resize();
+      shaders.warm();
+    });
   } finally {
     qualitySelect.value = quality.name;
     qualitySelect.disabled = false;
@@ -681,6 +735,10 @@ if (urlParams.get('egg') === '1') easterEgg.start();
 // Start immediately on requested viewpoint (defaults to Viewpoint 1: Classic Market Square Postcard View)
 controller.goToViewpoint(initView, true);
 
+// Compile the whole town, not only what this view happens to show.
+onShow = true;
+await showWhenReady(() => photography.prepare(() => shaders.compile()), () => {});
+
 // Resize Handling
 function resize() {
   const w = window.innerWidth;
@@ -702,6 +760,7 @@ lionArch.update(0.016);
 stablesAcrossBackLane.update(0.016, 0.5);
 squareAndMalthouse.update(0.016, 0.5);
 env.update(0.016, 0.5);
+shaders.warm();
 renderFrame();
 drawMinimap();
 buildingDirectory.update(true);
@@ -765,7 +824,8 @@ function animate(now) {
   const lionMoving = lionArch.update(dt);
   const stablesMoving = stablesAcrossBackLane.update(dt, elapsed);
   squareAndMalthouse.update(dt, elapsed);
-  const lightingChanging = env.update(dt, elapsed, lionMoving || stablesMoving);
+  const lightingChanging = env.update(dt, elapsed, lionMoving || stablesMoving,
+    now >= activeUntil || easterEgg.isActive());
   easterEgg.update(dt, elapsed);
 
   // Keep simulation time independent of drawing: a clamped 200 ms step would slow animations.

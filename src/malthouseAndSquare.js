@@ -3,6 +3,8 @@ import { buildCrossKeys, buildWestBakery } from './crossKeys.js';
 import { buildGeorgeDragon } from './georgeDragon.js';
 import { buildBuckinghamArms } from './buckinghamArms.js';
 import { buildDukeStreetHouse } from './dukeStreetHouses.js';
+import { createJackmanSurround } from './jackmanShopfront.js';
+import { createButcherDisplay, createButcherSign } from './butcherDisplay.js';
 import { buildKilnYard, createSackMaker, roadster } from './kilnYard.js';
 import {
   createBrickBox,
@@ -9664,7 +9666,6 @@ function addJackmanFront(g, w, d, h, mats) {
   const enamel = new THREE.MeshStandardMaterial({color:'#302621',roughness:.5});
   const shade = new THREE.MeshStandardMaterial({color:'#191619',roughness:.9});
   const glass = mats.windowGlassPlain.clone();
-  const backing = new THREE.MeshStandardMaterial({color:'#302821',roughness:.87});
   glass.color.set('#b2c4cc');
   glass.metalness = .42;
   glass.opacity = .48;
@@ -9682,68 +9683,33 @@ function addJackmanFront(g, w, d, h, mats) {
   // Between the two halves of the block, as in Taunt's view of May 1905 (SWOP RHW40304).
   place(createDownpipe(h-.02,mats,.24),-.1,0,.09);
   box(iron,right-.06,5.58,.405,.085,.085,.17);
-  const curtain = box(mats.windowCurtainBacking,cx,4.40,.322,1.56,1.65,.018);
+  // The sill sits just behind the crown of the shop's round pediment.
+  const sashY = 4.545;
+  const curtain = box(mats.windowCurtainBacking,cx,sashY,.322,1.56,1.65,.018);
   curtain.userData.isWindowBacking = true;
-  box(glass,cx,4.40,.34,1.55,1.64,.009);
+  box(glass,cx,sashY,.34,1.55,1.64,.009);
   for (const side of [-1,1]) {
-    box(mats.whitePaint,cx+side*.77,4.40,.364,.065,1.70,.066);
-    box(mats.whitePaint,cx,4.40+side*.82,.364,1.58,.061,.066);
+    box(mats.whitePaint,cx+side*.77,sashY,.364,.065,1.70,.066);
+    box(mats.whitePaint,cx,sashY+side*.82,.364,1.58,.061,.066);
   }
-  box(mats.whitePaint,cx,4.40,.371,.088,1.64,.076);
-  box(mats.whitePaint,cx,4.40,.38,1.52,.042,.055);
-  box(mats.stone,cx,3.515,.394,1.76,.094,.21);
+  box(mats.whitePaint,cx,sashY,.371,.088,1.64,.076);
+  box(mats.whitePaint,cx,sashY,.38,1.52,.042,.055);
+  box(mats.stone,cx,sashY-.885,.394,1.76,.094,.21);
   const narrowX = (cx-shopW/2)/2+.28;
   place(createWindow({w:.94,h:1.41,style:'sash',mats}),narrowX,4.01,.11);
   place(createDoor({w:1.0,h:2.14,doorMat:timber,hasStep:false,mats}),narrowX,.25,.11);
 
-  // Glazed entrance, shallow threshold and angled side windows.
-  const sill = .315, head = 2.65, postZ = .78;
+  // Shallow threshold, with the window display on either side of the door.
+  const pilasterW = .30, fasciaTop = 2.93;
   box(shade,cx,1.49,.12,shopW,2.53,.05);
   place(createStoneStep(shopW,.20,.79,mats),cx,.215,.47).userData.isSquareCollider = true;
-  box(timber,cx,1.46,.19,1.03,2.29,.09);
-  box(backing,cx,1.59,.243,.82,1.53,.016);
-  box(glass,cx,1.59,.255,.82,1.53,.009);
-  box(enamel,cx,.564,.248,.8,.32,.031);
-  box(enamel,cx,1.0,.274,.84,.066,.046);
-  box(iron,cx,2.47,.25,.87,.16,.04);
-  place(new THREE.Mesh(new THREE.SphereGeometry(.036,10,8),mats.bronzeBell),cx+.445,1.12,.29);
-  for (const side of [-1,1]) {
-    const outer = cx+side*(shopW/2-.10);
-    const inner = cx+side*.54;
-    const paneW = Math.hypot(outer-inner,postZ-.25);
-    const bay = place(new THREE.Group(),(inner+outer)/2,0,(postZ+.25)/2);
-    bay.rotation.y = -side*Math.atan2(postZ-.25,Math.abs(outer-inner));
-    box(timber,0,.515,0,paneW,.40,.088,bay);
-    box(backing,0,1.67,-.056,paneW,1.96,.025,bay);
-    box(glass,0,1.67,.003,paneW,1.96,.01,bay);
-    for (const y of [.691,2.38,2.60]) box(enamel,0,y,.021,paneW,.063,.066,bay);
-    box(enamel,0,.98,.021,paneW,.046,.06,bay);
-    box(mats.woodOak,0,.524,.016,paneW-.13,.256,.078,bay);
-    box(timber,inner,1.48,.26,.088,head-sill,.13);
-    box(enamel,outer,1.53,.435,.185,2.55,.70);
-    const profile = [[.095,0],[.095,.17],[.114,.20],[.114,.24],[.08,.27],
-      [.066,.35],[.061,2.14],[.082,2.19],[.081,2.25],[.115,2.29],[.115,2.41]];
-    const turned = new THREE.LatheGeometry(profile.map(([r,y])=>new THREE.Vector2(r,y)),12);
-    place(new THREE.Mesh(turned,enamel),outer,.19,postZ+.035);
-    box(timber,outer,2.89,.56,.225,.70,.68);
-    box(enamel,outer,3.255,.57,.28,.088,.73);
-    place(new THREE.Mesh(new THREE.SphereGeometry(.094,12,8),enamel),outer,3.36,.67);
-  }
-  // The lettering is inferred from the neighbouring households in the directory.
-  const sign = new THREE.MeshStandardMaterial({map:mats.createSignTexture(['W. E. JACKMAN'],{
-    w:1024,h:156,bg:'#45332a',textColor:'#dec6a2',border:null,fontMain:'bold 100px Georgia, serif'
-  })});
-  box(timber,cx,2.868,.573,shopW-.18,.47,.51);
-  place(new THREE.Mesh(new THREE.PlaneGeometry(shopW-.46,.398),sign),cx,2.86,.835);
-  for (const [y,bh,bz] of [[2.62,.074,.87],[3.098,.076,.875],[3.172,.083,.96]]) {
-    box(enamel,cx,y,(bz+.31)/2,shopW-.13,bh,bz-.31);
-  }
-  // Central iron crest flanked by shopfront finials.
-  for (const side of [-1,1]) {
-    const curl = [[.43,3.22],[.28,3.24],[.17,3.41],[.08,3.49],[0,3.44],[.04,3.38],[.10,3.4]];
-    const path = new THREE.CatmullRomCurve3(curl.map(([x,y])=>new THREE.Vector3(side*x,y,0)));
-    place(new THREE.Mesh(new THREE.TubeGeometry(path,22,.018,6),iron),cx,0,.77);
-  }
+  place(createButcherDisplay(mats,{inner:.54,outer:shopW/2-pilasterW,innerZ:.25,outerZ:.78,floor:.315,head:2.59}),cx,0,0);
+  // The name follows the directories; "Family Butcher" is the usual wording of the period.
+  const signW = shopW-2*pilasterW;
+  box(timber,cx,2.745,.573,signW,.37,.51);
+  place(createButcherSign(signW,.33),cx,2.755,.835);
+  box(enamel,cx,2.575,.59,signW,.045,.55);
+  place(createJackmanSurround({width:shopW,pilasterW,foot:.19,fasciaTop}),cx,0,0);
 }
 
 // Generic charming Buckinghamshire Edwardian cottage/shopfront for perimeter & Duke Street

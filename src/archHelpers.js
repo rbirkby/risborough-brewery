@@ -2308,13 +2308,24 @@ export function subdivideAndDrapeShapeGeo(shape, heightFn, maxEdge = 3.5, uvScal
   }
   base.dispose();
 
+  // Neighbouring triangles share corners at exactly the same coordinates, so
+  // work out each height once. The road camber is costly to evaluate.
+  const heights = new Map();
+  const heightAt = (x, z) => {
+    let row = heights.get(x);
+    if (!row) heights.set(x, row = new Map());
+    let y = row.get(z);
+    if (y === undefined) row.set(z, y = heightFn(x, z));
+    return y;
+  };
+
   const outPos = new Float32Array(tris.length * 3);
   const outUv = new Float32Array(tris.length * 2);
   for (let i = 0; i < tris.length; i++) {
     const wx = tris[i][0];
     const wz = -tris[i][1];
     outPos[i * 3] = wx;
-    outPos[i * 3 + 1] = heightFn(wx, wz);
+    outPos[i * 3 + 1] = heightAt(wx, wz);
     outPos[i * 3 + 2] = wz;
     outUv[i * 2] = wx * uvScale;
     outUv[i * 2 + 1] = wz * uvScale;

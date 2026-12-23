@@ -91,12 +91,12 @@ function createSmokeTexture() {
 THREE.ShaderChunk.lights_fragment_begin = THREE.ShaderChunk.lights_fragment_begin.replace(
   /vec3 radiance = getIndirectLightRadiance\([^;]*;/, 'vec3 radiance = vec3( 0.0 );');
 
-export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPos, quality) {
+export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPos, quality, prepareLighting = null) {
   const shadowMapSize = quality.shadowMapSize || 2048;
   const enableShadows = quality.shadows !== false;
 
   // Keep the procedural dome as a fallback for failed panorama requests.
-  const skies = createSkies(scene, supportsHDR(renderer));
+  const skies = createSkies(scene, supportsHDR(renderer), prepareLighting);
   const fog = new THREE.FogExp2(ATMOSPHERES.morning.fogColor, ATMOSPHERES.morning.fogDensity);
   scene.fog = fog;
   const skyUniforms = {
@@ -304,7 +304,7 @@ export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPo
     return skies.select(mode, targetPreset.sunPos, instant);
   }
 
-  function update(dt, elapsed, gatesMoving = false) {
+  function update(dt, elapsed, gatesMoving = false, refreshShadows = true) {
     skies.update(dt);
     skyUniforms.uTime.value = elapsed;
     const k = Math.min(1, dt * 2.8);
@@ -313,8 +313,9 @@ export function createEnvironment(renderer, scene, mats, gasLights, chimneyTopPo
     const changing = sunLight.position.distanceToSquared(targetPosition) > .0001;
     if (changing) sunLight.position.lerp(targetPosition, k);
     shadowAge += dt;
-    // Preserve animated shadows without redrawing the whole town every frame.
-    if (changing || gatesMoving || shadowAge > .5) {
+    // Redrawing the town's shadows costs a visible hitch while the camera moves.
+    // Swaying trees and nodding horses barely shift theirs, so they can wait.
+    if (changing || gatesMoving || (refreshShadows && shadowAge > .5)) {
       sunLight.shadow.needsUpdate = true;
       shadowAge = 0;
     }

@@ -37,7 +37,7 @@ export const skyShader = /* glsl */`
   }
 `;
 
-export function createSkies(scene, imageLighting) {
+export function createSkies(scene, imageLighting, prepareLighting = null) {
   const uniforms = {
     skyFrom: { value: null }, skyTo: { value: null },
     fromTint: { value: new THREE.Vector4() }, toTint: { value: new THREE.Vector4() },
@@ -48,7 +48,14 @@ export function createSkies(scene, imageLighting) {
   async function select(mode, direction, instant) {
     const id = ++generation;
     const texture = await loadSky(mode);
-    if (id !== generation) return; // Another atmosphere was selected while loading.
+    const show = () => {
+      if (id === generation) apply(texture, mode, direction, instant);
+    };
+    // The first panorama adds image lighting to every material.
+    if (prepareLighting && imageLighting && texture && !scene.environment) await prepareLighting(texture, show);
+    else show(); // Ignored if another atmosphere was selected while loading.
+  }
+  function apply(texture, mode, direction, instant) {
     const next = skies[mode];
     const angle = .626 - Math.atan2(direction.z, direction.x);
     uniforms.skyFrom.value = uniforms.skyTo.value;

@@ -438,7 +438,7 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
     slots.push({ mat, key, base: mat.map, color: mat.color.clone() });
   }
 
-  function apply(pack) {
+  function apply(pack, only = null) {
     const gravel = pack.get('gravel_road');
     if (gravel) {
       uniforms.looseStone.value = gravel[0];
@@ -446,6 +446,7 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
       uniforms.looseScan.value = true;
     }
     for (const { mat, base, key, color } of slots) {
+      if (only && !only.has(mat)) continue;
       const [id, x, y, gain, tint] = scans[key];
       const textures = pack.get(id);
       if (!textures) continue;
@@ -475,6 +476,32 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
     }
   }
 
+  // Compile the scanned finishes while the procedural ones stay on show. Nothing
+  // is drawn between the two changes, so the scene keeps its current look.
+  function prepare(pack, compile) {
+    const { looseStone, looseRelief, looseScan } = uniforms;
+    const loose = [looseStone, looseRelief, looseScan].map(uniform => [uniform, uniform.value]);
+    const before = slots.filter(({ mat, key }) => pack.has(scans[key][0]) && !mat.defines.SITE_SCAN)
+      .map(({ mat }) => ({
+        mat, color: mat.color.clone(), normalScale: mat.normalScale.clone(),
+        values: {
+          map: mat.map, normalMap: mat.normalMap, bumpMap: mat.bumpMap, roughnessMap: mat.roughnessMap,
+          roughness: mat.roughness, defines: { ...mat.defines }
+        }
+      }));
+    const changed = new Set(before.map(({ mat }) => mat));
+    if (changed.size) apply(pack, changed);
+    compile(changed);
+    for (const { mat, color, normalScale, values } of before) {
+      Object.assign(mat, values);
+      mat.color.copy(color);
+      mat.normalScale.copy(normalScale);
+      mat.needsUpdate = true;
+    }
+    for (const [uniform, value] of loose) uniform.value = value;
+    return changed;
+  }
+
   function setSkyAccess(nextTex) {
     if (!nextTex) return;
     uniforms.skyAccess.value = nextTex;
@@ -484,5 +511,5 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
     }
   }
 
-  return { apply, setSkyAccess, uniforms };
+  return { apply, prepare, setSkyAccess, uniforms };
 }
