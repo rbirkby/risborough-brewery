@@ -2006,6 +2006,42 @@ function createTeaGardensPaintTex() {
   return configureTex(c, 1, 1, true);
 }
 
+// The tobacconist's at the north end of Duke Street. The project's owner supplied the wording
+// and the gable sign's justified rectangle. No photograph of the signs has been found, so the
+// colours and letterforms are guesses.
+const TOBACCONIST_BLUE = '#22365a', TOBACCONIST_CREAM = '#f1ead6';
+
+function createTobacconistGableTex() {
+  // 2.76 m by 0.9 m, the two lines filling the same width
+  const W = 2048, H = 668;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.globalAlpha = .94;
+  ctx.fillStyle = TOBACCONIST_BLUE;
+  ctx.fillRect(0, 0, W, H);
+  ctx.globalAlpha = 1;
+  ctx.strokeStyle = ctx.fillStyle = TOBACCONIST_CREAM;
+  ctx.lineWidth = 12;
+  ctx.strokeRect(22, 22, W - 44, H - 44);
+  fitLettering(ctx, 'CHOCOLATE', 84, 74, W - 84, 366);
+  fitLettering(ctx, 'SWEETS & TOBACCO', 84, 414, W - 84, 596);
+  wearWallPaint(ctx, W, H, 12, seededRand(1931));
+  return configureTex(c, 1, 1, true);
+}
+
+function createCigarettesSignTex() {
+  const W = 1024, H = 260;
+  const c = createCanvas(W, H);
+  const ctx = c.getContext('2d');
+  ctx.fillStyle = TOBACCONIST_BLUE;
+  ctx.fillRect(0, 0, W, H);
+  ctx.strokeStyle = ctx.fillStyle = TOBACCONIST_CREAM;
+  ctx.lineWidth = 9;
+  ctx.strokeRect(17, 17, W - 34, H - 34);
+  fitLettering(ctx, 'CIGARETTES', 62, 66, W - 62, H - 66);
+  return configureTex(c, 1, 1, true);
+}
+
 // The Crown, Duke Street. Photographs show a hanging board but not its design.
 function createCrownSignTex() {
   const W = 512, H = 600;
@@ -2879,6 +2915,213 @@ function createVitrifiedBrickSet(seed = 439) {
   };
 }
 
+// 1D. Early C18 Chequer Brick at Town Farm: Flemish bond with vitreous headers
+// (Historic England list entry 1159566). Colours after the photograph "Town Farmhouse,
+// Church Lane, Princes Risborough, October 2023" on Wikimedia Commons. One repeat is
+// FLEMISH_BOND.units pairs of stretcher and header, laid out by layFlemishBond.
+export const FLEMISH_BOND = { units: 6, width: 2.2, course: 1.9 / 26 };
+
+// Fine relief shared by the Flemish bond bricks, which repeats without a seam: the grain of the
+// sanded face, folds left as the clay was thrown into the mould, and pits where grit fell out.
+const RELIEF_SIZE = 1024;
+let brickRelief = null;
+function getBrickRelief() {
+  if (brickRelief) return brickRelief;
+  const S = RELIEF_SIZE, rand = seededRand(1747);
+  const layer = (cols, rows, amount, out) => {
+    const grid = Float32Array.from({ length: cols * rows }, () => rand() - .5);
+    const ease = t => t * t * (3 - 2 * t);
+    const left = new Uint16Array(S), right = new Uint16Array(S), blend = new Float32Array(S);
+    for (let x = 0; x < S; x++) {
+      const gx = x * cols / S;
+      left[x] = gx;
+      right[x] = (left[x] + 1) % cols;
+      blend[x] = ease(gx - left[x]);
+    }
+    for (let y = 0; y < S; y++) {
+      const gy = y * rows / S, y0 = Math.floor(gy), ty = ease(gy - y0);
+      const top = y0 * cols, below = (y0 + 1) % rows * cols;
+      for (let x = 0; x < S; x++) {
+        const x0 = left[x], x1 = right[x], tx = blend[x];
+        const a = grid[top + x0], b = grid[below + x0];
+        const upper = a + (grid[top + x1] - a) * tx, lower = b + (grid[below + x1] - b) * tx;
+        out[y * S + x] += (upper + (lower - upper) * ty) * amount;
+      }
+    }
+    return out;
+  };
+  const face = new Float32Array(S * S), grain = new Float32Array(S * S);
+  layer(48, 64, 1.1, face);    // faces that are not quite flat
+  layer(70, 210, 1.0, face);   // folds along the brick
+  layer(256, 256, .8, face);
+  layer(512, 512, 1, grain);
+  for (let i = 0; i < grain.length; i++) grain[i] += (rand() - .5) * .7;
+  const pits = layer(340, 340, 1, new Float32Array(S * S));
+  for (let i = 0; i < face.length; i++) face[i] -= Math.max(0, pits[i] - .27) * 9;
+  return brickRelief = { face, grain };
+}
+
+// Turn the drawn brick heights into a normal map with rough faces, chipped edges and mortar
+// set back in the joints, and shade the colours to match.
+function carveBrickwork(col, bump, S, H, seed) {
+  const { face, grain } = getBrickRelief();
+  const heights = bump.getImageData(0, 0, S, H).data;
+  const colours = col.getImageData(0, 0, S, H), rgb = colours.data;
+  // Soften the outlines, so the edges of the bricks are rounded.
+  const soft = new Float32Array(S * H), across = new Float32Array(S * H);
+  for (let i = 0; i < soft.length; i++) soft[i] = heights[i * 4];
+  for (let pass = 0; pass < 2; pass++) {
+    for (let y = 0; y < H; y++) {
+      const row = y * S;
+      let l = soft[row + S - 1], c = soft[row];
+      for (let x = 0; x < S; x++) {
+        const r = soft[row + (x + 1 === S ? 0 : x + 1)];
+        across[row + x] = l + c + r;
+        l = c;
+        c = r;
+      }
+    }
+    for (let y = 0; y < H; y++) {
+      const row = y * S, up = (y + H - 1) % H * S, down = (y + 1) % H * S;
+      for (let x = 0; x < S; x++) soft[row + x] = (across[up + x] + across[row + x] + across[down + x]) / 9;
+    }
+  }
+
+  const height = new Float32Array(S * H); // millimetres
+  const shiftX = seed * 37 % RELIEF_SIZE, shiftY = seed * 61 % RELIEF_SIZE;
+  const wrap = RELIEF_SIZE - 1; // a power of two, so this mask keeps the lookups inside the relief
+  for (let i = 0; i < height.length; i++) {
+    const k = ((Math.floor(i / S) + shiftY) & wrap) * RELIEF_SIZE + ((i % S + shiftX) & wrap);
+    const edge = Math.min(1, Math.max(0, ((soft[i] - 104) / 82 + face[k] * .16 - .30) / .55));
+    const brick = edge * edge * (3 - 2 * edge);
+    const relief = brick * (face[k] * 1.5 + grain[k] * .7 + (soft[i] - 205) / 40) + (1 - brick) * grain[k] * 2.4;
+    height[i] = brick * 6 + relief;
+    // Hollows hold soot and lie in shade, and the joints darken against the bricks.
+    const shade = Math.max(.45, 1 + brick * (face[k] * .24 + grain[k] * .20) + (1 - brick) * grain[k] * .26
+      - .75 * brick * (1 - brick));
+    for (let c = 0; c < 3; c++) rgb[i * 4 + c] *= shade;
+  }
+  col.putImageData(colours, 0, 0);
+
+  const canvas = createCanvas(S, H), ctx = canvas.getContext('2d');
+  const image = ctx.createImageData(S, H), out = image.data;
+  const slope = RELIEF_SIZE / (2 * FLEMISH_BOND.width * 1000); // per millimetre of height
+  for (let y = 0; y < H; y++) {
+    const row = y * S, up = (y + H - 1) % H * S, down = (y + 1) % H * S;
+    for (let x = 0; x < S; x++) {
+      const dx = (height[row + (x ? x - 1 : S - 1)] - height[row + (x + 1 === S ? 0 : x + 1)]) * slope;
+      const dy = (height[down + x] - height[up + x]) * slope; // the picture runs down, v runs up
+      const n = 127.5 / Math.sqrt(dx * dx + dy * dy + 1), i = (row + x) * 4;
+      out[i] = 127.5 + dx * n;
+      out[i + 1] = 127.5 + dy * n;
+      out[i + 2] = 127.5 + n;
+      out[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  return canvas;
+}
+
+// The dark headers are glazed at Town Farm and plain overburnt bricks elsewhere.
+function createFlemishBrickSet({
+  seed = 1720, courses = 26, units = FLEMISH_BOND.units, glazedShare = .84, mortar = '#b8a27c',
+  red = [182, 104, 70], dark = [112, 111, 110], darkShine = 132,
+  headersOnly = false // headers stacked in columns, for the rings of an arch
+} = {}) {
+  const S = RELIEF_SIZE * units / FLEMISH_BOND.units, H = Math.round(RELIEF_SIZE * courses / 26);
+  const canvases = [createCanvas(S, H), createCanvas(S, H), createCanvas(S, H)];
+  const [col, bump, rough] = canvases.map(c => c.getContext('2d', { willReadFrequently: true }));
+  const rand = seededRand(seed);
+  const vary = range => (rand() - .5) * range;
+  const grey = v => `rgb(${Math.round(v)},${Math.round(v)},${Math.round(v)})`;
+
+  // Lime mortar with a sandy grain, set back from the brick faces
+  for (const [ctx, fill] of [[col, mortar], [bump, '#686868'], [rough, '#f0f0f0']]) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(0, 0, S, H);
+  }
+  for (let i = 0; i < 16 * H; i++) {
+    col.fillStyle = rand() > .5 ? 'rgba(226,214,190,.20)' : 'rgba(64,54,44,.20)';
+    col.fillRect(rand() * S, rand() * H, 2, 2);
+  }
+
+  const unit = S / units, course = H / courses, joint = 5;
+
+  function brick(x, y, width, header) {
+    const glazed = header && rand() < glazedShare;
+    const tone = vary(1);
+    const rgb = glazed
+      ? [dark[0] + tone * 44 + vary(10), dark[1] + tone * 42 + vary(6), dark[2] + tone * 40 + vary(12)]
+      : [red[0] + tone * 46 + vary(14), red[1] + tone * 36 + vary(14), red[2] + tone * 28 + vary(12)];
+    const face = `rgb(${rgb.map(Math.round).join()})`;
+    const height = 205 + vary(44), shine = glazed ? darkShine + vary(50) : 224 + vary(34);
+    // Handmade bricks: the corners wander by up to a couple of millimetres.
+    const l = x + joint / 2, r = x + width - joint / 2, t = y + joint / 2, b = y + course - joint / 2;
+    const corners = [[l, t], [r, t], [r, b], [l, b]].map(([a, c]) => [a + vary(3), c + vary(2.6)]);
+    const flecks = Array.from({ length: header ? 90 : 180 }, () =>
+      [l + rand() * (r - l), t + rand() * (b - t), 1 + rand() * 4, 1 + rand() * 2, rand()]);
+    // Firing marks: soft dark and pale clouds that differ from brick to brick
+    const clouds = Array.from({ length: header ? 3 : 5 }, () =>
+      [l + rand() * (r - l), t + rand() * (b - t), 8 + rand() * 26, rand()]);
+
+    // Draw again on the far side when a brick runs over the edge of the repeat.
+    for (const shift of x < 0 ? [0, S] : x + width > S ? [0, -S] : [0]) {
+      for (const [ctx, fill] of [[col, face], [bump, grey(height)], [rough, grey(shine)]]) {
+        ctx.save();
+        ctx.translate(shift, 0);
+        ctx.beginPath();
+        corners.forEach(([a, c], i) => i ? ctx.lineTo(a, c) : ctx.moveTo(a, c));
+        ctx.closePath();
+        ctx.fillStyle = fill;
+        ctx.fill();
+        ctx.clip();
+        if (ctx === col) for (const [a, c, radius, v] of clouds) {
+          const tint = v > .45 ? '42,30,26' : '205,160,128';
+          const cloud = ctx.createRadialGradient(a, c, 0, a, c, radius);
+          cloud.addColorStop(0, `rgba(${tint},${v > .45 ? .34 : .24})`);
+          cloud.addColorStop(1, `rgba(${tint},0)`);
+          ctx.fillStyle = cloud;
+          ctx.fillRect(a - radius, c - radius, radius * 2, radius * 2);
+        }
+        if (ctx !== rough) for (const [a, c, w, h, v] of flecks) {
+          ctx.fillStyle = v > .5 ? 'rgba(24,16,12,.20)' : glazed ? 'rgba(190,186,180,.18)' : 'rgba(228,184,148,.18)';
+          ctx.fillRect(a, c, w, h);
+        }
+        if (ctx !== rough) {
+          // Worn arrises
+          ctx.lineWidth = 2;
+          ctx.strokeStyle = 'rgba(40,30,24,.28)';
+          ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
+
+  for (let row = 0; row < courses; row++) {
+    if (headersOnly) {
+      for (let i = 0; i < units * 3; i++) brick(i * unit / 3, row * course, unit / 3, true);
+      continue;
+    }
+    // Each header sits over the middle of the stretcher below.
+    const start = row % 2 ? -unit / 2 : 0;
+    for (let i = 0; i < units; i++) {
+      brick(start + i * unit, row * course, unit * 2 / 3, false);
+      brick(start + (i + 2 / 3) * unit, row * course, unit / 3, true);
+    }
+  }
+
+  const normals = carveBrickwork(col, bump, S, H, seed);
+  return {
+    courses,
+    columns: units * 3, // headers across the picture, when it is all headers
+    height: courses * FLEMISH_BOND.course,
+    map: configureTex(canvases[0], 1, 1, true),
+    normalMap: configureTex(normals, 1, 1, false),
+    roughnessMap: configureTex(canvases[2], 1, 1, false)
+  };
+}
+
 // Build and export the complete shared material library
 export function createMaterialLibrary() {
   const brickRed = createBrickSet({ seed: 42, baseR: 146, baseG: 72, baseB: 50, sootAmount: 0.14 });
@@ -2886,6 +3129,13 @@ export function createMaterialLibrary() {
   const brickChimney = createBrickSet({ seed: 91, baseR: 112, baseG: 56, baseB: 42, mortar: '#9e927f', sootAmount: 0.34 });
   const brickWarm = createBrickSet({ seed: 118, baseR: 158, baseG: 86, baseB: 60, mortar: '#cbc0ac', sootAmount: 0.10 });
   const brickSilverGrey = createVitrifiedBrickSet(439);
+  const brickFlemish = createFlemishBrickSet();
+  const brickFlemishRed = createFlemishBrickSet({ seed: 1721, courses: 4, glazedShare: 0 });
+  // The Market House, after the photograph "Princes Risborough Market House, October 2023"
+  // on Wikimedia Commons: orange-red brick, about a quarter of the headers burnt brown, pale mortar.
+  const marketBrick = { glazedShare: .28, mortar: '#cdb797', red: [170, 97, 62], dark: [118, 88, 66], darkShine: 218 };
+  const brickFlemishMarket = createFlemishBrickSet({ seed: 1824, ...marketBrick });
+  const brickArchRing = createFlemishBrickSet({ seed: 1867, ...marketBrick, units: 3, headersOnly: true });
   const clayTile = createRoofTileSet({ isSlate: false, seed: 101 });
   const breweryClayTile = createBreweryClayTileSet(1914);
   const slateTile = createRoofTileSet({ isSlate: true, seed: 109 });
@@ -2913,13 +3163,12 @@ export function createMaterialLibrary() {
     const map = set.map.clone();
     map.repeat.set(qx, qy);
     map.needsUpdate = true;
-    const bump = set.bumpMap.clone();
-    bump.repeat.set(qx, qy);
-    bump.needsUpdate = true;
+    const relief = (set.normalMap || set.bumpMap).clone();
+    relief.repeat.set(qx, qy);
+    relief.needsUpdate = true;
     const matOpts = {
       map,
-      bumpMap: bump,
-      bumpScale: 0.035,
+      ...(set.normalMap ? { normalMap: relief } : { bumpMap: relief, bumpScale: 0.035 }),
       roughness,
       metalness: 0.02
     };
@@ -3371,7 +3620,7 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, brickFlemish, brickFlemishRed, brickFlemishMarket, brickArchRing, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,
@@ -3864,6 +4113,11 @@ export function createMaterialLibrary() {
       roughness: 0.78
     }),
     signCrown: new THREE.MeshStandardMaterial({ map: createCrownSignTex(), roughness: 0.78 }),
+    signCigarettes: new THREE.MeshStandardMaterial({ map: createCigarettesSignTex(), roughness: 0.6 }),
+    paintTobacconistGable: new THREE.MeshStandardMaterial({
+      map: createTobacconistGableTex(), roughness: 0.86, transparent: true, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
+    }),
     // Painted straight onto the Buckingham Arms' gable, so the bricks show through the wear.
     paintBuckinghamArmsGable: new THREE.MeshStandardMaterial({
       map: createGablePaintTex(), roughness: 0.86, transparent: true, depthWrite: false,

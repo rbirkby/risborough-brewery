@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { getTerrainHeight } from './terrainData.js';
-import { GARDEN_POLYGONS_PX, mapToWorld, clearHighStreet, clearDukeStreet, clearRearBuildings } from './mapLayout.js';
+import { GARDEN_POLYGONS_PX, mapToWorld, clearHighStreet, clearDukeStreet, clearRearBuildings, onBackLane } from './mapLayout.js';
 import { getSharedLeafClusterGeo } from './malthouseAndSquare.js';
 
 // Interpretive background planting. The surveyed town, roads and colliders
@@ -17,7 +17,8 @@ export function addLandscape(scene, mats) {
       const angle = rand() * Math.PI * 2, r = Math.sqrt(rand()) * spread;
       const [tx,tz] = clearRearBuildings(...clearDukeStreet(...clearHighStreet(x + r * Math.cos(angle), z + r * Math.sin(angle))));
       const h = height * (.59 + .5 * rand());
-      if (!cleared) trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h });
+      // No tree stands in the lane; those beside it keep their places.
+      if (!cleared && !onBackLane(tx, tz)) trees.push({ x: tx, y: getTerrainHeight(tx, tz) - .26, z: tz, h });
     }
   }
 

@@ -2,12 +2,15 @@ import * as THREE from 'three';
 import { buildCrossKeys, buildWestBakery } from './crossKeys.js';
 import { buildGeorgeDragon } from './georgeDragon.js';
 import { buildBuckinghamArms } from './buckinghamArms.js';
+import { buildGuidePost } from './guidePost.js';
+import { buildNumberTwo, buildRidleyHouseAndShop } from './ridleyPharmacy.js';
 import { buildDukeStreetHouse } from './dukeStreetHouses.js';
 import { createJackmanSurround } from './jackmanShopfront.js';
 import { createButcherDisplay, createButcherSign } from './butcherDisplay.js';
 import { buildKilnYard, createSackMaker, roadster } from './kilnYard.js';
 import {
   createBrickBox,
+  layFlemishBond,
   createWindow,
   createDoor, createStoneStep, createStoneSill,
   createGableRoof,
@@ -32,6 +35,7 @@ import {
   getPortalBackingMat,
   RECESSED_WINDOW_ORDER
 } from './archHelpers.js';
+import { FLEMISH_BOND } from './textures.js';
 import {
   mapToWorld,
   osmToWorld,
@@ -47,9 +51,11 @@ import {
   EASTS_YARD,
   ROAD_POLYGONS_PX,
   DUKE_STREET_JUNCTION,
+  BUCKINGHAM_ARMS_FORECOURT,
   DUKE_STREET_FENCES,
   CHURCH_STREET_EDGE,
   CHURCH_STREET_SOUTH,
+  TOWN_FARM_ENTRANCE,
   SIDEWALKS,
   PAVEMENT_RIBBONS,
   highStreetRun, highStreetLength,
@@ -1322,42 +1328,44 @@ function buildBankBuilding(mats) {
   const leftLen = Math.hypot(leftDx, leftDz);
   const leftMidX = (pFL[0] + pBL[0]) / 2, leftMidZ = (pFL[1] + pBL[1]) / 2;
   const leftRotY = Math.atan2(-leftDz, leftDx);
-  const leftOutX = leftDz / leftLen, leftOutZ = -leftDx / leftLen; // CW outward normal
   {
-    // Solid left gable end: thick triangular parapet straddling the FL→BL wall so front/side corners stay closed
-    const leftGableMat = mats.makeScaledBrick(mats.sets.brickBrewery, 1.4, 1.6);
-    const pShape = new THREE.Shape();
-    pShape.moveTo(-leftLen / 2 - 0.12, 0);
-    pShape.lineTo(leftLen / 2 + 0.12, 0);
-    pShape.lineTo(0, hotelPitchH + 0.22);
-    pShape.closePath();
-    const pGeo = new THREE.ExtrudeGeometry(pShape, { depth: 0.55, bevelEnabled: false });
-    pGeo.translate(0, 0, -0.275);
-    const leftParapet = new THREE.Mesh(pGeo, leftGableMat);
-    leftParapet.position.set(leftMidX, h - 0.16, leftMidZ);
-    leftParapet.rotation.y = leftRotY;
-    leftParapet.castShadow = true;
-    leftParapet.receiveShadow = true;
-    g.add(leftParapet);
+    // Solid brick gable ends. The outer face continues the wall below in one
+    // plane, with the same courses, and all the thickness lies inside.
+    const gableMat = mats.makeScaledBrick(mats.sets.brickBrewery, 1, 1);
+    const verge = 0.06; // brick showing above the tiles
+    const sink = 0.01;  // overlaps the wall head so no gap can show
+    // inside: which side of the wall line (local Z) is indoors.
+    function addGable(len, midX, midZ, rotY, thickness, inside) {
+      const shape = new THREE.Shape();
+      shape.moveTo(-len / 2, -sink);
+      shape.lineTo(len / 2, -sink);
+      shape.lineTo(len / 2, verge);
+      shape.lineTo(0, hotelPitchH + verge);
+      shape.lineTo(-len / 2, verge);
+      shape.closePath();
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false });
+      if (inside < 0) geo.translate(0, 0, -thickness);
+      // Match the brick size and course lines of createPolygonPrism.
+      const pos = geo.attributes.position, nor = geo.attributes.normal, uv = geo.attributes.uv;
+      for (let i = 0; i < pos.count; i++) {
+        const along = Math.abs(nor.getZ(i)) > 0.5 ? len / 2 + inside * pos.getX(i) : pos.getZ(i);
+        uv.setXY(i, along / 2.2, (pos.getY(i) + h - plinthH) / 1.9);
+      }
+      const gable = new THREE.Mesh(geo, gableMat);
+      gable.position.set(midX, h, midZ);
+      gable.rotation.y = rotY;
+      gable.castShadow = true;
+      gable.receiveShadow = true;
+      g.add(gable);
+    }
+    addGable(leftLen, leftMidX, leftMidZ, leftRotY, 0.23, 1);
 
     // Right skewed gable parapet aligned flush along the Duke Street side wall (FR -> BR)
     const sdx = pBR[0] - pFR[0], sdz = pBR[1] - pFR[1];
     const sideLen = Math.hypot(sdx, sdz);
     const sideMidX = (pFR[0] + pBR[0]) / 2, sideMidZ = (pFR[1] + pBR[1]) / 2;
     const sideRotY = Math.atan2(-sdz, sdx);
-    const rShape = new THREE.Shape();
-    rShape.moveTo(-sideLen / 2 - 0.06, 0);
-    rShape.lineTo(sideLen / 2 + 0.06, 0);
-    rShape.lineTo(0, hotelPitchH + 0.22);
-    rShape.closePath();
-    const rGeo = new THREE.ExtrudeGeometry(rShape, { depth: 0.40, bevelEnabled: false });
-    rGeo.translate(0, 0, -0.20);
-    const rightParapet = new THREE.Mesh(rGeo, leftGableMat);
-    rightParapet.position.set(sideMidX, h - 0.16, sideMidZ);
-    rightParapet.rotation.y = sideRotY;
-    rightParapet.castShadow = true;
-    rightParapet.receiveShadow = true;
-    g.add(rightParapet);
+    addGable(sideLen, sideMidX, sideMidZ, sideRotY, 0.23, -1);
 
     // Duke Street side wall: only 1 ground-floor window & 1 first-floor window, both positioned to the right (Duke St end) of the wall!
     const snx = -sdz / sideLen, snz = sdx / sideLen; // outward normal toward Duke Street (+X, +Z)
@@ -4946,22 +4954,24 @@ function buildChurchStreetPair(mats, outline, gableW) {
       Math.hypot(x1 - x0, y1 - y0), width, 0.084);
     bar.rotation.z = Math.atan2(y1 - y0, x1 - x0);
   }
+  // The frame, windows and vine were set out on a gable 6.32 m wide.
+  const k = halfSpan / 3.16;
   for (const [y, h] of [[jetty, 0.21], [plateY, 0.14], [eaves, 0.23]]) {
     rail(-halfSpan, y, halfSpan, y, h, 0.032);
   }
   for (const x of [-3.04, -1.76, -0.68, 0.80, 1.83, 3.04]) {
-    rail(x, jetty, x, eaves, Math.abs(x) > 3 ? 0.19 : 0.13);
+    rail(x * k, jetty, x * k, eaves, Math.abs(x) > 3 ? 0.19 : 0.13);
   }
   for (const s of [-1, 1]) {
-    rail(2.67 * s, eaves, 3.04 * s, 4.58, 0.15);
-    rail(1.20 * s, eaves, 1.20 * s, ridgeY - 1.20 * pitch / halfSpan, 0.14);
+    rail(2.67 * k * s, eaves, 3.04 * k * s, 4.58, 0.15);
+    rail(1.20 * k * s, eaves, 1.20 * k * s, ridgeY - 1.20 * pitch / 3.16, 0.14);
   }
-  rail(-1.61, collar, 1.61, collar, 0.16, 0.032);
+  rail(-1.61 * k, collar, 1.61 * k, collar, 0.16, 0.032);
   rail(0, collar, 0, ridgeY, 0.18);
   const panes = { arch: false, dark: true, border: false };
-  casement(east, 1.13, 1.91, 1.43, 0.95, 3, 0, panes);
-  for (const x of [-1.22, 1.315]) casement(east, x, 4.375, 0.80, 0.94, 2, 0, panes);
-  casement(east, 0, 5.755, 0.88, 0.95, 2, 0, panes);
+  casement(east, 1.13 * k, 1.91, 1.43 * k, 0.95, 3, 0, panes);
+  for (const x of [-1.22, 1.315]) casement(east, x * k, 4.375, 0.80 * k, 0.94, 2, 0, panes);
+  casement(east, 0, 5.755, 0.88 * k, 0.95, 2, 0, panes);
 
   // Pale, scalloped bargeboards on both pitches, with pierced trefoils.
   const trim = new THREE.MeshStandardMaterial({ color: '#dfd6be', roughness: 0.79 });
@@ -4998,7 +5008,7 @@ function buildChurchStreetPair(mats, outline, gableW) {
 
   // Projecting tiled porch, full-height posts on stone shoes and the
   // lettered tie directly above the four-panel painted door.
-  const doorCentre = -0.71, threshold = 0.515;
+  const doorCentre = -0.71 * k, threshold = 0.515;
   const porch = place(east, new THREE.Group(), doorCentre, threshold, 0);
   const paint = mats.whitePaint.clone();
   paint.color.set('#89948a');
@@ -5041,7 +5051,7 @@ function buildChurchStreetPair(mats, outline, gableW) {
   climber.name = 'Vine House gable vine';
   const gableLeafPaths = [];
   function cane(points, start, end, leafDensity = 0) {
-    const path = new THREE.CatmullRomCurve3(points.map(([x, y, z = 0.106]) => new THREE.Vector3(x, y, z)));
+    const path = new THREE.CatmullRomCurve3(points.map(([x, y, z = 0.106]) => new THREE.Vector3(x * k, y, z)));
     const steps = (points.length - 1) * 4;
     const geo = new THREE.TubeGeometry(path, steps, start, 6, false);
     const pos = geo.attributes.position;
@@ -5097,13 +5107,13 @@ function buildChurchStreetPair(mats, outline, gableW) {
     const gableGreens = [mats.foliageDark, mats.hedgeLeafMid, mats.foliageMid, mats.foliageLight];
     const clearOfOpenings = (fx, fy) => {
       // Ground 3-light casement (1.13, 1.91, 1.43 x 0.95)
-      if (Math.abs(fx - 1.13) < 0.80 && Math.abs(fy - 1.91) < 0.56) return false;
+      if (Math.abs(fx - 1.13 * k) < 0.80 && Math.abs(fy - 1.91) < 0.56) return false;
       // 1st-floor 2-light casements (-1.22 & 1.315, y=4.375, 0.80 x 0.94)
-      if (Math.abs(fy - 4.375) < 0.56 && (Math.abs(fx + 1.22) < 0.50 || Math.abs(fx - 1.315) < 0.50)) return false;
+      if (Math.abs(fy - 4.375) < 0.56 && (Math.abs(fx + 1.22 * k) < 0.50 || Math.abs(fx - 1.315 * k) < 0.50)) return false;
       // Attic 2-light casement (0, 5.755, 0.88 x 0.95)
       if (Math.abs(fx) < 0.54 && Math.abs(fy - 5.755) < 0.56) return false;
       // Porch hood & VINE HOUSE nameplate
-      if (fx > -1.52 && fx < 0.12 && fy > 0.35 && fy < 3.05) return false;
+      if (Math.abs(fx - doorCentre) < 0.82 && fy > 0.35 && fy < 3.05) return false;
       // Stay cleanly inside the pitched gable roof line
       if (fy > eaves && Math.abs(fx) > halfSpan * (1 - (fy - eaves) / pitch) - 0.14) return false;
       return true;
@@ -5148,17 +5158,17 @@ function buildChurchStreetPair(mats, outline, gableW) {
           const fx = pt.x + (gRand() - 0.5) * spread * 2;
           const fy = pt.y + (gRand() - 0.5) * spread * 1.6;
           const fz = pt.z + 0.03 + gRand() * 0.09;
-          const taper = pt.y > 6.1 ? 0.76 : (pt.x > 1.8 ? 1.12 : 0.94);
+          const taper = pt.y > 6.1 ? 0.76 : (pt.x > 1.8 * k ? 1.12 : 0.94);
           addGableFrond(fx, fy, fz, taper);
         }
       }
     }
   }
-  const bed = box(east, mats.gardenSoil, 1.48, 0.31, 0.14, 2.32, 0.077, 0.28);
+  const bed = box(east, mats.gardenSoil, 1.48 * k, 0.31, 0.14, 2.32 * k, 0.077, 0.28);
   bed.rotation.z = -0.025;
   const leaf = getSharedLeafClusterGeo();
   for (let i = 0; i < 31; i++) {
-    const x = 0.36 + i * 0.075;
+    const x = (0.36 + i * 0.075) * k;
     const plant = new THREE.Mesh(leaf, i % 3 ? mats.foliageDark : mats.foliageMid);
     place(east, markDetailNoShadow(plant), x, 0.47 - 0.025 * x, 0.19 + 0.04 * Math.sin(i), i * 2.4);
     plant.scale.set(0.20, 0.23 + 0.11 * Math.sin(i * 0.82), 0.16);
@@ -7659,625 +7669,9 @@ function buildHighStWestTerrace555(terrace, mats) {
   return g;
 }
 
-// Shop samples face along the window. Each horizontal section measures
-// height, toe, back and half-width in metres, from the sole upwards.
-function tappingFootwear() {
-  const finish = (color,roughness=.48) => new THREE.MeshStandardMaterial({color,roughness});
-  const black = finish('#292323',.29), tan = finish('#b46c37'), oxblood = finish('#7d3022',.34);
-  const calf = finish('#623820'), cream = finish('#dbbe8d'), elastic = finish('#322827',.95);
-  const sole = finish('#211915'), welt = finish('#b38452'), lining = finish('#120e0b',.98);
-  const button = new THREE.MeshStandardMaterial({color:'#edc184',metalness:.46,roughness:.31});
-  const styles = {
-    riding: [black,.027,[[.134,.042,.143,.044],[.24,.038,.15,.056],[.37,.024,.16,.068],[.43,.026,.16,.067]]],
-    button: [oxblood,.046,[[.125,.046,.139,.04],[.19,.05,.141,.041],[.27,.035,.155,.053]]],
-    work: [tan,.023,[[.12,.029,.149,.054],[.182,.027,.152,.057]]],
-    elastic: [calf,.027,[[.118,.039,.145,.046],[.168,.04,.147,.046]]],
-    oxford: [oxblood,.021,[]],
-    slipper: [black,.054,[]]
-  };
-  function sample(style, facing) {
-    const shoe = new THREE.Group();
-    shoe.name = 'Tapping — '+style;
-    const [leather,heel,shaft] = styles[style];
-    // Lift the waist of the sole over the stacked heel and curl up the toe.
-    function point([y,lo,hi,r],angle) {
-      const c = Math.cos(angle);
-      const x = lo+(hi-lo)*(.5+.5*c);
-      const rise = heel*THREE.MathUtils.smoothstep(x,-.042,.085);
-      const toe = .012*(1-THREE.MathUtils.smoothstep(x,-.16,-.095));
-      const width = r*Math.sin(angle)*(shaft.length && y>.102 ? 1 : 1-.13*c+.12*c*c);
-      return new THREE.Vector3(x,y+rise+toe,width);
-    }
-    function loft(rows,mat,flat=false) {
-      const pos=[], idx=[], n=20;
-      rows.forEach((row,i)=>{
-        for(let j=0;j<n;j++) {
-          const p=point(row,2*Math.PI*j/n);
-          pos.push(p.x,flat?row[0]:p.y,p.z);
-          if(i===0) continue;
-          const a=(i-1)*n+j, b=(i-1)*n+(j+1)%n;
-          idx.push(a,a+n,b,b,a+n,b+n);
-        }
-      });
-      const geo=new THREE.BufferGeometry();
-      geo.setAttribute('position',new THREE.Float32BufferAttribute(pos,3));
-      geo.setIndex(idx);
-      geo.computeVertexNormals();
-      shoe.add(new THREE.Mesh(geo,mat));
-    }
-    function cord(points,r,mat) {
-      const curve=new THREE.CatmullRomCurve3(points);
-      shoe.add(new THREE.Mesh(new THREE.TubeGeometry(curve,Math.max(4,points.length),r,5),mat));
-    }
-    const base = [.018,-.157,.148,.056];
-    loft([[0,.067,.147,.041],[heel+.01,.059,.15,.045]],sole,true);
-    loft([[0,-.158,.15,.058],[.012,-.163,.154,.06]],sole);
-    loft([[.012,-.163,.154,.06],base],welt);
-    const low = style==='slipper';
-    const throat = low ? [.051,-.044,.146,.049] : [.086,.02,.147,.05];
-    const vamp = [base,[.033,-.156,.149,.056],[.048,-.136,.15,.054],
-      low ? [.05,-.09,.15,.051] : [.061,-.076,.151,.053],throat];
-    const top = shaft.at(-1) || throat;
-    const [y,l,h,r] = top;
-    loft(style==='button' ? vamp : [...vamp,...shaft],leather);
-    const inside = [y,l+.008,h-.008,r-.007];
-    loft([top,[y+.005,l,h,r],inside],style==='riding'?tan:welt);
-    loft([inside,[y-.025,(l+h)/2-.001,(l+h)/2+.001,.001]],lining);
-    if (style==='riding') loft([[.375,.022,.162,.069],[.427,.024,.162,.069]],tan);
-    if (style==='button') {
-      loft([throat,...shaft],cream);
-      const seam=shaft.map(row=>point(row,1.98*facing));
-      cord(seam,.003,calf);
-      for(let i=0;i<6;i++) {
-        const stud=new THREE.Mesh(new THREE.SphereGeometry(.007,8,6),black);
-        stud.position.copy(new THREE.CatmullRomCurve3(seam).getPoint(i/5));
-        shoe.add(stud);
-      }
-    }
-    if (style==='elastic') {
-      const gore=new THREE.Mesh(new THREE.PlaneGeometry(.043,.074),elastic);
-      gore.position.set(.092,.155,.047*facing);
-      if (facing<0) gore.rotation.y = Math.PI;
-      shoe.add(gore);
-    }
-    if (low) {
-      const buckle=new THREE.Mesh(new THREE.TorusGeometry(.012,.003,5,12),button);
-      buckle.position.set(-.066,.054,0);
-      buckle.rotation.x=-Math.PI/2;
-      shoe.add(buckle);
-    }
-    if (style==='work'||style==='oxford') {
-      const line = [vamp[3],throat,...shaft];
-      const count = shaft.length ? 8 : 4;
-      const edge = side => new THREE.CatmullRomCurve3(line.map(row=>point(row,Math.PI+side*.42)));
-      const edges = [edge(-1),edge(1)], centre=edge(0);
-      for(let i=0;i<count;i++) {
-        const t=.26+i*.68/count;
-        const mid=centre.getPoint(t+.03);
-        mid.x-=.003;
-        mid.y+=.003;
-        cord([edges[i%2].getPoint(t),mid,edges[1-i%2].getPoint(t+.06)],.0024,shaft.length?black:welt);
-      }
-    }
-    return shoe;
-  }
-  return sample;
-}
-
-// No. 2 Market Square, immediately beside Ridley's chemist. The photograph
-// cuts off on the left, so preserve the original left bay and entrance.
-function buildTappingShop({ w, d, h }, mats) {
-  const g = new THREE.Group();
-  const front = new THREE.Group();
-  front.position.z = d/2;
-  g.add(front);
-  function place(obj,x,y,z) {
-    obj.position.set(x,y,z);
-    front.add(obj);
-    return obj;
-  }
-  function box(mat,x,y,z,width,height,depth) {
-    return place(new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),mat),x,y,z);
-  }
-  function panel(mat,x,y,z,width,height) {
-    return place(new THREE.Mesh(new THREE.PlaneGeometry(width,height),mat),x,y,z);
-  }
-
-  const lime = new THREE.MeshStandardMaterial({color:'#e7e1d2',roughness:.94});
-  const body = createBrickBox(w,h,d,mats,'brickWarm');
-  body.material[4] = lime;
-  body.position.y = h/2;
-  body.userData.isSquareCollider = true;
-  g.add(body);
-  const roof = createGableRoof({width:d,length:w,pitchHeight:2.6,mats,roofSet:'clayTile',gableBrickType:'brickWarm'});
-  roof.rotation.y = Math.PI/2;
-  roof.position.y = h;
-  g.add(roof);
-  const stack = createChimneyStack({w:.85,d:.65,h:1.85,pots:2,mats});
-  stack.position.set(w*.25,h+2.6*.68,0);
-  g.add(stack);
-  const left = -w/4;
-  for (const x of [left, .63, 2.96]) {
-    place(createWindow({w:1.15,h:1.42,style:'sash',mats}),x,h-1.45,.02);
-  }
-  place(createDoor({w:1.05,h:2.15,mats,doorMat:mats.woodGreen,hasStep:false}),left,.26,.03);
-  place(createStoneStep(1.29,.21,.50,mats),left,.156,.25);
-
-  const dark = mats.woodDark, white = mats.whitePaint;
-  const recess = new THREE.MeshStandardMaterial({color:'#171412',roughness:.9});
-  const glass = mats.windowGlassPlain.clone();
-  glass.opacity = .41;
-  glass.emissiveIntensity = .03;
-  addIronGutter(front,mats,[-w/2,h-.02,.33],[w/2,h-.02,.33]);
-  place(createDownpipe(h-.02,mats,.24),w/2-.12,0,.09);
-
-  // A continuous moulded fascia above a multipane display and a
-  // shadowed doorway. The lettering is inferred from the directory.
-  const start = -1.03, end = w/2-.14, mid = (start+end)/2, span = end-start;
-  box(dark,mid,2.94,.214,span,.35,.428);
-  box(dark,mid,3.15,.26,span+.14,.085,.53);
-  box(mats.ironDark,mid,3.206,.29,span+.18,.032,.59);
-  box(dark,mid,2.74,.25,span+.08,.064,.51);
-  const fascia = new THREE.MeshStandardMaterial({map:mats.createSignTexture(['R. TAPPING     BOOT & SHOE MAKER'],{
-    w:1536,h:104,bg:'#42372b',border:null,textColor:'#d4c39e',fontMain:'bold 65px Georgia, serif'
-  })});
-  panel(fascia,mid,2.94,.431,span-.12,.32);
-  const lining = new THREE.MeshStandardMaterial({color:'#d1c1a2',emissive:'#78684a',emissiveIntensity:.39});
-  const doorX = end-.63;
-  box(recess,doorX,1.49,.056,1.26,2.49,.09);
-  const door = createDoor({w:.97,h:2.02,doorMat:dark,mats,hasStep:false});
-  door.traverse(o=>{ if (o.material===white) o.material=dark; });
-  place(door,doorX,.255,.094);
-  place(createStoneStep(1.26,.193,.56,mats),doorX,.159,.28);
-  panel(glass,doorX,2.525,.19,1.02,.28);
-  box(dark,end-.065,1.48,.20,.13,2.54,.4);
-  const sample = tappingFootwear();
-  for (const [a,b] of [[start,.99],[.99,end-1.26]]) {
-    const x=(a+b)/2, width=b-a;
-    box(lining,x,1.63,.06,width,2.22,.10);
-    box(dark,x,.37,.23,width,.56,.46).userData.isSquareCollider=true;
-    box(dark,x,.66,.25,width,.075,.52);
-    panel(glass,x,1.68,.397,width,2.03);
-    for (const edge of [a,b]) box(dark,edge,1.47,.23,.115,2.52,.46);
-    for (let i=1;i<3;i++) box(dark,a+i*width/3,1.68,.414,.045,2.05,.046);
-    for (const y of [1.43,2.13,2.66]) box(dark,x,y,.418,width,.064,.055);
-    // Lift the low shoes above the leaning boards. Centre each sample
-    // in a pane so that a glazing bar never cuts across the shoe.
-    const stock = a===start
-      ? [['oxford','slipper','elastic'],['riding','work','button']]
-      : [['slipper','oxford','work'],['elastic','button','riding']];
-    for (const [row,styles] of stock.entries()) {
-      const y = row===0 ? 1.205 : 1.54;
-      box(mats.woodOak,x,y,.24,width-.1,.035,.24);
-      styles.forEach((style,i)=>{
-        const facing = a===start ? 1 : -1;
-        const shoe = place(sample(style,facing),a+(i+.5)*width/3,y+.0175,.25);
-        const angle = style==='work' || style==='oxford' ? .54 : .21;
-        shoe.rotation.y = facing===1 ? angle : Math.PI-angle;
-        if (row===0 && (style==='work' || style==='elastic')) shoe.scale.setScalar(.76);
-      });
-    }
-  }
-  // The crop shows pale boards, but their artwork is conjectural.
-  const cards = ['#503527','#373f44','#68372d'].map((ink,i)=>{
-    const card = document.createElement('canvas');
-    card.width = 256;
-    card.height = 336;
-    const ctx = card.getContext('2d');
-    ctx.fillStyle = '#d8ceb0';
-    ctx.fillRect(0,0,256,336);
-    ctx.fillStyle = ctx.strokeStyle = ink;
-    ctx.lineWidth = 4;
-    ctx.strokeRect(11,11,234,314);
-    ctx.textAlign = 'center';
-    ctx.font = 'bold 32px Georgia, serif';
-    ctx.fillText('R. TAPPING',128,61);
-    ctx.font = 'bold 28px Georgia, serif';
-    ctx.fillText(['BOOTS','SHOES','REPAIRS'][i],128,295);
-    ctx.fillRect(39,78,178,2);
-    ctx.fillRect(39,252,178,2);
-    ctx.save();
-    if (i===2) { ctx.translate(256,0); ctx.scale(-1,1); }
-    const ankle = i===1 ? 167 : 106;
-    ctx.beginPath();
-    ctx.moveTo(143,ankle);
-    ctx.lineTo(203,ankle+3);
-    ctx.lineTo(206,228);
-    ctx.lineTo(161,228);
-    ctx.lineTo(158,214);
-    ctx.bezierCurveTo(123,216,98,240,48,222);
-    ctx.quadraticCurveTo(35,196,72,194);
-    ctx.quadraticCurveTo(132,187,143,ankle);
-    ctx.fill();
-    ctx.restore();
-    const map = new THREE.CanvasTexture(card);
-    map.colorSpace = THREE.SRGBColorSpace;
-    return new THREE.MeshStandardMaterial({map,roughness:.98});
-  });
-  for (let i=0;i<5;i++) {
-    const height = .95+.06*Math.sin(i*2);
-    const board = place(new THREE.Group(),-.72+i*.805,.17+height*.478,.65);
-    board.rotation.x = -.29;
-    board.rotation.z = .027*Math.cos(i*3);
-    board.add(new THREE.Mesh(new THREE.BoxGeometry(.77,height,.052),dark));
-    const inset = new THREE.Mesh(new THREE.PlaneGeometry(.694,height-.08),cards[i%3]);
-    inset.position.z=.028;
-    board.add(inset);
-  }
-  setShadow(g,true,true);
-  return g;
-}
-
-// South Market Square (immediately left/east of Town Farm): Historic 1905 Ivy-Clad Georgian House & Chemist & Stationer ("Whiteleaf")
-// Exact match to archival Market Square photograph:
-//   - Weathered brick/masonry body (exact OSM trapezoid polyLocal, h = 5.45m eaves) under steep clay-tile roof
-//   - Tall chunky brick party-wall chimney on the far left (-X) + slender corbelled brick chimney on the right (+X)
-//   - Left section: Double-windowed chemist and stationer with twin projecting
-//     multi-pane bay display windows on panelled stallrisers, deeply recessed central doorway, heavy dark timber cornice/fascia,
-//     & wide 3-light white casement window on the 1st floor above bare masonry
-//   - Right two-thirds: Symmetrical 2-bay Georgian townhouse blanketed in lush dark-green climbing ivy (parted cleanly around
-//     2 ground-floor 6-over-6 white sashes, 2 upper 3-light white casements, and the bright white classical triangular-pedimented
-//     doorcase with fluted pilasters & twin stone front steps!)
-function buildWhiteleafHouseAndShop(w, d, polyLocal, mats) {
-  const g = new THREE.Group();
-  const h = 5.45;
-  const pitchH = 2.85;
-  const frontZ = d / 2; // +3.725m (exact front edge of polyLocal!)
-
-  const whiteTrimMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.68 });
-  const paleDoorMat = new THREE.MeshStandardMaterial({ color: '#cfc8ba', roughness: 0.78 });
-  const shopDarkMat = new THREE.MeshStandardMaterial({ color: '#2b2824', roughness: 0.76 });
-  const shopPlinthMat = new THREE.MeshStandardMaterial({ color: '#5c554c', roughness: 0.88 });
-  const shadowRecessMat = new THREE.MeshStandardMaterial({ color: '#141210', roughness: 0.95 });
-
-  // 1. Main weathered brick/masonry trapezoidal body & steep clay-tile roof matching exact OSM footprint
-  if (polyLocal && polyLocal.length === 4) {
-    const body = createPolygonPrism(polyLocal, h, mats, 'brickWarm', 0.0);
-    body.traverse((ch) => {
-      if (ch.isMesh) ch.userData.isSquareCollider = true;
-    });
-    g.add(body);
-    const [pBL, pBR, pFR, pFL] = polyLocal;
-    const roof = createQuadGableRoof({
-      pA0: pBL, pA1: pFL,
-      pB0: pBR, pB1: pFR,
-      yBase: h, pitchH,
-      roofSet: 'clayTile', gableBrickType: 'brickWarm', mats
-    });
-    g.add(roof);
-  } else {
-    const body = createBrickBox(w, h, d, mats, 'brickWarm');
-    body.position.y = h / 2;
-    body.userData.isSquareCollider = true;
-    g.add(body);
-    const roof = createGableRoof({
-      width: d, length: w, pitchHeight: pitchH,
-      overhangX: 0.22, overhangZ: 0.12,
-      mats, roofSet: 'clayTile', gableBrickType: 'brickWarm'
-    });
-    roof.rotation.y = Math.PI / 2;
-    roof.position.y = h;
-    g.add(roof);
-  }
-
-  addIronGutter(g,mats,[-w/2,h-.12,frontZ+.24],[w/2,h-.12,frontZ+.24]);
-
-  // Two historic weathered brick chimney stacks matching the archival skyline!
-  // (a) Stack at the right edge of the chemist, where the shop meets the house.
-  {
-    const chL = new THREE.Group();
-    const chMat = mats.makeScaledBrick(mats.sets.brickWarm, 1.1, 2.2, 0.92);
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.75, 0.92), chMat);
-    shaft.position.y = 1.375;
-    chL.add(shaft);
-    const cap = new THREE.Mesh(new THREE.BoxGeometry(1.30, 0.16, 1.04), chMat);
-    cap.position.y = 2.78;
-    chL.add(cap);
-    openBrickFlue([shaft, cap], .74, .48, mats);
-    chL.position.set(-1.80, h + pitchH - 0.72, 0.15);
-    g.add(chL);
-    const tinyPot = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.11, 0.55, 10), mats.terracotta);
-    tinyPot.position.set(chL.position.x + 1.20, h + pitchH + 0.18, 0.05);
-    g.add(tinyPot);
-  }
-  // (b) Slender corbelled brick ridge chimney stack over the right-hand house section
-  {
-    const chR = new THREE.Group();
-    const chMat = mats.makeScaledBrick(mats.sets.brickWarm, 0.85, 1.8, 0.92);
-    const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.84, 2.15, 0.74), chMat);
-    shaft.position.y = 1.075;
-    chR.add(shaft);
-    const corb1 = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.13, 0.86), chMat);
-    corb1.position.y = 2.18;
-    chR.add(corb1);
-    const corb2 = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.14, 0.94), chMat);
-    corb2.position.y = 2.31;
-    chR.add(corb2);
-    openBrickFlue([shaft, corb1, corb2], .46, .36, mats);
-    chR.position.set(3.55, h + pitchH - 0.72, -0.15);
-    g.add(chR);
-  }
-
-  // 2. LEFT SECTION: DOUBLE-WINDOWED CHEMIST & STATIONER (x in [-6.35, -1.80], center -4.08)
-  {
-    const sx = -4.08;
-    const shopW = 4.58;
-    const bayOut = 0.34;
-
-    // Dark shadowed central recessed shop entrance & panelled shop door (between the twin projecting display windows!)
-    const entryBack = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.38, 0.08), shadowRecessMat);
-    entryBack.position.set(sx, 1.22, frontZ + 0.02);
-    g.add(entryBack);
-    const shopDoor = createDoor({ w: 0.84, h: 2.00, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
-    shopDoor.position.set(sx, 0.30, frontZ + 0.05);
-    g.add(shopDoor);
-    const shopStep = createStoneStep(1.04,.23,.48,mats);
-    shopStep.position.set(sx, 0.185, frontZ + 0.24);
-    g.add(shopStep);
-
-    // Interpreted Edwardian shop lettering and stock within the existing bays.
-    function lettering(parent, lines, width, height, x, y, z, bg, size) {
-      const resolution = width < 1 ? 512 : 1536;
-      const map = mats.createSignTexture(lines, {
-        w: resolution, h: Math.round(resolution * height / width), bg, border: width < 1 ? null : '#b89754',
-        textColor: '#ffe4a5', fontMain: 'bold ' + size + 'px Georgia, serif',
-        fontSub: 'bold 87px Georgia, serif'
-      });
-      const panel = new THREE.Mesh(new THREE.PlaneGeometry(width, height),
-        new THREE.MeshStandardMaterial({ map, roughness: .64 }));
-      panel.position.set(x, y, z);
-      parent.add(panel);
-    }
-    const glass = new THREE.MeshStandardMaterial({
-      color: '#c1dcea', transparent: true, opacity: .10, depthWrite: false, roughness: .15
-    });
-    const paper = new THREE.MeshStandardMaterial({ color: '#f0dfb9' });
-    const bindings = ['#693830', '#355357', '#866138', '#343b4d'].map(color =>
-      new THREE.MeshStandardMaterial({ color }));
-    const bottles = ['#155350', '#71360f', '#183e78', '#582024', '#313e1d'].map(color =>
-      new THREE.MeshStandardMaterial({ color, roughness: .17 }));
-    for (const bx of [-5.40, -2.76]) {
-      const bw = 1.72, stallH = 0.78, winH = 1.60;
-      // Solid weathered stone/timber panelled stallriser plinth + sill ledge
-      const plinth = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.08, stallH, bayOut + 0.04), shopPlinthMat);
-      plinth.position.set(bx, stallH / 2, frontZ + bayOut / 2);
-      plinth.castShadow = true;
-      plinth.receiveShadow = true;
-      g.add(plinth);
-      const sill = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.18, 0.09, bayOut + 0.12), shopDarkMat);
-      sill.position.set(bx, stallH + 0.04, frontZ + bayOut / 2 + 0.03);
-      g.add(sill);
-
-      const chemist = bx < sx;
-      const bay = new THREE.Group();
-      bay.name = chemist ? 'Chemist' : 'Stationer and Gilbey agent';
-      bay.position.set(bx, 0, frontZ);
-      g.add(bay);
-      function block(mat, x, y, z, width, height, depth) {
-        const item = new THREE.Mesh(new THREE.BoxGeometry(width, height, depth), mat);
-        item.position.set(x, y, z);
-        bay.add(item);
-        return item;
-      }
-      block(shadowRecessMat, 0, 1.66, .025, bw, winH, .04);
-      for (const side of [-1, 1]) {
-        block(shopDarkMat, side * .835, 1.66, .315, .05, winH, .05);
-        block(glass, side * .835, 1.66, .165, .012, 1.5, .25);
-      }
-      block(glass, 0, 1.66, .334, bw - .10, 1.5, .008);
-      for (const y of [.89, 1.24, 1.68, 2.10, 2.43]) {
-        block(mats.woodDark, 0, y, .184, bw, .035, .285);
-      }
-
-      // Turned glass shoulders, pale labels and corks, set back from the glass.
-      function bottle(x, y, r, h, mat, wine = false) {
-        const neck = wine ? .64 : .79;
-        const profile = [[0,0],[.93,0],[1,.05],[1,neck-.08],[.94,neck],
-          [.37,neck+.08],[.37,.93],[.45,.94],[.45,.98],[0,.98]];
-        const body = new THREE.LatheGeometry(profile.map(([u,v]) =>
-          new THREE.Vector2(u*r, v*h)), 14);
-        const shape = new THREE.Mesh(body, mat);
-        shape.position.set(x, y, .19);
-        bay.add(shape);
-        const label = new THREE.Mesh(new THREE.CylinderGeometry(r+.001,r+.001,h*.30,14,1,true,-1.12,2.24),paper);
-        label.position.set(x,y+h*.36,.19);
-        bay.add(label);
-        block(wine ? bindings[0] : mats.woodOak, x, y+h, .19, r*.68, .018, r*.68);
-      }
-      const headings = chemist ? ['CHEMIST', 'DRUGS', 'PERFUMERY'] : ['BOOKS', 'PAPERS', 'INKS'];
-      for (let j = 0; j < 3; j++) {
-        const x = (j - 1) * .55;
-        lettering(bay, [headings[j]], .495, .214, x, 2.26, .302, '#173933', 65);
-        if (chemist) {
-          bottle(x, 1.698, .106, .346, bottles[[2,3,0][j]]);
-          for (const side of [-1,1]) bottle(x+side*.175,1.698,.045,.21,bottles[1]);
-          for (let i = 0; i < 4; i++) {
-            bottle(x+(i-1.5)*.12,1.258,.05,.27+.042*((i+j)%3),bottles[(i+j)%3]);
-            bottle(x+(i-1.5)*.12,.908,.048,.205+.035*(i%2),bottles[(i+j+1)%3]);
-          }
-        } else {
-          for (let i = 0; i < 7; i++) {
-            const spine = x + (i-3)*.066, height = .21 + .036*((i+2*j)%4);
-            block(bindings[(i+j)%4],spine,1.698+height/2,.19,.063,height,.174);
-            for (const offset of [.04,height-.03]) block(paper,spine,1.698+offset,.278,.056,.006,.003);
-          }
-          for (let i = 0; i <= j+2; i++) {
-            block(paper,x,1.282+i*.048,.19,.36,.044,.19);
-            block(bindings[j],x,1.305+i*.048,.19,.37,.006,.20);
-          }
-          bottle(x,1.402+j*.048,.05,.097,bottles[2]);
-          for (let i = -1; i <= 1; i++) bottle(x+i*.145,.908,.046,.288,bottles[4],true);
-        }
-      }
-      if (!chemist) {
-        lettering(bay, ['AGENT FOR W. & A. GILBEY LTD.', 'WINE & SPIRIT MERCHANTS'],
-          1.62, .414, 0, .505, bayOut+.025, '#562322', 84);
-      }
-      // 3x4 multi-pane Victorian shop window muntin grid across each display window!
-      for (const mx of [-0.28, 0.28]) {
-        const vBar = new THREE.Mesh(new THREE.BoxGeometry(0.036, winH - 0.08, 0.035), shopDarkMat);
-        vBar.position.set(bx + mx, stallH + 0.08 + winH / 2, frontZ + bayOut + 0.018);
-        g.add(vBar);
-      }
-      for (const my of [-0.42, 0.02, 0.44]) {
-        const hBar = new THREE.Mesh(new THREE.BoxGeometry(bw - 0.08, 0.036, 0.035), shopDarkMat);
-        hBar.position.set(bx, stallH + 0.08 + winH / 2 + my, frontZ + bayOut + 0.018);
-        g.add(hBar);
-      }
-    }
-
-    // Heavy projecting moulded dark timber shopfront cornice + deep flat weathered fascia board above!
-    const lowerCornice = new THREE.Mesh(new THREE.BoxGeometry(shopW + 0.22, 0.16, bayOut + 0.18), shopDarkMat);
-    lowerCornice.position.set(sx, 2.52, frontZ + (bayOut + 0.10) / 2);
-    lowerCornice.castShadow = true;
-    g.add(lowerCornice);
-    const fascia = new THREE.Mesh(new THREE.BoxGeometry(shopW + 0.04, 0.50, 0.16), shopDarkMat);
-    fascia.position.set(sx, 2.84, frontZ + 0.09);
-    fascia.castShadow = true;
-    g.add(fascia);
-    const fasciaCap = new THREE.Mesh(new THREE.BoxGeometry(shopW + 0.16, 0.08, 0.22), shopPlinthMat);
-    fasciaCap.position.set(sx, 3.12, frontZ + 0.11);
-    g.add(fasciaCap);
-
-    // Wide 3-light horizontal white casement window on the 1st floor above the bare shop masonry!
-    const shopUpWin = createWindow({ w: 2.24, h: 1.24, style: 'sash', lights: 3, mats, hasArchLintel: false });
-    shopUpWin.position.set(-4.35, 4.18, frontZ + 0.03);
-    g.add(shopUpWin);
-  }
-
-  // 3. RIGHT TWO-THIRDS: IVY-CLAD GEORGIAN TOWNHOUSE (classical white pedimented doorcase + 2-over-2 white windows!)
-  // Classical bright-white triangular pedimented front doorcase (x = +2.55) standing crisply proud of the dark ivy!
-  {
-    const dx = 2.55;
-    // Recessed dark vestibule shadow + pale panelled Georgian door
-    const recess = new THREE.Mesh(new THREE.BoxGeometry(1.06, 2.20, 0.08), shadowRecessMat);
-    recess.position.set(dx, 1.26, frontZ + 0.03);
-    g.add(recess);
-    const hDoor = createDoor({ w: 0.90, h: 2.06, mats, doorMat: paleDoorMat, hasStep: false, hasFanlight: false });
-    hDoor.position.set(dx, 0.22, frontZ + 0.06);
-    g.add(hDoor);
-
-    // Fluted white classical side pilasters & plinth blocks
-    for (const side of [-1, 1]) {
-      const pilaster = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.38, 0.16), whiteTrimMat);
-      pilaster.position.set(dx + side * 0.62, 1.32, frontZ + 0.10);
-      pilaster.castShadow = true;
-      g.add(pilaster);
-      const capBlock = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.22), whiteTrimMat);
-      capBlock.position.set(dx + side * 0.62, 2.52, frontZ + 0.12);
-      g.add(capBlock);
-    }
-    // Moulded classical entablature frieze & projecting horizontal cornice
-    const frieze = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.24, 0.18), whiteTrimMat);
-    frieze.position.set(dx, 2.66, frontZ + 0.11);
-    g.add(frieze);
-    const entCornice = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.10, 0.28), whiteTrimMat);
-    entCornice.position.set(dx, 2.80, frontZ + 0.15);
-    entCornice.castShadow = true;
-    g.add(entCornice);
-
-    // Crisp bright-white triangular classical pediment tympanum & raking cornice!
-    const pedW = 1.72, pedH = 0.68;
-    const pedShape = new THREE.Shape();
-    pedShape.moveTo(-pedW / 2, 0);
-    pedShape.lineTo(pedW / 2, 0);
-    pedShape.lineTo(0, pedH);
-    pedShape.closePath();
-    const pedGeo = new THREE.ExtrudeGeometry(pedShape, { depth: 0.18, bevelEnabled: false });
-    const pedMesh = new THREE.Mesh(pedGeo, whiteTrimMat);
-    pedMesh.position.set(dx, 2.83, frontZ + 0.04);
-    pedMesh.castShadow = true;
-    g.add(pedMesh);
-    const rakeLen = Math.hypot(pedW / 2 + 0.08, pedH + 0.05);
-    const rakeAng = Math.atan2(pedH, pedW / 2);
-    for (const side of [-1, 1]) {
-      const rake = new THREE.Mesh(new THREE.BoxGeometry(rakeLen, 0.11, 0.28), whiteTrimMat);
-      rake.position.set(dx + side * (pedW / 4), 2.83 + pedH / 2 + 0.04, frontZ + 0.15);
-      rake.rotation.z = -side * rakeAng;
-      rake.castShadow = true;
-      g.add(rake);
-    }
-
-    // Two weathered stone front steps
-    const step1 = createStoneStep(1.74, 0.11, 0.56, mats);
-    step1.position.set(dx, 0.055, frontZ + 0.26);
-    step1.receiveShadow = true;
-    g.add(step1);
-    const step2 = createStoneStep(1.54, 0.11, 0.34, mats);
-    step2.position.set(dx, 0.165, frontZ + 0.16);
-    step2.receiveShadow = true;
-    g.add(step2);
-  }
-
-  // Ground-floor flanking flush wooden 6-over-6 Georgian sash windows with proud stone sills
-  for (const [wx, ww, wh] of [
-    [0.35, 1.38, 1.52],
-    [4.72, 1.26, 1.46]
-  ]) {
-    const gw = createWindow({ w: ww, h: wh, style: 'sash', lights: 2, mats, hasArchLintel: false });
-    gw.position.set(wx, 1.56, frontZ + 0.015);
-    g.add(gw);
-  }
-
-  // 1st-floor paired wide 3-light flush wooden casements directly above the ground sashes (solid ivy over the pediment!)
-  for (const [wx, ww, wh] of [
-    [0.35, 1.58, 1.28],
-    [4.72, 1.46, 1.24]
-  ]) {
-    const uw = createWindow({ w: ww, h: wh, style: 'sash', lights: 3, mats, hasArchLintel: false });
-    uw.position.set(wx, 4.02, frontZ + 0.015);
-    g.add(uw);
-  }
-
-  // 4. LUSH CLIMBING DARK-GREEN IVY BLANKETING THE ENTIRE RIGHT TWO-THIRDS OF THE HOUSE!
-  //    Sweeps diagonally down from the eaves beside the shop upper window (-2.75) & frames all 4 windows & white pediment cleanly!
-  g.add(createIvyCluster([
-    // Diagonal ivy edge creeping from eaves beside ShopUpWin down to the shopfront cornice!
-    [-2.75, 5.10, frontZ + 0.12, 0.95],
-    [-2.45, 4.30, frontZ + 0.12, 0.95],
-    [-2.00, 3.65, frontZ + 0.12, 0.92],
-    // Broad ivy band along the eaves across the whole Georgian house (x = -1.6 .. +6.3)
-    [-1.45, 5.12, frontZ + 0.14, 1.15],
-    [-0.25, 5.15, frontZ + 0.14, 1.10],
-    [ 1.05, 5.15, frontZ + 0.14, 1.15],
-    [ 2.55, 5.15, frontZ + 0.14, 1.20],
-    [ 3.95, 5.12, frontZ + 0.14, 1.10],
-    [ 5.45, 5.10, frontZ + 0.14, 1.15],
-    [ 6.28, 5.05, frontZ + 0.12, 0.95],
-    // Left ivy pier between Shopfront (-1.80) and HouseWinL / HouseUpL (-0.44)
-    [-1.25, 4.05, frontZ + 0.14, 1.10],
-    [-1.15, 2.95, frontZ + 0.15, 1.20],
-    [-1.18, 1.85, frontZ + 0.14, 1.12],
-    [-1.15, 0.78, frontZ + 0.13, 1.05],
-    // Central ivy column directly over the white triangular doorway pediment (x = 1.6 .. 3.5, y = 3.5 .. 4.9)
-    [ 1.68, 4.25, frontZ + 0.14, 1.05],
-    [ 2.55, 4.28, frontZ + 0.15, 1.18],
-    [ 3.42, 4.25, frontZ + 0.14, 1.05],
-    // Horizontal ivy spandrel bands between ground & 1st-floor windows
-    [ 0.35, 2.88, frontZ + 0.14, 1.05],
-    [ 4.72, 2.88, frontZ + 0.14, 1.02],
-    // Vertical ivy piers flanking the classical white doorcase pilasters
-    [ 1.45, 2.10, frontZ + 0.13, 0.86],
-    [ 1.45, 0.95, frontZ + 0.13, 0.88],
-    [ 3.68, 2.10, frontZ + 0.13, 0.84],
-    [ 3.68, 0.95, frontZ + 0.13, 0.86],
-    // Lower ground apron ivy beneath both house windows
-    [ 0.35, 0.48, frontZ + 0.12, 0.92],
-    [ 4.72, 0.48, frontZ + 0.12, 0.90],
-    // Rightmost ivy edge pier along seam with Town Farm (x = +5.6 .. +6.4)
-    [ 5.95, 4.05, frontZ + 0.14, 1.05],
-    [ 5.95, 2.95, frontZ + 0.14, 1.08],
-    [ 5.95, 1.80, frontZ + 0.14, 1.08],
-    [ 5.95, 0.72, frontZ + 0.13, 1.02]
-  ], mats, 0.36, 19057));
-
-  setShadow(g, true, true);
-  return g;
-}
-
 // Church Street South / SW Market Square Corner: "TOWN FARM" (2.5-Storey Weathered Brick Farmhouse)
 // Exact match to historic architecture:
-//   - Warm weathered red-and-flare-header brick facade (eaves h = 5.15m) under steep clay-tile roof
+//   - Red brick in Flemish bond, chequered with vitreous headers, (eaves h = 5.15m) under steep clay-tile roof
 //   - Tall slender party-wall brick chimney stack on the far left (-X) + far-left rainwater downpipe
 //   - Two pitched-gable brick-fronted clay-tile roof dormers (left & far-right, wide unbroken central roof!)
 //   - Three wide 3-light horizontal white cottage casements on 1st floor (tucked right under eaves, solid brick over door!)
@@ -8290,8 +7684,8 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
   const pitchH = 2.85;
   const frontZ = d / 2;
 
-  const brickMat = mats.makeScaledBrick(mats.sets.brickWarm, 5.2, 2.5, 0.92);
-  const dormerBrickMat = mats.makeScaledBrick(mats.sets.brickWarm, 1.0, 0.9, 0.92);
+  const brickMat = mats.makeScaledBrick(mats.sets.brickFlemish, 5.2, 2.5, 0.92);
+  const dormerBrickMat = mats.makeScaledBrick(mats.sets.brickFlemish, 1.0, 0.9, 0.92);
   const whiteLintelMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.70 });
   const darkSillMat = mats.wornStone.clone();
   darkSillMat.color.set('#3d3b38');
@@ -8308,7 +7702,7 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
   const roof = createGableRoof({
     width: d, length: w, pitchHeight: pitchH,
     overhangX: 0.22, overhangZ: 0.14,
-    mats, roofSet: 'clayTile', gableBrickType: 'brickWarm'
+    mats, roofSet: 'clayTile', gableBrickType: 'brickFlemish'
   });
   roof.rotation.y = Math.PI / 2;
   roof.position.y = h;
@@ -8316,14 +7710,52 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
 
   // Dark eaves gutter & far-left rainwater downpipe along seam with Whiteleaf Cross
   addIronGutter(g,mats,[-w/2-.12,h-.02,frontZ+.27],[w/2+.12,h-.02,frontZ+.27]);
-  const leftPipe = createDownpipe(h-.02, mats, .20);
-  leftPipe.position.set(-w / 2 + 0.14, 0, frontZ + 0.07);
+  const leftPipe = createDownpipe(h-.02, mats, .16);
+  leftPipe.position.set(-w / 2 + 0.14, 0, frontZ + 0.11); // clear of the band and plinth
   g.add(leftPipe);
+
+  // Off-set plinth and first-floor band course (Historic England list entry 1159566).
+  // The band is plain red brick without vitreous headers and carries on round the west gable,
+  // as in the 2023 photograph. Both start and stop on the brick courses. The plinth runs below the sloping pavement
+  // and stops either side of the door; Whiteleaf hides the east end.
+  {
+    const { course } = FLEMISH_BOND;
+    const bandMat = mats.makeScaledBrick(mats.sets.brickFlemishRed, 1, 1, 0.92);
+    const proud = 0.05, sunk = 0.03; // metres in front of and behind the wall face
+    const addCourses = (x0, x1, z0, z1, bottom, top, mat = brickMat) => {
+      const mesh = new THREE.Mesh(new THREE.BoxGeometry(x1 - x0, top - bottom, z1 - z0), mat);
+      mesh.position.set((x0 + x1) / 2, (bottom + top) / 2, (z0 + z1) / 2);
+      g.add(mesh);
+    };
+    const footing = -14 * course, plinthTop = 7 * course, west = w / 2 + proud;
+    const doorHalf = 0.65; // just inside the edge of the white surround
+    const front = [frontZ - sunk, frontZ + proud];
+    addCourses(-w / 2, doorX - doorHalf, ...front, footing, plinthTop);
+    addCourses(doorX + doorHalf, west, ...front, footing, plinthTop);
+    addCourses(w / 2 - sunk, west, -frontZ, frontZ - sunk, footing, plinthTop);
+    addCourses(-w / 2, west, -frontZ - proud, -frontZ, footing, plinthTop);
+    // Weathered lime mortar slopes off the plinth's ledge
+    const mortar = new THREE.MeshStandardMaterial({ color: '#b5a37f', roughness: 0.95 });
+    const addFillet = (length, x, z, turn) => {
+      const slope = new THREE.Shape();
+      slope.moveTo(0, 0).lineTo(proud, 0).lineTo(proud, 0.008).lineTo(0, 0.045).closePath();
+      const mesh = new THREE.Mesh(new THREE.ExtrudeGeometry(slope, { depth: length, bevelEnabled: false }), mortar);
+      mesh.rotation.y = turn;
+      mesh.position.set(x, plinthTop, z);
+      g.add(mesh);
+    };
+    addFillet(doorX - doorHalf + w / 2, doorX - doorHalf, frontZ, -Math.PI / 2);
+    addFillet(west - doorX - doorHalf, west, frontZ, -Math.PI / 2);
+    addFillet(d + proud, w / 2, -frontZ, 0);
+    const band = [37 * course, 41 * course, bandMat];
+    addCourses(-w / 2, west, ...front, ...band);
+    addCourses(w / 2 - sunk, west, -frontZ, frontZ - sunk, ...band);
+  }
 
   // Tall slender weathered brick party-wall chimney stack rising on the far left (-X)
   {
     const chG = new THREE.Group();
-    const chMat = mats.makeScaledBrick(mats.sets.brickWarm, 0.75, 2.0, 0.92);
+    const chMat = mats.makeScaledBrick(mats.sets.brickFlemish, 0.75, 2.0, 0.92);
     const shaft = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.35, 0.98), chMat);
     shaft.position.y = 1.175;
     chG.add(shaft);
@@ -8356,7 +7788,7 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
       const dmRoof = createGableRoof({
         width: ds.w, length: dmDepth + 0.34, pitchHeight: 0.68,
         overhangX: 0.14, overhangZ: 0.16,
-        mats, roofSet: 'clayTile', gableBrickType: 'brickWarm'
+        mats, roofSet: 'clayTile', gableBrickType: 'brickFlemish'
       });
       dmRoof.position.set(0, dmSillY + ds.h, dmFrontZ - dmDepth / 2);
       dmG.add(dmRoof);
@@ -8472,70 +7904,58 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
 // Church Street South (opposite The Old Library): Twin Steep Front-Gabled Red-Brick Cottages ("CE-S")
 // Exact match to historic 1905 architecture (omitting modern alarm boxes/bins):
 //   - Two equal steep red-brick front gables with attic 2-light casements & central valley downpipe
-//   - Paired white multi-pane 1st-floor cottage windows (2 per gable)
-//   - Left ground: projecting white bay window with hipped clay-tile hood on brick plinth
-//   - Right ground: continuous sloping clay-tile lean-to canopy over wide 3-light window & recessed dark-green cottage door
+//   - Paired white leaded cross casements on the 1st floor (2 per gable), without lintels, between brick band courses
+//   - Left ground: square white bay with paired sashes on a brick plinth, under its own hipped clay-tile roof
+//   - Right ground: shallow brick bay with a wide 3-light window; the dark-green door beside it is flush with
+//     the house wall, and one hipped clay-tile roof runs over both
+//   Front after Street View, photographs of 2016 and October 2023, and the Historic England listing (1125820)
 function buildChurchStTwinGables(w, d, mats) {
   const g = new THREE.Group();
   const h = 4.95;
   const pitchH = 2.95;
   const frontZ = d / 2;
   const bayW = w / 2; // 4.325m per gable
-  const brickMat = mats.makeScaledBrick(mats.sets.brickBrewery, 3.8, 2.4, 0.92);
   const darkGreenDoorMat = new THREE.MeshStandardMaterial({ color: '#2b4734', roughness: 0.72 });
-  const porchPlasterMat = new THREE.MeshStandardMaterial({ color: '#ddd5c4', roughness: 0.90 });
+  const plasterMat = new THREE.MeshStandardMaterial({ color: '#ddd5c4', roughness: 0.90 });
 
-  // Main brick body (split around the recessed right-hand porch alcove so the door sits truly recessed!)
-  const bodyUpper = new THREE.Mesh(new THREE.BoxGeometry(w, h - 2.35, d), brickMat);
-  bodyUpper.position.set(0, 2.35 + (h - 2.35) / 2, 0);
-  bodyUpper.castShadow = true;
-  bodyUpper.receiveShadow = true;
-  bodyUpper.userData.isSquareCollider = true;
-  g.add(bodyUpper);
+  // Walls standing on the ground, with brick courses of one size throughout
+  const addWall = (x, z, bw, bd, top, base = 0) => {
+    const bh = top - base;
+    const brick = across => mats.makeScaledBrick(mats.sets.brickBrewery, across * 0.44, bh * 0.96, 0.92);
+    const side = brick(bd), face = brick(bw);
+    const wall = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), [side, side, mats.stone, mats.stone, face, face]);
+    wall.position.set(x, base + bh / 2, z);
+    wall.userData.isSquareCollider = true;
+    g.add(wall);
+  };
+  const footing = -0.25; // below the sloping pavement
+  addWall(0, 0, w, d, h, footing);
 
-  // Ground floor left + center up to recessed porch (x in [-w/2, +2.78])
-  const leftGroundW = 2.78 - (-w / 2);
-  const bodyGL = new THREE.Mesh(new THREE.BoxGeometry(leftGroundW, 2.35, d), brickMat);
-  bodyGL.position.set(-w / 2 + leftGroundW / 2, 2.35 / 2, 0);
-  bodyGL.castShadow = true;
-  bodyGL.receiveShadow = true;
-  bodyGL.userData.isSquareCollider = true;
-  g.add(bodyGL);
+  // White-framed leaded casements with a thin painted sill
+  const addCasement = (x, y, size) => {
+    const casement = createWindow({ ...size, style: 'leaded', lights: 2, mats, hasArchLintel: false, hasSill: false });
+    casement.position.set(x, y, frontZ + 0.02);
+    g.add(casement);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(size.w + 0.03, 0.05, 0.07), mats.whitePaint);
+    sill.position.set(x, y - size.h / 2 - 0.02, frontZ);
+    g.add(sill);
+  };
 
-  // Ground floor far-right pier beside recessed porch (x in [+3.92, +w/2])
-  const rightPierW = w / 2 - 3.92;
-  const bodyGR = new THREE.Mesh(new THREE.BoxGeometry(rightPierW, 2.35, d), brickMat);
-  bodyGR.position.set(3.92 + rightPierW / 2, 2.35 / 2, 0);
-  bodyGR.castShadow = true;
-  bodyGR.receiveShadow = true;
-  bodyGR.userData.isSquareCollider = true;
-  g.add(bodyGR);
-
-  // Ground floor recessed back wall behind the porch (x in [+2.78, +3.92], recessed 0.50m!)
-  const porchDepth = 0.50;
-  const porchW = 3.92 - 2.78;
-  const porchCx = (2.78 + 3.92) / 2; // +3.35
-  const porchBack = new THREE.Mesh(new THREE.BoxGeometry(porchW + 0.04, 2.35, d - porchDepth), brickMat);
-  porchBack.position.set(porchCx, 2.35 / 2, -porchDepth / 2);
-  porchBack.castShadow = true;
-  porchBack.receiveShadow = true;
-  g.add(porchBack);
-
-  // Pale plastered inner porch cheeks & recessed dark-green panelled cottage doorway + stone step
-  for (const side of [-1, 1]) {
-    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.05, 2.28, porchDepth), porchPlasterMat);
-    cheek.position.set(porchCx + side * (porchW / 2 - 0.025), 1.14, frontZ - porchDepth / 2);
-    g.add(cheek);
-  }
-  const recessDoor = createDoor({ w: 0.94, h: 2.08, mats, doorMat: darkGreenDoorMat, hasStep: false, hasFanlight: false });
-  recessDoor.position.set(porchCx, 0.14, frontZ - porchDepth + 0.03);
-  g.add(recessDoor);
-  const pStep1 = new THREE.Mesh(new THREE.BoxGeometry(porchW + 0.14, 0.09, 0.36), mats.stone);
-  pStep1.position.set(porchCx, 0.045, frontZ + 0.08);
-  g.add(pStep1);
-  const pStep2 = new THREE.Mesh(new THREE.BoxGeometry(porchW - 0.02, 0.09, porchDepth + 0.06), mats.stone);
-  pStep2.position.set(porchCx, 0.125, frontZ - porchDepth / 2 + 0.02);
-  g.add(pStep2);
+  // Projecting band courses: under the gables across the front, and under the left-hand
+  // windows, where the lower one returns along the side wall.
+  const addBand = (x, y, z, across, turn = 0) => {
+    const bandH = 0.15;
+    const geo = new THREE.BoxGeometry(across, bandH, 0.08);
+    const { uv } = geo.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * bandH * 0.96 / 0.25);
+    const band = new THREE.Mesh(geo, mats.makeScaledBrick(mats.sets.brickBrewery, across * 0.44, 0.25, 0.92));
+    band.position.set(x, y, z);
+    band.rotation.y = turn;
+    g.add(band);
+  };
+  addBand(0, h - 0.075, frontZ, w);
+  addBand(-w / 4 - 0.02, 3.20, frontZ, w / 2 + 0.04);
+  addBand(-w / 2, 3.20, 0, d, -Math.PI / 2);
 
   // Twin side-by-side steep front-facing clay-tile gable roofs & attic cottage casements
   for (const gx of [-bayW / 2, bayW / 2]) {
@@ -8547,71 +7967,76 @@ function buildChurchStTwinGables(w, d, mats) {
     gRoof.position.set(gx, h, 0);
     g.add(gRoof);
 
-    // Small 2-light white attic cottage casement centered in each steep red-brick gable triangle
-    const atticWin = createWindow({ w: 0.72, h: 0.62, style: 'sash', lights: 2, mats, hasArchLintel: false });
-    atticWin.position.set(gx, h + 1.12, frontZ + 0.02);
-    g.add(atticWin);
+    // Small 2-light white leaded casement in each steep red-brick gable triangle
+    addCasement(gx, h + 1.12, { w: 0.72, h: 0.62 });
   }
 
   // Dark painted valley rainwater downpipe descending between the two front gables
   // The twin gables discharge along their valley, not across the gable faces.
   addIronGutter(g,mats,[0,h+.21,-frontZ],[0,h+.21,frontZ+.16]);
-  const valleyPipe = createDownpipe(h+.21, mats, .08);
+  // The pipe turns aside above the right-hand bay's roof and comes down between the two bays.
+  const valleyPipe = createDownpipe(h + .21, mats, .08, { height: 3.27, foot: -0.47 });
   valleyPipe.position.set(0.0, 0, frontZ + 0.08);
   g.add(valleyPipe);
 
-  // 1st-floor paired white multi-pane cottage casements (2 in each gable = 4 total)
-  for (const wx of [-3.08, -1.28, 1.28, 3.08]) {
-    const uw = createWindow({ w: 1.00, h: 1.24, style: 'sash', lights: 2, mats, hasArchLintel: true });
-    uw.position.set(wx, 3.78, frontZ + 0.03);
-    g.add(uw);
+  // 1st-floor cross casements, two in each gable, with the shorter lights above the transom
+  for (const wx of [-2.95, -1.20, 1.20, 2.95]) {
+    addCasement(wx, 3.97, { w: 1.00, h: 1.24, transom: 0.62 });
   }
 
-  // Ground floor LEFT gable: projecting white multi-pane bay window on brick plinth with hipped clay-tile hood
+  // The back half of each hipped roof is inside the wall. The hips are tiled, and lead covers the top edge.
+  const hipTileMat = new THREE.MeshStandardMaterial({ color: '#4d3a30', roughness: 0.92 });
+  const leadMat = new THREE.MeshStandardMaterial({ color: '#7d8488', roughness: 0.62, metalness: 0.25 });
+  const addBayRoof = (x, y, width, projection, pitchHeight) => {
+    const roof = createHipRoof({
+      width, depth: projection * 2, pitchHeight, overhang: 0.12, mats, roofSet: 'clayTile', rollMat: hipTileMat, hipRadius: 0.045
+    });
+    roof.position.set(x, y, frontZ);
+    g.add(roof);
+    const flashing = new THREE.Mesh(new THREE.BoxGeometry(width - projection * 2 + 0.10, 0.12, 0.17), leadMat);
+    flashing.position.set(x, y + pitchHeight + 0.045, frontZ);
+    g.add(flashing);
+  };
+
+  // Ground floor LEFT gable: square white bay with paired sashes and glazed returns
   {
-    const bx = -2.22, bw = 2.24, bd = 0.44;
-    const stall = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.10, 0.86, bd + 0.06), brickMat);
-    stall.position.set(bx, 0.43, frontZ + bd / 2);
-    stall.castShadow = true;
-    stall.receiveShadow = true;
-    g.add(stall);
-    const bayF = createWindow({ w: bw, h: 1.24, style: 'sash', lights: 3, mats, hasArchLintel: false });
-    bayF.position.set(bx, 1.50, frontZ + bd + 0.02);
-    g.add(bayF);
+    const bx = -2.25, bw = 2.15, bd = 0.50, sillY = 1.18, eavesY = 2.36;
+    addWall(bx, frontZ + bd / 2, bw, bd, sillY, footing);
+    const joinery = new THREE.Mesh(new THREE.BoxGeometry(bw, eavesY - sillY, bd), mats.whitePaint);
+    joinery.position.set(bx, (sillY + eavesY) / 2, frontZ + bd / 2);
+    g.add(joinery);
+    const sill = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.12, 0.07, bd + 0.06), mats.whitePaint);
+    sill.position.set(bx, sillY, frontZ + bd / 2 + 0.03);
+    g.add(sill);
+    const glazing = { h: 0.98, mats, hasArchLintel: false, hasSill: false };
     for (const side of [-1, 1]) {
-      const bayS = createWindow({ w: bd, h: 1.24, style: 'sash', lights: 1, mats, hasArchLintel: false });
-      bayS.position.set(bx + side * (bw / 2), 1.50, frontZ + bd / 2);
-      bayS.rotation.y = side * Math.PI / 2;
-      g.add(bayS);
+      const sash = createWindow({ ...glazing, w: 0.96 });
+      sash.position.set(bx + side * 0.51, 1.71, frontZ + bd + 0.015);
+      g.add(sash);
+      const end = createWindow({ ...glazing, w: 0.38 });
+      end.position.set(bx + side * (bw / 2 + 0.015), 1.71, frontZ + bd / 2);
+      end.rotation.y = side * Math.PI / 2;
+      g.add(end);
     }
-    const hoodMat = mats.makeTiledMat(mats.sets.clayTile, 1.4, 0.8, 0.84, 0.011);
-    const bayHood = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.30, 0.011, bd + 0.24), hoodMat);
-    bayHood.position.set(bx, 2.30, frontZ + bd / 2 + 0.04);
-    bayHood.rotation.x = 0.42;
-    bayHood.castShadow = true;
-    g.add(bayHood);
-    const bayFascia = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.32, 0.11, 0.07), mats.woodDark);
-    bayFascia.position.set(bx, 2.18, frontZ + bd + 0.14);
-    g.add(bayFascia);
+    addBayRoof(bx, eavesY, bw, bd, 0.50);
   }
 
-  // Ground floor RIGHT gable: wide 3-light cottage window + continuous sloping clay-tile lean-to canopy over window & porch!
-  const rightWin3 = createWindow({ w: 1.90, h: 1.24, style: 'sash', lights: 3, mats, hasArchLintel: false });
-  rightWin3.position.set(1.42, 1.46, frontZ + 0.03);
-  g.add(rightWin3);
-
+  // Ground floor RIGHT gable: shallow brick bay, with the door flush in the wall beside it
   {
-    const hoodW = 4.18, hoodCx = 2.18, hoodD = 0.62;
-    const hoodMat = mats.makeTiledMat(mats.sets.clayTile, 2.2, 0.9, 0.84, 0.011);
-    const canopy = new THREE.Mesh(new THREE.BoxGeometry(hoodW, 0.011, hoodD + 0.16), hoodMat);
-    canopy.position.set(hoodCx, 2.48, frontZ + hoodD / 2 - 0.02);
-    canopy.rotation.x = 0.56;
-    canopy.castShadow = true;
-    canopy.receiveShadow = true;
-    g.add(canopy);
-    const canopyFascia = new THREE.Mesh(new THREE.BoxGeometry(hoodW + 0.06, 0.10, 0.07), mats.woodDark);
-    canopyFascia.position.set(hoodCx, 2.30, frontZ + hoodD);
-    g.add(canopyFascia);
+    const left = -0.25, right = 2.78, roofRight = 4.02, bd = 0.45, eavesY = 2.42;
+    addWall((left + right) / 2, frontZ + bd / 2, right - left, bd, eavesY - 0.06, footing);
+    const win = createWindow({ w: 1.72, h: 1.22, style: 'sash', lights: 3, mats, hasArchLintel: false });
+    win.position.set((left + right) / 2, 1.66, frontZ + bd + 0.015);
+    g.add(win);
+    // Plastered return of the bay, facing the door
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.024, eavesY - 0.1 - footing, bd), plasterMat);
+    cheek.position.set(right + 0.012, (eavesY - 0.1 + footing) / 2, frontZ + bd / 2);
+    g.add(cheek);
+    // buildMarketSquare sets the door into the wall and adds its steps.
+    const door = createDoor({ w: 0.90, h: 1.92, mats, doorMat: darkGreenDoorMat, hasStep: false });
+    door.position.set(3.36, 0, frontZ + 0.01);
+    g.add(door);
+    addBayRoof((left + roofRight) / 2, eavesY, roofRight - left, bd, 0.48);
   }
 
   setShadow(g, true, true);
@@ -8625,14 +8050,15 @@ function buildChurchStTwinGables(w, d, mats) {
 //   - 4 large white Georgian 1st-floor sashes (unbroken brickwork over carriageway!)
 //   - Ground left: projecting white bay window -> narrow sash -> black door w/ curved stone step -> wide 12-pane sash
 //   - Ground right: wide arched 12-pane sash -> natural oak panelled door w/ white fanlight frame -> wide arched 12-pane sash
-function buildChurchStCarriageRange(w, d, mats) {
+function buildChurchStCarriageRange(site, mats) {
+  const { w, d } = site;
   const g = new THREE.Group();
   const h = 4.92;
   const pitchH = 2.65;
   const frontZ = d / 2;
-  const tunnelL = 0.05, tunnelR = 2.05, tunnelH = 2.66;
-  const tunnelW = tunnelR - tunnelL; // 2.00m
-  const tunnelCx = (tunnelL + tunnelR) / 2; // +1.05m
+  const [tunnelL, tunnelR] = site.passage, tunnelH = 2.66;
+  const tunnelW = tunnelR - tunnelL;
+  const tunnelCx = (tunnelL + tunnelR) / 2;
 
   const brickMat = mats.makeScaledBrick(mats.sets.brickBrewery, 6.2, 2.4, 0.92);
   const brickUpperMat = mats.makeScaledBrick(mats.sets.brickBrewery, 6.2, 1.15, 0.92);
@@ -8642,7 +8068,7 @@ function buildChurchStCarriageRange(w, d, mats) {
   const whiteFrameMat = new THREE.MeshStandardMaterial({ color: '#f2f0ea', roughness: 0.68 });
 
   // 1. GROUND FLOOR SPLIT INTO TWO FLANKING BRICK BLOCKS CREATING A GENUINE OPEN CARRIAGEWAY TUNNEL!
-  const leftW = tunnelL - (-w / 2); // 8.426m
+  const leftW = tunnelL - (-w / 2);
   const leftGround = new THREE.Mesh(new THREE.BoxGeometry(leftW, tunnelH, d), brickMat);
   leftGround.position.set(-w / 2 + leftW / 2, tunnelH / 2, 0);
   leftGround.castShadow = true;
@@ -8650,7 +8076,7 @@ function buildChurchStCarriageRange(w, d, mats) {
   leftGround.userData.isSquareCollider = true;
   g.add(leftGround);
 
-  const rightW = w / 2 - tunnelR; // 6.326m
+  const rightW = w / 2 - tunnelR;
   const rightGround = new THREE.Mesh(new THREE.BoxGeometry(rightW, tunnelH, d), brickMat);
   rightGround.position.set(tunnelR + rightW / 2, tunnelH / 2, 0);
   rightGround.castShadow = true;
@@ -8683,10 +8109,9 @@ function buildChurchStCarriageRange(w, d, mats) {
   // Terrain-draped dry sheltered cobblestone floor running cleanly through the covered carriageway tunnel
   // (draped above sloped Church Street terrain so neither pale stone nor wet road bleeds through!)
   {
-    const cfgC = SQUARE_BUILDINGS.southAndChurchEnd.find((b) => b.label === 'CE-S-West');
-    const cosC = Math.cos(cfgC.rotY), sinC = Math.sin(cfgC.rotY);
-    const toWC = (lx, lz) => [cfgC.x + lx * cosC + lz * sinC, cfgC.z - lx * sinC + lz * cosC];
-    const ceswBaseY = getTerrainHeight(...toWC(0, cfgC.d / 2));
+    const cosC = Math.cos(site.rotY), sinC = Math.sin(site.rotY);
+    const toWC = (lx, lz) => [site.x + lx * cosC + lz * sinC, site.z - lx * sinC + lz * cosC];
+    const ceswBaseY = getTerrainHeight(...toWC(0, d / 2));
 
     const tGeo = new THREE.PlaneGeometry(tunnelW + 0.04, d + 0.24, 4, 12);
     tGeo.rotateX(-Math.PI / 2);
@@ -8726,7 +8151,7 @@ function buildChurchStCarriageRange(w, d, mats) {
   }
 
   // Two cast-iron rainwater downpipes flanking the carriageway opening (exact match to photo!)
-  for (const px of [-0.35, 2.35]) {
+  for (const px of [tunnelL - .25, tunnelR + .25]) {
     const dp = createDownpipe(h, mats, .195);
     dp.position.set(px, 0, frontZ + 0.07);
     g.add(dp);
@@ -8738,7 +8163,7 @@ function buildChurchStCarriageRange(w, d, mats) {
     const halfD = d / 2 + 0.22;
     addIronGutter(g,mats,[-halfL,h,halfD+.045],[halfL,h,halfD+.045]);
     const ridgeLeftX = -halfL;
-    const ridgeRightX = 6.55; // hipped cleanly just past Dormer #4!
+    const ridgeRightX = halfL - 1.98; // hipped cleanly just past Dormer #4!
     const roofMat = mats.makeTiledMat(mats.sets.clayTile, 7.6, 2.2, 0.84, 0.011);
 
     // Build custom watertight 4-face one-end-hipped roof mesh with clean tile UVs
@@ -8826,16 +8251,16 @@ function buildChurchStCarriageRange(w, d, mats) {
 
   // Central weathered brick ridge chimney stack rising between Dormer #2 & Dormer #3 (no modern aerial!)
   const midChim = createChimneyStack({ w: 0.78, d: 0.66, h: 1.55, pots: 1, mats });
-  midChim.position.set(-1.65, h + pitchH - 0.45, -0.05);
+  midChim.position.set(tunnelCx, h + pitchH - 0.45, -0.05);
   g.add(midChim);
 
   // 3. FOUR MINIATURE PITCHED-GABLE CLAY-TILE ROOF DORMERS (exact positions & spacing from photo!)
   {
     const dmSpecs = [
-      { x: -6.65, w: 1.02, h: 0.72 },
-      { x: -3.35, w: 1.02, h: 0.72 },
-      { x:  3.45, w: 1.08, h: 0.76 },
-      { x:  6.65, w: 1.08, h: 0.76 }
+      { x: -6.10, w: 1.02, h: 0.72 },
+      { x: -3.40, w: 1.02, h: 0.72 },
+      { x:  1.45, w: 1.08, h: 0.76 },
+      { x:  5.35, w: 1.08, h: 0.76 }
     ];
     const dmSillY = h + 0.52;
     const dmFrontZ = frontZ - 0.46;
@@ -8863,20 +8288,20 @@ function buildChurchStCarriageRange(w, d, mats) {
 
   // 4. FOUR LARGE WHITE GEORGIAN 1ST-FLOOR SASH WINDOWS (solid unbroken red brick above carriageway!)
   for (const [wx, ww, wh, lights] of [
-    [-6.82, 1.24, 1.48, 2],
-    [-3.05, 1.24, 1.48, 2],
-    [ 3.72, 1.46, 1.54, 3],
-    [ 7.18, 1.48, 1.54, 3]
+    [-6.40, 1.10, 1.48, 2],
+    [-3.50, 1.10, 1.48, 2],
+    [ 1.55, 1.46, 1.54, 3],
+    [ 5.50, 1.48, 1.54, 3]
   ]) {
     const uw = createWindow({ w: ww, h: wh, style: 'sash', lights, mats, hasArchLintel: true });
     uw.position.set(wx, 3.82, frontZ + 0.03);
     g.add(uw);
   }
 
-  // 5. GROUND FLOOR LEFT OF CARRIAGEWAY (x in [-8.38, +0.05])
+  // 5. GROUND FLOOR LEFT OF CARRIAGEWAY, narrowed to the 1897 frontage
   // (a) Projecting white multi-pane Georgian bay window on brick stallriser plinth with dark flat cornice cap
   {
-    const bx = -6.85, bw = 1.88, bd = 0.42;
+    const bx = -6.55, bw = 1.50, bd = 0.42;
     const stall = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.12, 0.72, bd + 0.08), brickMat);
     stall.position.set(bx, 0.36, frontZ + bd / 2);
     stall.castShadow = true;
@@ -8899,17 +8324,17 @@ function buildChurchStCarriageRange(w, d, mats) {
 
   // (b) Second cottage front doorway (in 1905 this was a separate cottage paired beside the black-doored cottage!)
   {
-    const dx = -5.02;
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.98, 2.28, 0.07), whiteFrameMat);
+    const dx = -5.18;
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.28, 0.07), whiteFrameMat);
     frame.position.set(dx, 1.18, frontZ + 0.02);
     g.add(frame);
-    const leftDoor = createDoor({ w: 0.82, h: 1.98, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
+    const leftDoor = createDoor({ w: 0.76, h: 1.98, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
     leftDoor.position.set(dx, 0.10, frontZ + 0.045);
     g.add(leftDoor);
-    const transom = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.16, 0.04), mats.windowGlassSash);
+    const transom = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.16, 0.04), mats.windowGlassSash);
     transom.position.set(dx, 2.18, frontZ + 0.05);
     g.add(transom);
-    const step = createStoneStep(1.06, 0.12, 0.34, mats);
+    const step = createStoneStep(0.94, 0.12, 0.34, mats);
     step.position.set(dx, 0.06, frontZ + 0.14);
     step.receiveShadow = true;
     g.add(step);
@@ -8917,7 +8342,7 @@ function buildChurchStCarriageRange(w, d, mats) {
 
   // (c) Tall black-painted panelled front door in crisp white surround + semicircular cobbled stone step!
   {
-    const dx = -3.72;
+    const dx = -4.13;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.08, 2.28, 0.07), whiteFrameMat);
     frame.position.set(dx, 1.18, frontZ + 0.02);
     g.add(frame);
@@ -8929,26 +8354,26 @@ function buildChurchStCarriageRange(w, d, mats) {
     transom.position.set(dx, 2.18, frontZ + 0.05);
     g.add(transom);
     // Semicircular weathered stone/cobble doorstep (exact match to photo!)
-    const semiStep = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.72, 0.14, 16, 1, false, -Math.PI / 2, Math.PI), mats.stone);
+    const semiStep = new THREE.Mesh(new THREE.CylinderGeometry(0.53, 0.56, 0.14, 16, 1, false, -Math.PI / 2, Math.PI), mats.stone);
     semiStep.position.set(dx, 0.07, frontZ + 0.02);
     semiStep.receiveShadow = true;
     g.add(semiStep);
   }
 
-  // (d) Wide white multi-pane cottage sash window right of the black door
-  const midWin = createWindow({ w: 1.38, h: 1.36, style: 'sash', lights: 3, mats, hasArchLintel: true });
-  midWin.position.set(-1.98, 1.44, frontZ + 0.03);
+  // (d) White multi-pane cottage sash window right of the black door
+  const midWin = createWindow({ w: 0.90, h: 1.36, style: 'sash', lights: 3, mats, hasArchLintel: true });
+  midWin.position.set(-3.06, 1.44, frontZ + 0.03);
   g.add(midWin);
 
-  // 6. GROUND FLOOR RIGHT OF CARRIAGEWAY (x in [+2.05, +8.38]) — NO modern solicitor signage!
+  // 6. GROUND FLOOR RIGHT OF CARRIAGEWAY, the Star Inn — NO modern solicitor signage!
   // (a) Wide white 12-pane Georgian sash window left of oak doorway
   const rWin1 = createWindow({ w: 1.48, h: 1.48, style: 'sash', lights: 3, mats, hasArchLintel: true });
-  rWin1.position.set(3.72, 1.42, frontZ + 0.03);
+  rWin1.position.set(1.55, 1.42, frontZ + 0.03);
   g.add(rWin1);
 
   // (b) Natural weathered oak panelled doorway in crisp white painted surround with shallow arched fanlight transom
   {
-    const dx = 5.50;
+    const dx = 3.45;
     const frame = new THREE.Mesh(new THREE.BoxGeometry(1.18, 2.28, 0.08), whiteFrameMat);
     frame.position.set(dx, 1.14, frontZ + 0.02);
     g.add(frame);
@@ -8965,13 +8390,13 @@ function buildChurchStCarriageRange(w, d, mats) {
 
   // (c) Wide white 12-pane Georgian sash window right of oak doorway
   const rWin2 = createWindow({ w: 1.48, h: 1.48, style: 'sash', lights: 3, mats, hasArchLintel: true });
-  rWin2.position.set(7.28, 1.42, frontZ + 0.03);
+  rWin2.position.set(5.50, 1.42, frontZ + 0.03);
   g.add(rWin2);
 
   // (d) The Star Inn's hanging sign, above the oak doorway between the upstairs windows. The board
   // is square to the wall so both faces can be read along Church Street.
   {
-    const signX = 5.45, armY = 4.52, armL = 1.42;
+    const signX = 3.40, armY = 4.52, armL = 1.42;
     const boardW = 0.88, boardH = 1.10, boardD = 0.05;
     const boardZ = frontZ + 0.86, boardY = armY - 0.14 - boardH / 2;
 
@@ -9050,7 +8475,7 @@ function addChurchEndTimothyEastPair(root, mats) {
     const g = placeFacade(shop, teCx, frontZ);
     const teH = 4.15;
     const tePitch = 3.25; // steep clay-tile gable peaking at 7.40m
-    const teD = 8.20;     // main deep range z in [-5.46, +2.74]
+    const teD = 10.40;    // up to the cross wall drawn on the 1897 sheet, z in [-7.66, +2.74]
     const teCz = frontZ - teD / 2;
     const foot = 1.10;
 
@@ -9164,11 +8589,13 @@ function addChurchEndTimothyEastPair(root, mats) {
     aMidUpWin.position.set(alleyWallX + 0.02, 3.38, -2.18);
     aMidUpWin.rotation.y = Math.PI / 2;
     g.add(aMidUpWin);
-    // Rear stepped-down bay window facing the alley
-    const aRearWin = createWindow({ w: 0.78, h: 1.12, style: 'sash', lights: 2, mats, hasArchLintel: false });
-    aRearWin.position.set(alleyWallX + 0.02, 1.72, rearCz);
-    aRearWin.rotation.y = Math.PI / 2;
-    g.add(aRearWin);
+    // Rear stepped-down range: two windows facing the alley
+    for (const along of [-1.8, 1.8]) {
+      const aRearWin = createWindow({ w: 0.78, h: 1.12, style: 'sash', lights: 2, mats, hasArchLintel: false });
+      aRearWin.position.set(alleyWallX + 0.02, 1.72, rearCz + along);
+      aRearWin.rotation.y = Math.PI / 2;
+      g.add(aRearWin);
+    }
 
     // The Rising Sun's signs, from the photograph of the pub: a board hung from a timber beam
     // projecting over the alley at the front corner, and a framed notice on the wall below.
@@ -9316,7 +8743,7 @@ function addChurchEndTimothyEastPair(root, mats) {
     const c = Math.cos(tudor.rotY), s = Math.sin(tudor.rotY);
     for (const [along, out, isStone] of [
       [0.1, 1.1, true], [0.8, 0.9, false], [1.5, 0.8, false],
-      [3.4, 1.1, true], [5.8, 0.9, false]
+      [2.5, 1.1, true], [5.8, 0.9, false]
     ]) {
       const bx = x + along * c + out * s, bz = z - along * s + out * c;
       const gy = getTerrainHeight(bx, bz);
@@ -9333,15 +8760,16 @@ function addChurchEndTimothyEastPair(root, mats) {
   // 3. RIGHT BUILDING: HALF-TIMBERED RED-BRICK HALF-HIPPED TUDOR COTTAGE (1.5-storey, upper storey in roof!)
   // =========================================================================
   {
-    const tcW = 5.00;
-    const tcCx = 3.95; // spans [+1.45, +6.45]
+    const tcW = 4.20; // from the photograph, about 1.65 times the eaves height
+    const tcCx = 3.95; // spans [+1.85, +6.05]
+    const groundWinX = tcCx - 0.30; // left of centre, clear of the porch
     const tcD = tudor.d;
     const tcFrontZ = tcD / 2;
     const g = placeFacade(tudor, tcCx - tcW / 2 + tudor.w / 2, tcFrontZ);
     const tcCz = tcFrontZ - tcD / 2;
     const tcEavesH = 2.55; // low 1-storey eaves — upper storey sits inside the steep roof & half-hipped gable!
     const tcPitch = 3.20;  // ridge at 5.75m (1.65m lower than Timothy East's 7.40m ridge, matching archival photo!)
-    const slopeM = tcPitch / (tcW / 2); // 1.28 rise/run (~52 deg)
+    const slopeM = tcPitch / (tcW / 2); // 1.52 rise/run (~57 deg)
     const foot = 1.10;
 
     // Helper: solid 3D roof slab with clay-tile top, dark-timber underside soffit & dark-timber fascia/verge skirts
@@ -9408,7 +8836,7 @@ function addChurchEndTimothyEastPair(root, mats) {
     // Half-hipped (jerkinhead) steep clay-tile roof whose slopes pass EXACTLY through wall-plate (tcCx ± tcW/2, tcEavesH)!
     const hipFrac = 0.56;
     const hipY = tcEavesH + tcPitch * hipFrac;         // 4.342m (just above upper-storey gable window!)
-    const hipHalfW = (tcW / 2) * (1 - hipFrac);        // 1.10m (exact width on roof plane at hipY!)
+    const hipHalfW = (tcW / 2) * (1 - hipFrac);        // 0.92m (exact width on roof plane at hipY!)
     {
       const ovX = 0.24, ovZFront = 0.24, ovZBack = 0.20;
       const halfWOut = tcW / 2 + ovX;
@@ -9491,7 +8919,7 @@ function addChurchEndTimothyEastPair(root, mats) {
     eavesBeam.position.set(tcCx, tcEavesH, tZ);
     g.add(eavesBeam);
     // Ground-floor vertical corner & window-flanking oak posts
-    for (const tx of [tcCx - tcW / 2 + 0.10, tcCx - 0.92, tcCx + 0.92, tcCx + tcW / 2 - 0.10]) {
+    for (const tx of [tcCx - tcW / 2 + 0.10, groundWinX - 0.92, groundWinX + 0.92, tcCx + tcW / 2 - 0.10]) {
       const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, tcEavesH, 0.11), mats.woodDark);
       post.position.set(tx, tcEavesH / 2, tZ);
       g.add(post);
@@ -9518,9 +8946,9 @@ function addChurchEndTimothyEastPair(root, mats) {
     }
 
     // Stacked flush wooden 3-light cottage casement windows with proud stone sills: ground floor (y=1.44m) + upper gable (y=3.32m)
-    for (const wy of [1.44, 3.32]) {
+    for (const [wx, wy] of [[groundWinX, 1.44], [tcCx, 3.32]]) {
       const tw = createWindow({ w: 1.62, h: 1.02, style: 'sash', lights: 3, mats, hasArchLintel: false });
-      tw.position.set(tcCx, wy, tcFrontZ + 0.012);
+      tw.position.set(wx, wy, tcFrontZ + 0.012);
       g.add(tw);
     }
 
@@ -9528,8 +8956,8 @@ function addChurchEndTimothyEastPair(root, mats) {
     g.add(createIvyCluster([
       [tcCx - 1.65, 1.00, tcFrontZ + 0.22, 0.85],
       [tcCx - 1.55, 1.72, tcFrontZ + 0.22, 0.72],
-      [tcCx - 0.30, 0.34, tcFrontZ + 0.28, 0.54],
-      [tcCx + 0.90, 0.34, tcFrontZ + 0.28, 0.52]
+      [tcCx - 0.65, 0.34, tcFrontZ + 0.28, 0.54],
+      [tcCx + 0.35, 0.34, tcFrontZ + 0.28, 0.52]
     ], mats, 0.30, 19073));
 
     // Left-slope weathered brick chimney stack embedded deeply through the roof (y=2.70m -> cap 6.55m, ZERO gap!)
@@ -9539,7 +8967,7 @@ function addChurchEndTimothyEastPair(root, mats) {
 
     // Steep pitched dark timber & clay-tile entrance porch tucked neatly under the right roof verge!
     {
-      const px = tcCx + tcW / 2 - 0.48; // +5.97m right beside ground window & wing junction!
+      const px = tcCx + tcW / 2 - 0.48; // +5.57m right beside ground window & wing junction!
       const porchW = 1.50, porchD = 0.92, porchH = 2.12, porchPitch = 0.96;
       const pDoor = createDoor({ w: 0.94, h: 2.00, mats, doorMat: mats.woodDark, hasStep: false, hasFanlight: false });
       pDoor.position.set(px, 0.12, tcFrontZ + 0.04);
@@ -9561,11 +8989,11 @@ function addChurchEndTimothyEastPair(root, mats) {
       g.add(pRoof);
     }
 
-    // Adjoining right half-timbered 1.5-storey wing continuing west (x in [+6.45, +9.45], low eaves = 2.55m!)
+    // Adjoining right half-timbered 1.5-storey wing continuing west (x in [+6.05, +8.53], low eaves = 2.55m!)
     {
       const rw = tudor.w - tcW, rLeft = tcCx + tcW / 2, rCx = rLeft + rw / 2, rD = tcD;
       const rPitch = 2.80; // ridge at 5.35m (cleanly below main ridge 5.75m so valley fits seamlessly!)
-      const rSlopeM = rPitch / (rD / 2); // 1.00 (45 deg)
+      const rSlopeM = rPitch / (rD / 2); // 1.07 (~47 deg)
 
       const rBody = new THREE.Mesh(new THREE.BoxGeometry(rw, tcEavesH + foot, rD), brickMat);
       rBody.position.set(rCx, (tcEavesH - foot) / 2, tcFrontZ - rD / 2);
@@ -9618,7 +9046,7 @@ function addChurchEndTimothyEastPair(root, mats) {
       g.add(rEndMesh);
 
       // Exposed dark oak wall-plate beam & corner post on the right wing ground floor,
-      // seated cleanly beneath the 45-degree clay-tile eaves overhang with zero roof poke-through
+      // seated cleanly beneath the 47-degree clay-tile eaves overhang with zero roof poke-through
       const rBeamTopY = tcEavesH - 0.09; // 2.46m -> 4cm cleanly below roof underside at beam front face
       const rBeamH = 0.16;
       const rBeamZ = tcFrontZ + 0.015;
@@ -10052,8 +9480,11 @@ export function buildMalthouseAndSquare(mats, colliders) {
       return { x, z, half, distance: ([px,pz]) => Math.abs((px-x)*c - (pz-z)*s) };
     });
     // The usual metre spacing is too coarse for the sloping kerb stones.
-    // Subdivide only the straight sections beside the carriage entrances.
-    for (const {x,z,half} of crossings) {
+    // Subdivide only the straight sections beside the carriage entrances, and
+    // where a kerb drops for good.
+    const slopes = [...crossings];
+    if (ribbon.droppedFrom) slopes.push({ x: ribbon.droppedFrom[0], z: ribbon.droppedFrom[1], half: -.5 });
+    for (const {x,z,half} of slopes) {
       for (let i=backPts.length-1; i>0; i--) {
         const [ax,az] = backPts[i-1], [bx,bz] = backPts[i];
         if (Math.hypot(ax-x,az-z) > half+3) continue;
@@ -10145,6 +9576,12 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const curbY = curbPts.map(([x, z]) => getTerrainHeight(x, z));
     const curbTopY = [];
     const backTopY = [];
+    const dropRun = ribbon.droppedFrom
+      ? arcS[backPts.reduce((best, p, i) => {
+          const away = q => Math.hypot(q[0] - ribbon.droppedFrom[0], q[1] - ribbon.droppedFrom[1]);
+          return away(p) < away(backPts[best]) ? i : best;
+        }, 0)]
+      : Infinity;
     for (let i = 0; i < n; i++) {
       const slopeDrop = Math.max(0.055, Math.min(0.11, widthsHere[i] * 0.032));
       const cTop = curbY[i] + H_curb;
@@ -10158,8 +9595,10 @@ export function buildMalthouseAndSquare(mats, colliders) {
         const blend = THREE.MathUtils.smoothstep(distance(curbPts[i]),half,half+1);
         height = Math.min(height, curbY[i] + THREE.MathUtils.lerp(.004,H_curb,blend));
       }
-      curbTopY.push(height);
-      backTopY.push(bTop);
+      // Past a dropped kerb the whole pavement comes down with it.
+      const dropped = arcS[i] > dropRun ? THREE.MathUtils.smoothstep(arcS[i] - dropRun, 0, 1.5) : 0;
+      curbTopY.push(THREE.MathUtils.lerp(height, curbY[i] + .004, dropped));
+      backTopY.push(THREE.MathUtils.lerp(bTop, backY[i] + BUCKINGHAM_ARMS_FORECOURT.lift, dropped));
     }
 
     // The wall and street edges define the two axes, including their heights,
@@ -10224,7 +9663,9 @@ export function buildMalthouseAndSquare(mats, colliders) {
         const r = (radius - kerbWidth) * t;
         // Project onto the uncut path to keep the setts at their normal
         // size as the curved kerb cuts across the rows.
-        const s = (arcS[i] + curbS[i]) * 0.5 - runOrigin + advance * r / radius;
+        // Paired kerbs set their own line, so lay the setts along that.
+        const run = ribbon.kerbs ? curbS[i] : (arcS[i] + curbS[i]) * 0.5;
+        const s = run - runOrigin + advance * r / radius;
         const d = THREE.MathUtils.lerp(widthsHere[i], row.width * (1 - across), r / radius) - kerbWidth;
         const stagger = 0.057 * Math.sin(0.86 * s + 2.48 * d) + 0.031 * Math.sin(1.49 * s - 1.62 * d);
         const drift = 0.018 * Math.sin(1.85 * s + 0.71 * d) * Math.min(1, d);
@@ -10273,46 +9714,6 @@ export function buildMalthouseAndSquare(mats, colliders) {
     const topMesh = new THREE.Mesh(topGeo, paving);
     topMesh.receiveShadow = true;
     group.add(topMesh);
-
-    // Optional flush cobbled inside-corner pocket fills (closes any concave wall-corner triangle behind a wide kerb fillet!)
-    if (ribbon.insideCornerFills) {
-      for (const corner of ribbon.insideCornerFills) {
-        const [cx, cz] = corner.pt;
-        const maxR = corner.radius ?? 3.2;
-        const arcIdxs = [];
-        for (let i = first; i <= last; i++) {
-          if (Math.hypot(backs[i].x - cx, backs[i].z - cz) <= maxR) arcIdxs.push(i);
-        }
-        if (arcIdxs.length >= 2) {
-          // Gently slope up from the fillet arc's exact backTopY into the building corner vertex!
-          const avgArcY = arcIdxs.reduce((acc, idx) => acc + backs[idx].y, 0) / arcIdxs.length;
-          const cornerY = Math.max(getTerrainHeight(cx, cz) + H_curb + 0.08, avgArcY + 0.025);
-          const fPos = [cx, cornerY, cz];
-          const fUvs = [cx / pavementRepeat, cz / pavementRepeat];
-          const fIdx = [];
-          for (let k = 0; k < arcIdxs.length; k++) {
-            const p = backs[arcIdxs[k]];
-            fPos.push(p.x, p.y, p.z);
-            fUvs.push(p.x / pavementRepeat, p.z / pavementRepeat);
-            if (k > 0) {
-              // Ensure upward (+Y) normal for triangle (0, k, k+1)
-              const a = backs[arcIdxs[k - 1]], b = backs[arcIdxs[k]];
-              const crossY = (a.z - cz) * (b.x - cx) - (a.x - cx) * (b.z - cz);
-              if (crossY >= 0) fIdx.push(0, k, k + 1);
-              else fIdx.push(0, k + 1, k);
-            }
-          }
-          const fillGeo = new THREE.BufferGeometry();
-          fillGeo.setAttribute('position', new THREE.Float32BufferAttribute(fPos, 3));
-          fillGeo.setAttribute('uv', new THREE.Float32BufferAttribute(fUvs, 2));
-          fillGeo.setIndex(fIdx);
-          fillGeo.computeVertexNormals();
-          const fillMesh = new THREE.Mesh(fillGeo, mats.pavementRibbon);
-          fillMesh.receiveShadow = true;
-          group.add(fillMesh);
-        }
-      }
-    }
 
     // The kerb shares the last row's edge. Small bevels catch glancing light
     // on the lip, with a continuous texture from the crown to the road.
@@ -10488,6 +9889,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       group.add(gutterMesh);
     }
 
+    group.userData.backPts = backPts;
     group.userData.outerGutterPts = outerGutterPts;
     group.userData.gutterStartRow = rows[jStart];
     group.userData.gutterEndRow = rows[jEnd];
@@ -10614,15 +10016,16 @@ export function buildMalthouseAndSquare(mats, colliders) {
       //    Tucks strictly behind the kerb returns beneath the flanking raised pavements so zero gap appears.
       const eastTuck = [aRow.outer.x - aNorm[0] * 0.55 + 0.55, aRow.outer.z - aNorm[1] * 0.55];
       const westTuck = [bRow.outer.x - bNorm[0] * 0.55 - 0.55, bRow.outer.z - bNorm[1] * 0.55];
+      const [farm, house] = TOWN_FARM_ENTRANCE;
       const cartwayPts = [
         eastTuck,
         [aRow.outer.x, aRow.outer.z],
         [bRow.outer.x, bRow.outer.z],
         westTuck,
-        [-35.40, 28.50], // tucks cleanly behind CE-S east wall / right gatepost
-        [-32.25, 36.85], // along CE-S east wall deep into Town Farm yard
-        [-29.95, 36.15], // across Town Farm yard behind the twin gates
-        [-31.65, 28.05]  // along Town Farm west wall / left gatepost
+        [house[0] - .39, house[1] + .24], // tucks cleanly behind CE-S east wall / right gatepost
+        [house[0] + 2.40, house[1] + 8.70], // along CE-S east wall deep into Town Farm yard
+        [farm[0] + 1.95, farm[1] + 8.21], // across Town Farm yard behind the twin gates
+        [farm[0] + .25, farm[1] + .11]  // along Town Farm west wall / left gatepost
       ];
       const cartShape = new THREE.Shape(cartwayPts.map(([x, z]) => new THREE.Vector2(x, -z)));
       const mouthMidX = (aRow.outer.x + bRow.outer.x) * 0.5;
@@ -10649,6 +10052,28 @@ export function buildMalthouseAndSquare(mats, colliders) {
       cartMesh.receiveShadow = true;
       root.add(cartMesh);
     }
+  }
+
+  // Setts from the dropped pavement back to the front of the Buckingham Arms.
+  {
+    const { walls, lift } = BUCKINGHAM_ARMS_FORECOURT;
+    const [garden, , , corner] = walls;
+    const { backPts } = ribbonGroups.get('DukeStW_North_of_Entrance').userData;
+    // The pavement's back edge, from where it leaves the garden fence.
+    const [ax, az] = PAVEMENT_RIBBONS
+      .find(r => r.name === 'DukeStW_North_of_Entrance').droppedFrom;
+    const length = Math.hypot(garden[0] - ax, garden[1] - az);
+    const offFence = ([x, z]) => ((garden[0] - ax) * (z - az) - (garden[1] - az) * (x - ax)) / length;
+    const leaves = backPts.findIndex((p, i) => backPts.slice(i).every(q => offFence(q) > .01));
+    const edge = backPts.slice(Math.max(0, leaves - 1), -1).reverse();
+    const shape = new THREE.Shape([...walls, ...edge].map(([x, z]) => new THREE.Vector2(x, -z)));
+    const paving = new THREE.Mesh(
+      subdivideAndDrapeShapeGeo(shape, (x, z) => getTerrainHeight(x, z) + lift, 0.55, 1 / pavementRepeat),
+      mats.pavementRibbon
+    );
+    paving.name = 'Buckingham Arms forecourt';
+    paving.receiveShadow = true;
+    root.add(paving);
   }
 
   const distToSegInfo = (px, pz, seg) => {
@@ -11154,7 +10579,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
   }
 
   // Recess every street door and give it a threshold stone, clear of the pavement or road before it.
-  const fitThresholds = (building, site, surfaceHeight) => {
+  const fitThresholds = (building, site, surfaceHeight, clearance = .14) => {
     const c = Math.cos(site.rotY), s = Math.sin(site.rotY);
     const doors = [];
     building.traverse(obj => { if (obj.userData.isDoor) doors.push(obj); });
@@ -11169,7 +10594,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       recessDoor(door, mats);
       const parts = door.children.length;
       fitYardSteps(door, door.userData.doorWidth, building.position.y, ground, surfaceHeight, mats,
-        { landing: .3, clearance: .14, back: .28 });
+        { landing: .3, clearance, back: .28 });
       // The top stone runs back beneath the door and forms the floor of the recess.
       door.children[parts].userData.isStoneSill = true;
     }
@@ -11189,6 +10614,18 @@ export function buildMalthouseAndSquare(mats, colliders) {
       sign.position.set(0, 4.75, ds.d / 2);
       th.add(sign);
     }
+    if (ds.sign === 'tobacconist') {
+      // Painted within the north gable, facing the Buckingham Arms. The brick
+      // there stands 15 mm inside the end of the house.
+      const paint = new THREE.Mesh(new THREE.PlaneGeometry(2.76, .9), mats.paintTobacconistGable);
+      paint.position.set(ds.w / 2 - .01, ds.h + .5, 0);
+      paint.rotation.y = Math.PI / 2;
+      paint.receiveShadow = true;
+      th.add(paint);
+      const sign = createHangingSign(mats.signCigarettes, mats, { w: 1.5, h: .38, arm: 1.75 });
+      sign.position.set(0, 4.2, ds.d / 2);
+      th.add(sign);
+    }
     seatBuildingOnTerrain(th, ds, { polyLocal, brickType: ds.brickType || 'brickRed' });
     fitThresholds(th, ds, ds.setBack ? -.08 : .16);
     root.add(th);
@@ -11202,6 +10639,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
     fitThresholds(pub, site, .1);
     root.add(pub);
   }
+  root.add(buildGuidePost(mats));
   // Openings on the lane side of the smithy range. Only its outline is recorded.
   {
     const { pts } = OSM_MARKET_REAR_POLYS['Back Lane smithy range'];
@@ -11267,15 +10705,15 @@ export function buildMalthouseAndSquare(mats, colliders) {
       : ss.label === '555'
         ? buildHighStWestTerrace555(ss, mats)
         : ss.label === 'Whiteleaf'
-          ? buildWhiteleafHouseAndShop(ss.w, ss.d, polyLocal, mats)
+          ? buildRidleyHouseAndShop(ss.w, ss.d, polyLocal, mats)
           : ss.label === 'TownFarm'
             ? buildTownFarm(ss, mats)
             : ss.label === 'CE-S'
               ? buildChurchStTwinGables(ss.w, ss.d, mats)
               : ss.label === 'CE-S-West'
-                ? buildChurchStCarriageRange(ss.w, ss.d, mats)
+                ? buildChurchStCarriageRange(ss, mats)
                 : ss.label === 'FishChips'
-                  ? buildTappingShop(ss, mats)
+                  ? buildNumberTwo(ss, mats)
                   : buildTownhouse({
                   w: ss.w, d: ss.d, h: ss.h, pitchH: ss.isChurchStBrickCorner ? 3.25 : 2.6,
                   brickType: ss.isChurchStBrickCorner ? 'brickBrewery' : 'brickRed',
@@ -11284,10 +10722,11 @@ export function buildMalthouseAndSquare(mats, colliders) {
                 });
     if (ss.isChurchStBrickCorner) {
       // Matching left & right dark timber gateposts and twin plank yard gates framing the Town Farm entry!
-      // Spans cleanly from Town Farm's front-right corner (-7.36, 4.12) to CE-S's front-left corner (-4.48, 4.66)
+      // Spans cleanly from Town Farm's front-right corner to CE-S's front-left corner
       {
-        const lx = -7.36, lz = 4.12;
-        const rx = -4.48, rz = 4.66;
+        const [[fx, fz]] = worldPolyToLocal([TOWN_FARM_ENTRANCE[0]], ss.x, ss.z, ss.rotY);
+        const lx = fx + .16, lz = fz + .20;
+        const rx = -ss.w / 2 - .155, rz = ss.d / 2 + .07;
         const dx = rx - lx, dz = rz - lz;
         const span = Math.hypot(dx, dz); // ~2.93m
         const gateGroup = new THREE.Group();
@@ -11363,8 +10802,10 @@ export function buildMalthouseAndSquare(mats, colliders) {
     }
     seatBuildingOnTerrain(th, ss, {
       polyLocal,
-      brickType: ss.isChurchStBrickCorner ? 'brickBrewery' : (ss.label === 'Whiteleaf' || ss.label === 'TownFarm' ? 'brickWarm' : 'brickRed')
+      brickType: ss.isChurchStBrickCorner ? 'brickBrewery' : (ss.label === 'Whiteleaf' ? 'brickWarm' : ss.label === 'TownFarm' ? 'brickFlemish' : 'brickRed')
     });
+    if (ss.label === 'TownFarm') layFlemishBond(th, ss.w, ss.d, mats);
+    if (ss.label === 'CE-S') fitThresholds(th, ss, .1, .2); // two steps up
     root.add(th);
   }
 

@@ -3,55 +3,12 @@ import {
   createBrickBox,
   createWindow,
   createGasLamp,
+  layFlemishBond,
   setShadow
 } from './archHelpers.js';
 import { MARKET_HALL_LAYOUT } from './mapLayout.js';
-
-// Projecting direction board at the right-hand corner of the clock face.
-function makeThameFingerpost(mats) {
-  const sign = new THREE.Group();
-  sign.name = 'Thame & Oxford fingerpost';
-  const length = 1.44, height = .225, thickness = .045;
-  const half = height / 2;
-  const outline = new THREE.Shape();
-  outline.moveTo(0, -half);
-  outline.lineTo(length - .09, -half);
-  outline.lineTo(length, 0);
-  outline.lineTo(length - .09, half);
-  outline.lineTo(0, half);
-  outline.closePath();
-  const paint = new THREE.MeshStandardMaterial({ color: '#e5dbc0', roughness: .87 });
-  const board = new THREE.Mesh(new THREE.ExtrudeGeometry(outline, {
-    depth: thickness, bevelSize: .004, bevelThickness: .004, bevelSegments: 2
-  }), paint);
-  board.position.z = -thickness / 2;
-  sign.add(board);
-
-  // Turn the reverse inscription independently so both approaches read correctly.
-  const canvas = document.createElement('canvas');
-  canvas.width = 1024;
-  canvas.height = 144;
-  const ctx = canvas.getContext('2d');
-  ctx.fillStyle = '#30291f';
-  ctx.font = 'bold 120px Georgia, serif';
-  ctx.textAlign = 'center';
-  ctx.fillText('THAME & OXFORD', 512, 115, 1000);
-  const ink = new THREE.CanvasTexture(canvas);
-  ink.colorSpace = THREE.SRGBColorSpace;
-  ink.anisotropy = 8;
-  const lettering = new THREE.MeshStandardMaterial({ map: ink, alphaTest: .32, roughness: .9 });
-  const panel = new THREE.PlaneGeometry(1.24, .174);
-  for (const side of [-1, 1]) {
-    const label = new THREE.Mesh(panel, lettering);
-    label.position.set(.70, 0, side * (thickness / 2 + .006));
-    if (side < 0) label.rotation.y = Math.PI;
-    sign.add(label);
-    const strap = new THREE.Mesh(new THREE.BoxGeometry(.16, .032, .067), mats.ironDark);
-    strap.position.set(-.015, side * .075, 0);
-    sign.add(strap);
-  }
-  return sign;
-}
+import { FLEMISH_BOND } from './textures.js';
+import { createFingerBoard } from './guidePost.js';
 
 // Builds an authentic reconstruction of the Princes Risborough Market House (Map Ref 509)
 export function buildMarketHall(mats, colliders) {
@@ -132,6 +89,7 @@ export function buildMarketHall(mats, colliders) {
     root.add(cobbleMound);
   }
 
+  // The brickwork is Flemish bond, as in the photograph named beside brickFlemishMarket in textures.js.
   // 2. Ground Floor Open Brick Arcade with Pointed Gothic/Tudor Arches (walkable underneath!)
   const cornerX = coreW / 2 - pierSize / 2;
   const cornerZ = coreD / 2 - pierSize / 2;
@@ -147,9 +105,11 @@ export function buildMarketHall(mats, colliders) {
     [cornerX, cornerZ]
   ];
 
+  const pierY = groundH / 2 + 0.14;
   for (const [px, pz] of pierPositions) {
-    const pier = createBrickBox(pierSize, groundH, pierSize, mats, 'brickRed');
-    pier.position.set(px, groundH / 2 + 0.14, pz);
+    const pier = createBrickBox(pierSize, groundH, pierSize, mats, 'brickFlemishMarket');
+    layFlemishBond(pier, pierSize, pierSize, mats); // two pairs of stretcher and header to a face
+    pier.position.set(px, pierY, pz);
     root.add(pier);
 
     // Stone base plinth per pier
@@ -162,39 +122,106 @@ export function buildMarketHall(mats, colliders) {
   }
 
   // Smooth rounded semicircular brick arch spandrels between piers (exact J.W. 1908 drawing & archival photo!)
-  const addPointedArchSpandrel = (spanLen, height, thickness, x, y, z, rotY = 0) => {
+  // They sit flush with the piers, and two rings of header bricks turn over each arch, as in the 2023 photograph.
+  const ringSet = mats.sets.brickArchRing;
+  const ringMat = mats.makeScaledBrick(ringSet, 1, 1, 0.92).clone();
+  ringMat.polygonOffset = true;
+  ringMat.polygonOffsetFactor = ringMat.polygonOffsetUnits = -2;
+  const ringDepth = 0.115; // one header, measured outwards from the arch
+  const ringColumns = ringSet.columns;
+  const springY = 1.64, spandrelH = 1.35, archTop = spandrelH - 0.22;
+  let archCount = 0;
+
+  const addArchSpandrel = (span, x, z, rotY = 0) => {
+    const hw = span / 2, thickness = pierSize;
+    const lift = springY - pierY; // measured from the pier centre, so the courses meet
     const shape = new THREE.Shape();
-    const hw = spanLen / 2;
     shape.moveTo(-hw, 0);
-    shape.lineTo(-hw, height);
-    shape.lineTo(hw, height);
+    shape.lineTo(-hw, spandrelH);
+    shape.lineTo(hw, spandrelH);
     shape.lineTo(hw, 0);
     // Smooth elliptical/semicircular arch cutout
-    const archTop = height - 0.22;
     shape.absellipse(0, 0, hw, archTop, 0, Math.PI, false, 0);
 
+    // A point on the curve lying a given distance outside the arch
+    const curvePoint = (angle, outside) => {
+      const c = Math.cos(angle), s = Math.sin(angle);
+      const nx = c * archTop, ny = s * hw, n = Math.hypot(nx, ny);
+      return [hw * c + nx / n * outside, archTop * s + ny / n * outside];
+    };
+    // Bricks laid from the right-hand springing round to each step of the curve, a whole number in all
+    const steps = 64;
+    const countBricks = outside => {
+      const lengths = [0];
+      for (let i = 1; i <= steps; i++) {
+        const [ax, ay] = curvePoint((i - 1) / steps * Math.PI, outside);
+        const [bx, by] = curvePoint(i / steps * Math.PI, outside);
+        lengths.push(lengths[i - 1] + Math.hypot(bx - ax, by - ay));
+      }
+      const total = lengths[steps];
+      return lengths.map(length => length / total * Math.round(total / FLEMISH_BOND.course));
+    };
+
     const geo = new THREE.ExtrudeGeometry(shape, { depth: thickness, bevelEnabled: false, curveSegments: 16 });
-    geo.translate(0, 0, -thickness / 2);
-    const brickMat = mats.makeScaledBrick(mats.sets.brickRed, 0.45, 0.45);
-    const mesh = new THREE.Mesh(geo, brickMat);
-    mesh.position.set(x, y, z);
-    mesh.rotation.y = rotY;
+    geo.translate(0, lift, -thickness / 2);
+    const mesh = new THREE.Mesh(geo, mats.makeScaledBrick(mats.sets.brickFlemishMarket, 1, 1));
+    layFlemishBond(mesh, span, thickness, mats);
+    // Under the arch the courses run through the wall and meet the bricks of the inner ring.
+    const inner = countBricks(0);
+    const { position: pos, uv } = geo.attributes;
+    const soffit = geo.groups.find(group => group.materialIndex === 1);
+    for (let i = soffit.start; i < soffit.start + soffit.count; i++) {
+      const angle = Math.atan2((pos.getY(i) - lift) / archTop, pos.getX(i) / hw);
+      const step = THREE.MathUtils.clamp(angle / Math.PI, 0, 1) * steps;
+      const k = Math.min(steps - 1, Math.floor(step));
+      uv.setXY(i, pos.getZ(i) / FLEMISH_BOND.width, THREE.MathUtils.lerp(inner[k], inner[k + 1], step - k) / ringSet.courses);
+    }
     mesh.castShadow = true;
     mesh.receiveShadow = true;
-    root.add(mesh);
+
+    const arch = new THREE.Group();
+    arch.position.set(x, pierY, z);
+    arch.rotation.y = rotY;
+    arch.add(mesh);
+
+    const verts = [], normals = [], uvs = [], index = [];
+    for (const side of [-1, 1]) {
+      for (const ring of [0, 1]) {
+        const bricks = ring ? countBricks(ringDepth) : inner;
+        const column = (archCount * 4 + ring * 2 + (side + 1) / 2) % ringColumns;
+        const first = verts.length / 3;
+        for (let i = 0; i <= steps; i++) {
+          for (const edge of [0, 1]) {
+            const [px, py] = curvePoint(i / steps * Math.PI, (ring + edge) * ringDepth);
+            verts.push(px, py + lift, side * (thickness / 2 + 0.004));
+            normals.push(0, 0, side);
+            uvs.push((column + edge) / ringColumns, bricks[i] / ringSet.courses);
+          }
+          if (i === steps) continue;
+          const a = first + i * 2;
+          index.push(...(side > 0 ? [a, a + 1, a + 2, a + 1, a + 3, a + 2] : [a, a + 2, a + 1, a + 1, a + 2, a + 3]));
+        }
+      }
+    }
+    const ringGeo = new THREE.BufferGeometry();
+    ringGeo.setAttribute('position', new THREE.Float32BufferAttribute(verts, 3));
+    ringGeo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+    ringGeo.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+    ringGeo.setIndex(index);
+    const rings = new THREE.Mesh(ringGeo, ringMat);
+    rings.receiveShadow = true;
+    arch.add(rings);
+    root.add(arch);
+    archCount++;
   };
 
-  // Front (+Z) and Back (-Z) double semicircular brick arches (3 pillars, 2 arches per side!)
-  const baySpanX = cornerX - pierSize;
-  for (const sideZ of [-cornerZ, cornerZ]) {
-    addPointedArchSpandrel(baySpanX + 0.08, 1.35, 0.56, -cornerX / 2, 1.64, sideZ, 0);
-    addPointedArchSpandrel(baySpanX + 0.08, 1.35, 0.56, cornerX / 2, 1.64, sideZ, 0);
-  }
-  // Left (-X) and Right (+X) matching double semicircular brick arches (3 pillars, 2 arches per side!)
-  const baySpanZ = cornerZ - pierSize;
-  for (const sideX of [-cornerX, cornerX]) {
-    addPointedArchSpandrel(baySpanZ + 0.08, 1.35, 0.56, sideX, 1.64, -cornerZ / 2, Math.PI / 2);
-    addPointedArchSpandrel(baySpanZ + 0.08, 1.35, 0.56, sideX, 1.64, cornerZ / 2, Math.PI / 2);
+  // Two arches a side. A whole number of brick pairs fits each pier and each arch,
+  // so the bond carries on from pier to arch.
+  for (const side of [-1, 1]) {
+    for (const half of [-1, 1]) {
+      addArchSpandrel(cornerX - pierSize, half * cornerX / 2, side * cornerZ);
+      addArchSpandrel(cornerZ - pierSize, side * cornerX, half * cornerZ / 2, Math.PI / 2);
+    }
   }
 
   // Timber ceiling joists visible when looking up inside the Market House arcade!
@@ -227,7 +254,7 @@ export function buildMarketHall(mats, colliders) {
   }
   // Lean cleanly backward (rotation.x = -0.24 ≈ 14°, standard 1:4 ladder angle) with level rungs (rotation.z = 0)
   // Feet rest flat on plinth (y = 0.14), top rests squarely against the rear brick arch spandrel!
-  ladder.position.set(-1.75, 0.14, -coreD / 2 + 1.34);
+  ladder.position.set(-1.75, 0.14, -coreD / 2 + 1.44);
   ladder.rotation.set(-0.24, 0, 0);
   root.add(ladder);
 
@@ -422,8 +449,10 @@ export function buildMarketHall(mats, colliders) {
 
   // 4. Upper Brick Chamber (1st Floor)
   const upperY = groundH + 0.14 + upperH / 2;
-  const upperBox = createBrickBox(coreW, upperH, coreD, mats, 'brickRed');
-  upperBox.position.y = upperY;
+  const upperBox = createBrickBox(coreW, upperH, coreD, mats, 'brickFlemishMarket');
+  upperBox.geometry.translate(0, upperY - pierY, 0); // carry the courses up from the piers
+  layFlemishBond(upperBox, coreW, coreD, mats);
+  upperBox.position.y = pierY;
   root.add(upperBox);
 
   // Projecting brick eaves cornice below main roof
@@ -445,7 +474,7 @@ export function buildMarketHall(mats, colliders) {
   const plate = new THREE.Mesh(new THREE.BoxGeometry(.035, .29, .16), mats.ironDark);
   plate.position.set(coreW / 2 + .017, upperY, coreD / 2 - .10);
   root.add(plate);
-  const fingerpost = makeThameFingerpost(mats);
+  const fingerpost = createFingerBoard('THAME & OXFORD', mats);
   fingerpost.position.copy(plate.position);
   fingerpost.position.x += .055;
   fingerpost.position.z -= .055;

@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLEMISH_BOND } from './textures.js';
 
 // Shared 2D Oriented Bounding Box (OBB) collision registry for accurate walking around rotated historic buildings!
 export class ColliderRegistry {
@@ -189,6 +190,42 @@ export function createBrickBox(w, h, d, mats, brickType = 'brickRed') {
   mesh.castShadow = true;
   mesh.receiveShadow = true;
   return mesh;
+}
+
+// Run one set of courses over every Flemish bond face of a w by d house, so the brick
+// size and joints carry on from wall to gable, plinth, dormers and stack. A whole
+// number of stretcher and header pairs fits the front and the sides.
+export function layFlemishBond(house, w, d, mats) {
+  const sets = [mats.sets.brickFlemish, mats.sets.brickFlemishRed, mats.sets.brickFlemishMarket];
+  const { units, width } = FLEMISH_BOND;
+  const repeats = length => Math.round(length * units / width) / units;
+  const [acrossX, acrossZ] = [repeats(w) / w, repeats(d) / d];
+  const flemishSet = mat => sets.find(set => mat.map?.source === set.map.source);
+  const toHouse = new THREE.Matrix4(), point = new THREE.Vector3(), normal = new THREE.Vector3();
+  const turn = new THREE.Matrix3();
+  house.updateMatrixWorld(true);
+  const inverse = house.matrixWorld.clone().invert();
+  house.traverse(obj => {
+    if (!obj.isMesh) return;
+    const set = [].concat(obj.material).map(flemishSet).find(Boolean);
+    if (!set) return;
+    const { position, normal: normals, uv } = obj.geometry.attributes;
+    toHouse.multiplyMatrices(inverse, obj.matrixWorld);
+    turn.getNormalMatrix(toHouse);
+    for (let i = 0; i < position.count; i++) {
+      point.fromBufferAttribute(position, i).applyMatrix4(toHouse);
+      normal.fromBufferAttribute(normals, i).applyMatrix3(turn);
+      const [nx, ny, nz] = normal.toArray().map(Math.abs);
+      const u = nx > nz ? (point.z + d / 2) * acrossZ : (point.x + w / 2) * acrossX;
+      // Ledges show the tops of their bricks, so their courses run back into the wall.
+      uv.setXY(i, u, (ny > Math.max(nx, nz) ? point.z : point.y) / set.height);
+    }
+    uv.needsUpdate = true;
+    const brick = mats.makeScaledBrick(set, 1, 1, 0.92);
+    obj.material = Array.isArray(obj.material)
+      ? obj.material.map(mat => flemishSet(mat) ? brick : mat)
+      : brick;
+  });
 }
 
 // Stencil-portal recessed window system: punches a true 3D depth recess behind any flat solid wall so
@@ -539,22 +576,65 @@ export function attachWindowRecess(g, {
   };
 }
 
+// Lead strips dividing each light into small upright panes, as one flat mesh
+const _leadMat = new THREE.MeshStandardMaterial({ color: '#41464b', roughness: 0.7, metalness: 0.3 });
+function createLeading(w, h, lights, transom) {
+  const position = [], normal = [], uv = [], index = [];
+  const strip = (x0, x1, y0, y1) => {
+    const n = position.length / 3;
+    position.push(x0, y0, 0, x1, y0, 0, x1, y1, 0, x0, y1, 0);
+    normal.push(0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1);
+    uv.push(0, 0, 1, 0, 1, 1, 0, 1);
+    index.push(n, n + 1, n + 2, n, n + 2, n + 3);
+  };
+  const half = 0.005, light = w / lights;
+  const rows = transom ? [[-h / 2, (transom - 0.5) * h], [(transom - 0.5) * h, h / 2]] : [[-h / 2, h / 2]];
+  for (const [bottom, top] of rows) {
+    for (let i = 0; i < lights; i++) {
+      const left = i * light - w / 2;
+      const across = Math.max(2, Math.round(light / 0.15));
+      for (let k = 1; k < across; k++) {
+        const x = left + k * light / across;
+        strip(x - half, x + half, bottom, top);
+      }
+    }
+    const up = Math.max(2, Math.round((top - bottom) / 0.19));
+    for (let k = 1; k < up; k++) {
+      const y = bottom + k * (top - bottom) / up;
+      strip(-w / 2, w / 2, y - half, y + half);
+    }
+  }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(position, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normal, 3));
+  geo.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  geo.setIndex(index);
+  return new THREE.Mesh(geo, _leadMat);
+}
+
+const _netMat = new THREE.MeshStandardMaterial({ color: '#d9d4c6', roughness: 0.96 });
+
 // Recessed Architectural Window (wooden frame genuinely inset 7.5 cm behind brickwork reveal, with proud stone sill!)
 export function createWindow({
   w = 1.15,
   h = 1.65,
-  style = 'sash', // 'sash' | 'diamond' | 'casement' | 'louvre'
+  style = 'sash', // 'sash' | 'diamond' | 'casement' | 'leaded' | 'louvre'
   mats,
   lights = 1,
+  transom = 0, // height of a crossbar, as a fraction of the window
   frameMat = null,
   hasArchLintel = true,
   hasCurtains = false,
   hasSill = true,
-  lift = 0 // raise the lower sash by this many metres
+  sillMat = null,
+  lift = 0, // raise the lower sash by this many metres
+  bars = null, // glazing bars as [x, y, width, height] from the middle, instead of the painted ones
+  blinds = null // pale blinds or nets, placed the same way
 }) {
   const g = new THREE.Group();
   const fMat = frameMat || (style === 'diamond' ? mats.woodDark : mats.whitePaint);
-  const glassMat = style === 'diamond' ? mats.windowGlassDiamond : mats.windowGlassSash;
+  const glassMat = style === 'diamond' ? mats.windowGlassDiamond
+    : style === 'leaded' || bars ? mats.windowGlassPlain : mats.windowGlassSash;
 
   // Recessed interior backing & 3D brick reveal (frame sits genuinely inset 7.5 cm behind wall face!)
   const backingMat = style === 'louvre'
@@ -595,7 +675,7 @@ export function createWindow({
   // Deep weathered stone window cill forming the full base of the window opening
   // (extends 16 cm back into the wall beneath the recessed wooden frame & projects 10 cm proud)
   if (hasSill) {
-    const sill = createStoneSill(w + 0.22, 0.105, 0.26, mats, { alignOut: 0.10 });
+    const sill = createStoneSill(w + 0.22, 0.105, 0.26, mats, { mat: sillMat, alignOut: 0.10 });
     sill.position.set(0, -h / 2 - 0.050, -0.030);
     g.add(sill);
   }
@@ -649,6 +729,16 @@ export function createWindow({
         const mx = -w / 2 + (i / lights) * w;
         const mullion = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(0.068, h - 0.04, 0.020), fMat));
         mullion.position.set(mx, 0, -0.052);
+      }
+    }
+    if (transom) {
+      const bar = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.060, 0.020), fMat));
+      bar.position.set(0, (transom - 0.5) * h, -0.0515);
+    }
+    if (style === 'leaded') addRecessed(createLeading(w, h, lights, transom)).position.z = -0.058;
+    for (const [strips, mat, z] of [[bars, fMat, -0.054], [blinds, _netMat, -0.058]]) {
+      for (const [x, y, sw, sh] of strips || []) {
+        addRecessed(new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mat)).position.set(x, y, z);
       }
     }
   }
@@ -1231,7 +1321,9 @@ export function createHipRoof({
   overhang = 0.40,
   mats,
   soffitMat = mats.whitePaint,
-  roofSet = 'slateTile'
+  roofSet = 'slateTile',
+  rollMat = roofSet === 'slateTile' ? mats.ironDark : mats.terracotta,
+  hipRadius = 0.085
 }) {
   const g = new THREE.Group();
   const hw = width / 2 + overhang;
@@ -1292,7 +1384,6 @@ export function createHipRoof({
   g.add(roofMesh);
 
   // Lead / terracotta main ridge beam & 4 diagonal hip rolls
-  const rollMat = roofSet === 'slateTile' ? mats.ironDark : mats.terracotta;
   const addRoll = (p1, p2, r = 0.095) => {
     const v1 = new THREE.Vector3(...p1);
     const v2 = new THREE.Vector3(...p2);
@@ -1302,11 +1393,11 @@ export function createHipRoof({
     cyl.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), v2.clone().sub(v1).normalize());
     g.add(cyl);
   };
-  addRoll(RL, RR, 0.115);
-  addRoll(FL, RL, 0.085);
-  addRoll(BL, RL, 0.085);
-  addRoll(FR, RR, 0.085);
-  addRoll(BR, RR, 0.085);
+  addRoll(RL, RR, hipRadius + 0.03);
+  addRoll(FL, RL, hipRadius);
+  addRoll(BL, RL, hipRadius);
+  addRoll(FR, RR, hipRadius);
+  addRoll(BR, RR, hipRadius);
 
   setShadow(g, true, true);
   return g;
@@ -1439,6 +1530,7 @@ export function addIronGutter(parent, mats, a, b) {
 }
 
 // Cast-iron rainwater downpipe with hopper, wall brackets & curved discharge shoe above the cobbled pavement!
+// A jetty moves the pipe out by `offset` above its height, or the foot sideways by `foot` below it.
 export function createDownpipe(height, mats, reach = 0, jetty = null) {
   const rimY = height;
   if (reach) height -= .19;
@@ -1446,12 +1538,12 @@ export function createDownpipe(height, mats, reach = 0, jetty = null) {
   // Stop vertical shaft just above the sloped cobbled pavement & curve outward (+Z) into a compact 90-degree rainwater shoe
   const shoeTopY = Math.min(0.32, height * 0.35);
   const shaftH = Math.max(0.25, height - shoeTopY);
-  const offset = jetty?.offset ?? 0;
+  const offset = jetty?.offset ?? 0, foot = jetty?.foot ?? 0;
   if (jetty) {
     const y = jetty.height - .23;
     const path = new THREE.CurvePath();
-    const points = [[shoeTopY,0],[y-.31,0],[y,offset],[height,offset]]
-      .map(([py,pz]) => new THREE.Vector3(0,py,pz));
+    const points = [[foot,shoeTopY,0],[foot,y-.31,0],[0,y,offset],[0,height,offset]]
+      .map(point => new THREE.Vector3(...point));
     for (let i=1;i<points.length;i++) {
       path.add(new THREE.LineCurve3(points[i-1],points[i]));
     }
@@ -1464,7 +1556,7 @@ export function createDownpipe(height, mats, reach = 0, jetty = null) {
 
   // Socket collar joining the vertical downpipe to the compact 90-degree rainwater shoe
   const shoeCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.074, 0.065, 8), mats.ironDark);
-  shoeCollar.position.y = shoeTopY;
+  shoeCollar.position.set(foot, shoeTopY, 0);
   g.add(shoeCollar);
 
   // Compact true 90-degree quarter-circle cast-iron bend (vertical down -> horizontal outward +Z onto the cobbled pavement!)
@@ -1473,17 +1565,17 @@ export function createDownpipe(height, mats, reach = 0, jetty = null) {
   const segs = 8;
   for (let i = 0; i <= segs; i++) {
     const a = (i / segs) * (Math.PI / 2); // 0 = vertical top, PI/2 = horizontal outward +Z
-    bendPts.push(new THREE.Vector3(0, shoeTopY - Math.sin(a) * bendR, bendR - Math.cos(a) * bendR));
+    bendPts.push(new THREE.Vector3(foot, shoeTopY - Math.sin(a) * bendR, bendR - Math.cos(a) * bendR));
   }
   // Short horizontal discharge spout after the compact 90-degree curve
-  bendPts.push(new THREE.Vector3(0, shoeTopY - bendR, bendR + 0.025));
+  bendPts.push(new THREE.Vector3(foot, shoeTopY - bendR, bendR + 0.025));
   const shoeCurve = new THREE.CatmullRomCurve3(bendPts);
   const shoeMesh = new THREE.Mesh(new THREE.TubeGeometry(shoeCurve, 10, 0.055, 8, false), mats.ironDark);
   g.add(shoeMesh);
 
   // Subtle horizontal cast-iron spout lip at the discharge mouth
   const lip = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.058, 0.03, 8), mats.ironDark);
-  lip.position.set(0, shoeTopY - bendR, bendR + 0.032);
+  lip.position.set(foot, shoeTopY - bendR, bendR + 0.032);
   lip.rotation.x = Math.PI / 2;
   g.add(lip);
 
@@ -1503,7 +1595,8 @@ export function createDownpipe(height, mats, reach = 0, jetty = null) {
   // Collar brackets
   for (let y = Math.max(1.0, shoeTopY + 0.65); y < height - 0.5; y += 1.6) {
     const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.09, 8), mats.ironDark);
-    collar.position.set(0,y,jetty && y >= jetty.height-.23 ? offset : 0);
+    const above = jetty && y >= jetty.height-.23;
+    collar.position.set(above ? 0 : foot,y,above ? offset : 0);
     g.add(collar);
   }
 

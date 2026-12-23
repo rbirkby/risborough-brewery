@@ -425,7 +425,8 @@ export function createSurfaces(scene, mats, skyAccess, wet, { reserveSkyAO = fal
   for (const mat of materials) {
     if (!mat.isMeshStandardMaterial || mat.transparent) continue;
     const key = mat.userData.finish || sources.get(mat.map?.source);
-    if (mat.map?.source === mats.sets.brickSilverGrey.map.source) mat.defines.SITE_MASONRY = 1;
+    // Drawn bonds that no scan replaces
+    if ([mats.sets.brickSilverGrey, mats.sets.brickFlemish, mats.sets.brickFlemishRed, mats.sets.brickFlemishMarket, mats.sets.brickArchRing].some(set => mat.map?.source === set.map.source)) mat.defines.SITE_MASONRY = 1;
     if (!key && !hasSkyAO && !mat.defines.SITE_GRASS && !mat.defines.SITE_MASONRY && !mat.defines.SITE_WATER) continue;
     if (hasSkyAO) mat.defines.SITE_AO = 1;
     mat.onBeforeCompile = shader => shadeSurface(shader, uniforms);

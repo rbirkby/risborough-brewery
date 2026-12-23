@@ -575,14 +575,26 @@ export const DUKE_STREET_JUNCTION = sheetOutline(
   [733, 174], [746, 152], [762, 131], [782, 105], [816, 60], [860, 10],               // Aylesbury Road, south-east side
   [800, 8], [768, 56], [735, 98], [708, 124], [690, 137], [668, 141],                 // the point of the fork
   [659, 122], [649, 90], [640, 50], [630, 12],                                        // Longwick Road, east side
-  [582, 8], [598, 48], [612, 80], [618, 92], [628, 148],                              // past the Buckingham Arms
-  [587, 154], [591, 171], [601, 170], [612, 222], [624, 285]                          // its forecourt and garden
+  [582, 8], [598, 48], [612, 80], [618, 92], [628, 148]                               // past the Buckingham Arms
 );
 // Garden boundaries facing the junction, from the same sheet. Their form is assumed.
 export const DUKE_STREET_FENCES = [
   sheetOutline([601, 170], [612, 222], [624, 285]),
   sheetOutline([677, 302], [680, 278], [685, 258], [691, 238], [699, 221])
 ];
+
+// Centre of the ink dot beside "G.P" (guide post) on the same sheet. Each board
+// points along a road from the junction. The places named are assumed.
+const [[guideX, guideZ], longwickRoad, aylesburyRoad, dukeStreet] =
+  sheetOutline([625.8, 244.2], [619, 50], [748, 115], [650, 350]);
+export const DUKE_STREET_GUIDE_POST = {
+  x: guideX, z: guideZ,
+  arms: [
+    { text: 'AYLESBURY', length: 1.15, towards: aylesburyRoad },
+    { text: 'LONGWICK & THAME', length: 1.85, towards: longwickRoad },
+    { text: 'WYCOMBE', length: 1.05, towards: dukeStreet }
+  ]
+};
 
 // Extensions and outbuildings behind the frontages, traced from the outer ink of the
 // 1897 sheet (assets/os-map-1897.jpg pixels) as rectangles, each with its own roof.
@@ -666,14 +678,16 @@ export const OSM_MARKET_REAR_POLYS = {
   'Town Farm south range': { h: 4.2, pts: sheetRect([670, 1095.5], [616.5, 1136.6], 25) },
   'Town Farm west range': { h: 4.2, pts: sheetRect([558.9, 1071.6], [615.1, 1168.7], 20.1) },
   // Behind Church Street, south side
-  cesRearMid: { h: 5.0, brickType: 'brickBrewery', pts: sheetRect([481.8, 975.1], [493.4, 1012.8], 15) },
-  'Church Street south side wing': { h: 3.6, pts: sheetRect([500.8, 983.5], [509, 1008.9], 9.6) },
+  cesRearMid: { h: 5.0, brickType: 'brickBrewery', pts: sheetRect([480.6, 971.2], [493.4, 1012.8], 15) },
+  'Church Street south side wing': { h: 3.6, pts: sheetRect([498.4, 976], [509, 1008.9], 9.6) },
   cesRearSouth: { h: 4.4, brickType: 'brickBrewery', pts: sheetRect([492.3, 1012.9], [497.8, 1030.8], 36.4) },
-  'Church Street south long range': { h: 4.6, pts: sheetRect([416.9, 995.3], [432.8, 1053.2], 31.5) },
+  'Church Street south long range': { h: 4.6, pts: sheetRect([416.2, 992.8], [432.8, 1053.2], 31.5) },
+  'Star Inn outshut': { h: 2.6, pts: sheetRect([443.5, 985.5], [446.5, 995], 9) },
   'Church Street south cross range': { h: 4.2, pts: sheetRect([431.5, 1052.2], [437.3, 1080.8], 33.3) },
   'Church Street south workshop': { h: 3.4, pts: sheetRect([464, 1048], [469.8, 1069.1], 15.7) },
   'Church Street south store': { h: 3.2, pts: sheetRect([477.7, 1035.8], [485.2, 1063.9], 14.6) },
   'Church Street south shed': { h: 3.0, pts: sheetRect([400.9, 1081], [406.8, 1096.1], 30.4) },
+  'Gable Cottage outshut': { h: 2.6, pts: sheetRect([371.5, 980.5], [371.9, 988], 15.5) },
   'Vine House yard range': { h: 4.4, pts: sheetRect([358.5, 1029], [396, 1079.6], 21) },
   'Vine House yard return': { h: 3.8, pts: sheetRect([371, 1053.5], [350, 1073.5], 15) },
   'Vine House south range': { h: 4.2, pts: sheetRect([371.9, 1072.1], [320.7, 1117.3], 18.8) },
@@ -763,24 +777,28 @@ function churchEndHouse(polyWorld) {
   };
 }
 
-const timothyEast = churchEndHouse([ // OSM 576907970
-  [-77.890, 39.696], [-88.143, 48.212], [-91.646, 43.993], [-81.393, 35.477]
-]);
-const churchEndTudor = churchEndHouse([ // OSM 576907969
-  [-85.089, 37.614], [-89.985, 40.575], [-94.398, 33.284], [-89.502, 30.323]
-]);
-const vineOutline = [ // OSM 186237884, including the recessed entrance bay
-  [-74.311, 40.063], [-59.678, 38.850], [-59.892, 36.278],
-  [-58.782, 36.189], [-59.306, 29.888], [-75.042, 31.191]
-];
+// Both are traced from the outer ink of the 1897 sheet. The Rising Sun was longer
+// than today's building at each end, and the cottage was smaller than today's. The
+// sheet draws a short projection in the middle of the pub's front. Take the front
+// wall most of the way out to it, so that a plain rectangle covers the hatching.
+const timothyEast = churchEndHouse(sheetOutline(
+  [339.1, 979.6], [279.8, 1029.9], [264.1, 1011.4], [323.4, 961.1]
+));
+const churchEndTudor = churchEndHouse(sheetOutline(
+  [300.4, 964.1], [282.0, 978.0], [264.2, 954.5], [282.6, 940.6]
+));
+// Traced from the 1897 sheet, including the recessed entrance bay
+const vineOutline = sheetOutline(
+  [353.3, 982], [416.2, 978.9], [415.5, 965.2],
+  [422.5, 964.9], [421.3, 941], [351.5, 944.4]
+);
 
 // One surveyed outline covers two houses. Face Church Street, with Vine
-// House on the left (east). Estimate the party wall from the photograph,
-// allowing for the nearer gable appearing wider in the oblique view.
+// House on the left (east). The sheet marks the party wall between them.
 function churchStreetPair(outline) {
   const [backR, backL, inset, corner, left, right] = outline;
   const row = churchEndHouse([left, corner, backR, right]);
-  const gableW = row.w * 0.41;
+  const gableW = row.w * 0.446;
   const splitFromRight = (r, l) => {
     const length = Math.hypot(l[0] - r[0], l[1] - r[1]);
     return r.map((v, i) => v + (l[i] - v) * gableW / length);
@@ -799,18 +817,20 @@ const [shopX, shopZ] = timothyEast.polyWorld[3];
 const [endX, endZ] = churchEndTudor.polyWorld[1];
 const backX = -Math.sin(timothyEast.rotY), backZ = -Math.cos(timothyEast.rotY);
 const alleyDepth = (endX - shopX) * backX + (endZ - shopZ) * backZ;
-// Bring the forecourt up to the back edge of the Church Street kerb.
-const forecourtCorner = [-86.89, 34.64];
+// Bring the cobbles out to the dashed road edge on the sheet, from the cottage's
+// street corner to the end of the pavement at Gable Cottage.
+const [forecourtEdge, forecourtEnd] = sheetOutline([323, 942.8], [351, 939.3]);
 export const CHURCH_END_ALLEY = [
   [shopX, shopZ], [shopX + backX * alleyDepth, shopZ + backZ * alleyDepth],
-  [endX, endZ], churchEndTudor.polyWorld[0], forecourtCorner, [-81.35, 34.45]
+  [endX, endZ], churchEndTudor.polyWorld[0], churchEndTudor.polyWorld[3], forecourtEdge
 ];
 
 // East's Yard — cobbled coal & garden-sundries yard to the left (SE) of Timothy East Ltd,
 // between Vine House's west wall and Timothy East's flank, extending cleanly behind the iron yard gates!
 export const EASTS_YARD = [
-  [-81.35, 34.45],
-  [-74.79, 34.29],
+  forecourtEdge,
+  forecourtEnd,
+  vineOutline[5],
   vineOutline[0],
   [-78.50, 48.80],
   timothyEast.polyWorld[1],
@@ -868,7 +888,7 @@ export const SQUARE_BUILDINGS = {
     { ...sheetFront([635, 393], [631, 361], 32), h: 5.5, downpipe: 'right', isRender: true, hasAwning: false },
     { ...sheetFront([631, 361], [630, 343], 29), brickType: 'brickRed', h: 4.9, downpipe: 'right', isRender: false, hasAwning: false },
     { ...sheetFront([630, 343], [628, 320], 31), h: 5.0, downpipe: 'right', isRender: false, hasAwning: false },
-    { ...sheetFront([628, 320], [626, 298], 18), brickType: 'brickBrewery', h: 4.8, downpipe: 'right', isRender: false, hasAwning: false }
+    { ...sheetFront([628, 320], [626, 298], 18), brickType: 'brickBrewery', h: 4.8, downpipe: 'right', isRender: false, hasAwning: false, sign: 'tobacconist' }
   ],
   // Detached at the fork, its bay windows facing back down Duke Street.
   buckinghamArms: { ...sheetFront([586, 154], [628, 148], 57), h: 5.3 },
@@ -898,14 +918,15 @@ export const SQUARE_BUILDINGS = {
   // South side of Market Square, High Street West & Church Street South (exact modern OSM footprints & angles!)
   southAndChurchEnd: [
     // South Market Square — Princes Original Fish & Chips (OSM 199258315)
-    { x: -2.481, z: 27.156, rotY: 3.1017, w: 8.668, d: 8.023, h: 5.8, isRender: false, hasAwning: true, label: 'FishChips' },
+    { x: -2.481, z: 27.156, rotY: 3.1017, w: 8.668, d: 8.023, h: 5.45, isRender: false, hasAwning: true, label: 'FishChips' },
     // South Market Square — The Whiteleaf Cross (OSM 199258316 exact flush front trapezoid + rear L-wings!)
     {
       x: -12.793, z: 27.474, rotY: -3.0206, w: 13.281, d: 7.45, h: 6.1, isRender: true, hasAwning: false, label: 'Whiteleaf',
       polyWorld: [[-18.111, 30.768], [-6.975, 30.991], [-6.651, 22.975], [-19.835, 24.578]]
     },
     // South Market Square — Town Farm (OSM 199258318 front block + T-stem rear wing!)
-    { x: -25.003, z: 29.354, rotY: -2.8697, w: 12.521, d: 6.426, h: 5.6, isRender: false, hasAwning: false, label: 'TownFarm',
+    // The west wall is 0.9 m short of the OSM corner, where the 1897 sheet puts it.
+    { x: -24.567, z: 29.232, rotY: -2.8697, w: 11.616, d: 6.426, h: 5.6, isRender: false, hasAwning: false, label: 'TownFarm',
       doorX: -1.48, stepWidth: 1.68 },
     // Belmont House — 1 Market Square (OSM 186237871 exact chamfered trapezoid + rear bay!)
     {
@@ -916,10 +937,12 @@ export const SQUARE_BUILDINGS = {
     // Continuing High Street West stepped terrace (OSM 311833852 + 311833846 + 311833860 front range + deep rear wings!)
     { x: 16.904, z: 36.562, rotY: 2.3793, w: 18.811, d: 9.297, h: 5.85, isRender: true, hasAwning: true, label: '555',
       doorBays: [1, 4], bayX(i) { return -this.w / 2 + 1.85 + i * 3.15; } },
-    // Church Street South — 2.5-story weathered red-brick corner house & timber yard gates (OSM 202206947 east corner block!)
-    { x: -37.683, z: 34.146, rotY: -2.8016, w: 8.650, d: 9.186, h: 6.4, isRender: false, hasAwning: false, isChurchStBrickCorner: true, label: 'CE-S' },
-    // Church Street South — continuing west cottage range flush with CE-S (OSM 202206947 west front range!)
-    { x: -50.245, z: 36.718, rotY: -2.8016, w: 16.752, d: 5.657, h: 5.2, isRender: false, hasAwning: false, label: 'CE-S-West' }
+    // Church Street South — 2.5-story weathered red-brick corner house & timber yard gates (1897 sheet)
+    { ...sheetFront([525.5, 933.2], [488.9, 944.3], 35), h: 6.4, isRender: false, hasAwning: false, isChurchStBrickCorner: true, label: 'CE-S' },
+    // Church Street South — a cottage, the cross-hatched carriageway and the Star Inn, from the 1897 sheet.
+    // The sheet steps the front back about 0.7 m at the Star, but photographs show one straight wall.
+    { ...sheetFront([488.9, 944.3], [425.3, 966.9], 25), h: 5.2, isRender: false, hasAwning: false, label: 'CE-S-West',
+      passage: [-2.35, 0.25] } // jambs, from the middle of the front
   ]
 };
 
@@ -972,6 +995,16 @@ SQUARE_BUILDINGS.westBakery = streetRange(shopsEnd, keysLeft, 8.2);
 SQUARE_BUILDINGS.crossKeys = streetRange(keysLeft, keysRight, 8.4);
 SQUARE_BUILDINGS.crossKeys.passage = [11.42, 14.02]; // from the left party wall
 
+// The two front corners of a building, on its left and right as seen from the street.
+function frontCorners({ x, z, rotY, w, d }) {
+  const c = Math.cos(rotY), s = Math.sin(rotY);
+  return [-w / 2, w / 2].map(lx => [x + lx * c + d / 2 * s, z - lx * s + d / 2 * c]);
+}
+const southFront = label =>
+  frontCorners(SQUARE_BUILDINGS.southAndChurchEnd.find(b => b.label === label));
+// Town Farm's west corner and Cromwell House's east corner, either side of the cart entrance
+export const TOWN_FARM_ENTRANCE = [southFront('TownFarm')[1], southFront('CE-S')[0]];
+
 // Helper: generate a raised stone flagstone pavement flush along the front (+Z) face of any building!
 function makeFrontPavement(b, depth = 2.0, frontOffset = 0.0, extraW = 0.8) {
   const nx = Math.sin(b.rotY);
@@ -1008,51 +1041,98 @@ export const SIDEWALKS = [
   )
 ];
 
-// At Vine House the kerb sweeps diagonally across the end of the building.
-// Pair points on the back of the pavement with the estimated kerb line,
-// in metres rightwards from the centre of the gable and out towards the square.
-// A constant offset of the inside corner would pinch the gutter shut here.
+// Towards Vine House the 1897 sheet takes the kerb almost straight past the bend,
+// leaving a broad triangle of paving in the corner between the two buildings.
+// Pair points on the building side with points on that kerb line. A constant
+// offset from the walls would follow them into the corner instead.
 function vineHousePavement() {
   const [a, b] = vineOutline.slice(3, 5);
   const span = Math.hypot(b[0] - a[0], b[1] - a[1]);
   const dx = (b[0] - a[0]) / span, dz = (b[1] - a[1]) / span;
+  // Metres rightwards from the centre of the gable and out towards the square.
   const point = (u, v) => [
     a[0] + dx * (u + span / 2) - dz * v,
     a[1] + dz * (u + span / 2) + dx * v
   ];
-  const rows = [];
-  // Each cubic traces both edges so the paving, dressed kerb, gutter and
-  // adjoining cambered road share the same curve.
-  function sweep(p, q, r, s, n) {
-    for (let i = rows.length ? 1 : 0; i <= n; i++) {
-      const t = i / n, u = 1 - t;
-      const [x, y, kx, ky] = p.map((v, j) =>
-        u ** 3 * v + 3 * u * t * (u * q[j] + t * r[j]) + t ** 3 * s[j]);
-      rows.push([point(x, y), point(kx, ky)]);
-    }
+  const mix = (p, q, t) => p.map((v, i) => v + (q[i] - v) * t);
+
+  // The dashed line on the sheet, from the Star to the far end of the gabled
+  // house. Cutting the corners twice rounds off the turns between dashes.
+  let kerb = sheetOutline(
+    [512.4, 926.6], [499.5, 929.5], [488.8, 932.1], [478.1, 934.5], [467.4, 936.9],
+    [456.6, 939.1], [447.4, 940.1], [438.1, 937.2], [429.5, 934.5], [422.4, 931.8],
+    [411.6, 932.5], [401, 933.6], [389.5, 934.9], [378.1, 936.2], [367.4, 937.4],
+    [355.9, 938.4], [345.2, 939.5], [335, 940.6]
+  );
+  for (let pass = 0; pass < 2; pass++) {
+    kerb = kerb.slice(1).flatMap((q, i) => [mix(kerb[i], q, 0.25), mix(kerb[i], q, 0.75)]);
   }
-  const approach = [-1.87, 5.62, -0.17, 5.23];
-  const turn = [-2.51, 2.84, -0.36, 4.05];
-  const door = [-0.66, 0, 0.52, 3.22];
-  const corner = [1.81, 0, 3.07, 1.71];
-  // Tuck inner edge under Vine House's jettied ground-floor wall (recessed 0.23 m from vineOutline[4] -> [5])
-  // all the way to the party wall (-9.316 m) so there is zero gap between wall and pavement, then step out
-  // cleanly to meet the flush neighbouring rendered gable house while keeping the street kerb straight!
-  const insetU = span / 2 - 0.27;
-  const side = [insetU, -1.35, span / 2 + 1.15, -1.35];
-  sweep(approach, [-2.08, 4.70, -0.27, 4.79], [-2.30, 3.76, -0.43, 4.32], turn, 6);
-  sweep(turn, [-2.90, 1.17, -0.27, 3.70], [-2.18, 0, 0.05, 3.41], door, 10);
-  sweep(door, [0.16, 0, 1.46, 2.84], [0.99, 0, 2.39, 2.33], corner, 9);
-  sweep(corner, [2.46, 0, 3.91, 0.94], [insetU, -0.60, 4.31, -0.05], side, 11);
-  rows.push([point(insetU, -9.28), point(span / 2 + 1.15, -9.28)]);
-  rows.push([point(span / 2 - 0.03, -9.36), point(span / 2 + 1.15, -9.36)]);
-  return new Map(rows);
+  const lengths = [0];
+  for (let i = 1; i < kerb.length; i++) {
+    lengths.push(lengths[i - 1] + Math.hypot(kerb[i][0] - kerb[i - 1][0], kerb[i][1] - kerb[i - 1][1]));
+  }
+  const kerbAt = s => {
+    const i = Math.min(kerb.length - 1, Math.max(1, lengths.findIndex(d => d >= s)));
+    return mix(kerb[i - 1], kerb[i], (s - lengths[i - 1]) / (lengths[i] - lengths[i - 1]));
+  };
+  // Distance along the kerb to the point nearest p.
+  const opposite = p => {
+    let best = Infinity, s = 0;
+    for (let i = 1; i < kerb.length; i++) {
+      const [x, z] = kerb[i - 1], ex = kerb[i][0] - x, ez = kerb[i][1] - z;
+      const t = Math.max(0, Math.min(1, ((p[0] - x) * ex + (p[1] - z) * ez) / (ex * ex + ez * ez)));
+      const d = Math.hypot(p[0] - x - ex * t, p[1] - z - ez * t);
+      if (d < best) { best = d; s = lengths[i - 1] + (lengths[i] - lengths[i - 1]) * t; }
+    }
+    return s;
+  };
+
+  // Follow the brick cottages to their end wall, then Vine House's gable. Tuck the
+  // edge under the jettied ground-floor wall (recessed 0.23 m) as far as the party
+  // wall, then step out to meet the flush front of the rendered gable house.
+  const cottages = SQUARE_BUILDINGS.southAndChurchEnd.find(site => site.label === 'CE-S-West');
+  const c = Math.cos(cottages.rotY), s = Math.sin(cottages.rotY);
+  const front = x => [
+    cottages.x + c * x + s * cottages.d / 2,
+    cottages.z - s * x + c * cottages.d / 2
+  ];
+  const half = cottages.w / 2, corner = span / 2, insetU = corner - 0.27;
+  const { churchEndGable } = SQUARE_BUILDINGS;
+  const party = churchEndGable.w - churchEndGable.gableW; // along the front from the street corner
+  // The deep corner has no single nearest point on the kerb, so its share of the
+  // kerb is spread evenly between the anchors on either side.
+  const anchors = [
+    [front(0.8 - half)], [front(0.1 * half)], [front(0.45 * half)],
+    [front(half), point(-corner, 0), point(corner - 1.34, 0)],
+    [point(corner - 0.74, -0.13), point(corner - 0.37, -0.60), point(insetU, -1.35)],
+    [point(insetU, 0.04 - party)], [point(corner - 0.03, -party - 0.04)], [vineOutline[5]]
+  ];
+  let [from] = anchors[0], start = opposite(from);
+  const rows = new Map([[from, kerbAt(start)]]);
+  for (const section of anchors.slice(1)) {
+    const path = [from, ...section];
+    const steps = path.slice(1).map((p, i) => Math.hypot(p[0] - path[i][0], p[1] - path[i][1]));
+    const total = steps.reduce((sum, d) => sum + d, 0);
+    const end = Math.max(start, opposite(section.at(-1)));
+    let done = 0;
+    steps.forEach((d, i) => {
+      const n = Math.ceil(d / 0.4);
+      for (let k = 1; k <= n; k++) {
+        const back = k === n ? path[i + 1] : mix(path[i], path[i + 1], k / n);
+        rows.set(back, kerbAt(start + (end - start) * (done + d * k / n) / total));
+      }
+      done += d;
+    });
+    from = section.at(-1);
+    start = end;
+  }
+  return rows;
 }
 const vinePaving = vineHousePavement();
 
 export const CHURCH_STREET_SOUTH = [
-  [-112, 32.4], [-91.5, 31.4], churchEndTudor.polyWorld[3], forecourtCorner,
-  EASTS_YARD[0], EASTS_YARD[1]
+  [-112, 32.4], [-91.5, 31.4], churchEndTudor.polyWorld[3],
+  forecourtEdge, forecourtEnd
 ];
 
 function toMapPair([x, z]) {
@@ -1140,61 +1220,6 @@ export function clearDukeStreet(x, z) {
   return [x, z];
 }
 
-export const ROAD_POLYGONS_PX = {
-  // Continuous road network: Market Square + Duke Street + High Street + Church End
-  mainRoads: [
-    // Duke Street West building line heading South from the Longwick Road fork
-    ...sheetOutline([628, 320], [632, 361], [638, 418]).map(toMapPair),
-    [453, 87],
-    [469, 164],
-    [401, 228],
-    [360, 265],
-    [386, 285],
-    [343, 327],
-    ...CHURCH_STREET_EDGE.map(toMapPair),
-    // Church Street South curb heading East -> past Tudor Cottage, Timothy East, Vine House & CE-S-West -> South Market Square
-    ...CHURCH_STREET_SOUTH.map(toMapPair),
-    ...Array.from(vinePaving.values(), toMapPair).reverse(),
-    [246, 397],
-    [320, 372],
-    [370, 358],
-    [457, 355],
-    [502, 368],
-    ...HIGH_ST_WEST_PROFILE.map(([r, ac, w]) => toMapPair(highStreetPoint(r, ac - w))),
-    // Across High Street to curved East curb heading North -> Lion Arch -> Duke Street East building line -> Longwick Road fork
-    ...HIGH_ST_EAST_PROFILE.slice().reverse().map(([r, ac, w]) => toMapPair(highStreetPoint(r, ac + w))),
-    [612, 354],
-    [564, 282],
-    [527, 220],
-    [514, 192],
-    [496, 141],
-    [483, 44],
-    ...sheetOutline([684, 438], [679, 389], [672, 321]).map(toMapPair),
-    ...DUKE_STREET_JUNCTION.map(toMapPair)
-  ],
-  // Back Lane — exact 1897 OS 25-inch shape ("B – A – C – K"), curving cleanly eastward past C through K!
-  backLane: [
-    ...sheetOutline([719, 199], [760, 245], [793, 293], [832, 362], [856, 402]),
-    [53.5, -75.0],
-    [63.5, -59.5],
-    [69.5, -49.5],
-    [75.0, -41.5],
-    [79.0, -35.5],
-    [88.5, -26.5],
-    [98.0, -19.0],
-    [111.0, -8.5],
-    [114.8, -13.2],
-    [102.0, -23.5],
-    [92.5, -31.2],
-    [83.8, -39.5],
-    [79.2, -46.8],
-    [75.2, -53.2],
-    [68.5, -63.0],
-    [58.8, -77.5],
-    ...sheetOutline([882, 398], [838, 325], [803, 264], [766, 212], [727, 164])
-  ].map(toMapPair)
-};
-
 // Continuous smoothly curved street-side pavement ribbons joining adjacent building frontages cleanly around corners!
 // Each ribbon runs along the building-side back edge with the street/curb on the right-hand outward normal (+width).
 // Project the carriage openings onto the High Street kerb in each
@@ -1202,6 +1227,25 @@ export const ROAD_POLYGONS_PX = {
 const watson = SQUARE_BUILDINGS.highStEast[0];
 const hotel = SQUARE_BUILDINGS.crossKeys;
 const [gateL, gateR] = hotel.passage;
+
+// The west pavement of Duke Street carries on beside the pub's garden and swings
+// across to its far corner. The kerb is dropped for carts from just before that
+// bend. The 1897 sheet shows no kerb north of the last house, so this line is assumed.
+const [gardenSouth, gardenBend, gardenNorth, nookWest, pubWest, pubEast] =
+  sheetOutline([624, 285], [612, 222], [601, 170], [591, 171], [586, 154], [628, 148]);
+const beyondGarden = distance => {
+  const dx = gardenNorth[0] - gardenBend[0], dz = gardenNorth[1] - gardenBend[1];
+  const k = distance / Math.hypot(dx, dz);
+  return [gardenNorth[0] + dx * k, gardenNorth[1] + dz * k];
+};
+const forecourtBend = beyondGarden(0.6);
+// Paving between that pavement and the pub's front wall, level with its back edge.
+export const BUCKINGHAM_ARMS_FORECOURT = {
+  lift: 0.07,
+  walls: [gardenNorth, nookWest, pubWest, pubEast],
+  bend: forecourtBend
+};
+
 export const PAVEMENT_RIBBONS = [
   {
     name: 'NW_MarketSq_to_DukeStW',
@@ -1225,16 +1269,21 @@ export const PAVEMENT_RIBBONS = [
   {
     name: 'DukeStW_North_of_Entrance',
     width: 1.85,
+    // Broad enough beyond the houses for the guide post to stand behind the kerb.
+    widths: [1.85, 1.85, 1.85, 1.85, 1.85, 1.85, 1.85, 2.2, 2.7, 2.8, 3.2],
     // Wider raised pavement beginning with a curved corner return immediately past the yard entrance on the left
     pts: [
       [0.84, -49.04],   // Duke Street West #2 south corner (curved return north of yard entrance)
       [-2.23, -59.78],  // Duke Street West #2 / #3 seam
       [-4.65, -68.22],  // Duke Street West #3 / #4 seam
       [-7.75, -79.67],  // The Crown's south corner
-      ...sheetOutline([638, 418], [631, 361], [626, 298])
+      ...sheetOutline([638, 418], [631, 361], [626, 298]),
+      gardenSouth, gardenBend, forecourtBend, pubEast
     ],
-    radii: [2.0, 2.0, 2.0, 2.0, 2.0],
-    startReturn: 1.65
+    radii: [2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 2.0, 5.0],
+    startReturn: 1.65,
+    endReturn: 1.8,
+    droppedFrom: beyondGarden(-4.6) // and on to the end
   },
   {
     name: 'DukeStE_to_LionArchNorth',
@@ -1288,7 +1337,7 @@ export const PAVEMENT_RIBBONS = [
       [2.01, 23.32],    // Broad sweeping curve from High St West 544 into South Market Square!
       [-6.65, 22.98],   // Fish & Chips / Whiteleaf seam
       [-19.84, 24.58],  // Whiteleaf / Town Farm seam
-      [-31.90, 27.94]   // Town Farm west corner (left gatepost of Town Farm cart entrance)
+      TOWN_FARM_ENTRANCE[0] // Town Farm west corner (left gatepost of Town Farm cart entrance)
     ],
     radii: [24, 22, 18, 14, 8.0, 8.0, 8.0, 8.0],
     endReturn: 0.85,
@@ -1298,19 +1347,93 @@ export const PAVEMENT_RIBBONS = [
     name: 'ChurchStS_Cottages_to_VineHouse',
     width: 1.90,
     kerbs: vinePaving,
-    widths: [2.05, 2.00, ...Array.from(vinePaving, ([p, k]) => Math.hypot(k[0] - p[0], k[1] - p[1])), 1.10],
+    widths: [2.05, 2.55, ...Array.from(vinePaving, ([p, k]) => Math.hypot(k[0] - p[0], k[1] - p[1]))],
     pts: [
-      [-35.01, 28.26],  // CE-S east corner (right gatepost of Town Farm cart entrance)
-      [-43.29, 31.26],  // CE-S / CE-S-West seam
-      ...vinePaving.keys(),
-      vineOutline[5]    // Vine House NW corner (pavement ends cleanly before Timothy East!)
+      TOWN_FARM_ENTRANCE[1], // CE-S east corner (right gatepost of Town Farm cart entrance)
+      southFront('CE-S')[1], // CE-S / CE-S-West seam
+      ...vinePaving.keys() // Ends at the gabled house's far corner, before Timothy East
     ],
     radii: [4.0],
     startReturn: 0.85,
-    skipStartGutter: true,
-    insideCornerFills: [{ pt: vineOutline[3], radius: 3.15 }]
+    skipStartGutter: true
   }
 ];
+
+// Kerb line of a pavement ribbon, one point for each point along its walls.
+export function ribbonKerb({ pts, kerbs, widths, width = 1.5 }) {
+  return pts.map((p, i) => {
+    if (kerbs?.has(p)) return kerbs.get(p);
+    const a = pts[Math.max(0, i - 1)], b = pts[Math.min(pts.length - 1, i + 1)];
+    const dx = b[0] - a[0], dz = b[1] - a[1];
+    const k = (widths?.[i] ?? width) / (Math.hypot(dx, dz) || 1);
+    return [p[0] - dz * k, p[1] + dx * k];
+  });
+}
+const kerbBack = name => ribbonKerb(PAVEMENT_RIBBONS.find(r => r.name === name)).reverse();
+// Front (+Z) edge of a building from right to left, moved out by a front garden.
+const frontEdge = ({ x, z, rotY, w, d }, offset = 0) => [w / 2, -w / 2].map(u => {
+  const c = Math.cos(rotY), s = Math.sin(rotY), v = d / 2 + offset;
+  return [x + u * c + v * s, z - u * s + v * c];
+});
+
+export const ROAD_POLYGONS_PX = {
+  // Market Square, Duke Street, High Street and Church End as one outline. It stops
+  // at the kerbs, or at the frontages where there is no raised pavement, and runs
+  // up to the walls at the cart entrances and the Lion Arch.
+  mainRoads: [
+    ...kerbBack('DukeStW_North_of_Entrance'),
+    [-4.5, -47.5], [-2.8, -44.1], // yard entrance on the west side of Duke Street
+    ...kerbBack('NW_MarketSq_to_DukeStW'),
+    [-11.80, -7.20],
+    ...frontEdge(SQUARE_BUILDINGS.tudor),
+    // Round the Old Vicarage's end wall, then along its railed front garden.
+    frontEdge(SQUARE_BUILDINGS.ivy, -SQUARE_BUILDINGS.ivy.d)[0],
+    ...frontEdge(SQUARE_BUILDINGS.ivy, 2.22),
+    ...frontEdge(SQUARE_BUILDINGS.radhuniGable),
+    ...frontEdge(SQUARE_BUILDINGS.radhuniCott),
+    ...CHURCH_STREET_EDGE,
+    ...CHURCH_STREET_SOUTH,
+    ...kerbBack('ChurchStS_Cottages_to_VineHouse'),
+    [-35.01, 28.26], [-31.90, 27.94], // Town Farm cart entrance
+    ...kerbBack('HighStW_to_SouthSquare_to_TownFarm'),
+    ...kerbBack('LionArchSouth_to_HighStE'),
+    [17.89, -2.15], [15.37, -8.29], // Lion Arch
+    ...kerbBack('DukeStE_to_LionArchNorth'),
+    ...DUKE_STREET_JUNCTION
+  ].map(toMapPair),
+  // Back Lane — exact 1897 OS 25-inch shape ("B – A – C – K"), curving cleanly eastward past C through K!
+  backLane: [
+    ...sheetOutline([719, 199], [760, 245], [793, 293], [832, 362], [856, 402]),
+    [53.5, -75.0],
+    [63.5, -59.5],
+    [69.5, -49.5],
+    [75.0, -41.5],
+    [79.0, -35.5],
+    [88.5, -26.5],
+    [98.0, -19.0],
+    [111.0, -8.5],
+    [114.8, -13.2],
+    [102.0, -23.5],
+    [92.5, -31.2],
+    [83.8, -39.5],
+    [79.2, -46.8],
+    [75.2, -53.2],
+    [68.5, -63.0],
+    [58.8, -77.5],
+    ...sheetOutline([882, 398], [838, 325], [803, 264], [766, 212], [727, 164])
+  ].map(toMapPair)
+};
+
+// Whether a point stands on the Back Lane carriageway.
+export function onBackLane(x, z) {
+  const { px, py } = worldToMapPx(x, z), pts = ROAD_POLYGONS_PX.backLane;
+  let inside = false;
+  pts.forEach(([ax, ay], i) => {
+    const [bx, by] = pts[(i + 1) % pts.length];
+    if ((ay > py) !== (by > py) && px < ax + (bx - ax) * (py - ay) / (by - ay)) inside = !inside;
+  });
+  return inside;
+}
 
 // Green garden / paddock plots shown on the 1910s OS map (507, 508, 451 B.M. 358.2, High St 439/436/434)
 export const GARDEN_POLYGONS_PX = [

@@ -289,7 +289,9 @@
       OSM_MARKET_REAR_POLYS,
       CHURCH_END_ALLEY,
       ROAD_POLYGONS_PX,
+      ribbonKerb,
       PAVEMENT_RIBBONS,
+      BUCKINGHAM_ARMS_FORECOURT,
       breweryLocalToWorld,
       stablesLocalToWorld,
       mapToWorld
@@ -434,7 +436,7 @@
         { name: 'Corner Cottage', category: 'town', pts: churchEndTudor.polyWorld }
       );
       secondary.push({ name: 'Church End Cobbled Alleyway', category: 'town', pts: CHURCH_END_ALLEY });
-      const porchPts = [[3.77, 0], [5.27, 0], [5.27, 0.92], [3.77, 0.92]].map(([x, z]) =>
+      const porchPts = [[2.97, 0], [4.47, 0], [4.47, 0.92], [2.97, 0.92]].map(([x, z]) =>
         localToWorld(churchEndTudor.x, churchEndTudor.z, churchEndTudor.rotY,
           x - churchEndTudor.w / 2, z + churchEndTudor.d / 2));
       secondary.push({ name: 'Corner Cottage Entrance Porch', category: 'town', pts: porchPts });
@@ -498,12 +500,12 @@
       };
       for (const s of SQUARE_BUILDINGS.southAndChurchEnd) {
         if (s.label === 'CE-S-West') {
-          // One range in the model: The Star is west of the carriageway (its west jamb is at local x = 2.05).
+          // One range in the model: The Star is west of the carriageway (s.passage holds its jambs).
           // The Star comes first so its label wins when the two are close together.
           const part = (x0, x1) => [[x0, -s.d / 2], [x1, -s.d / 2], [x1, s.d / 2], [x0, s.d / 2]]
             .map(([lx, lz]) => localToWorld(s.x, s.z, s.rotY, lx, lz));
-          town.push({ name: 'The Star Inn', category: 'town', pts: part(2.05, s.w / 2) },
-            { name: 'South Cottages & Carriageway', category: 'town', pts: part(-s.w / 2, 2.05) });
+          town.push({ name: 'The Star Inn', category: 'town', pts: part(s.passage[1], s.w / 2) },
+            { name: 'South Cottages & Carriageway', category: 'town', pts: part(-s.w / 2, s.passage[1]) });
           continue;
         }
         town.push({
@@ -888,14 +890,7 @@
         for (const rib of PAVEMENT_RIBBONS) {
           const pts = rib.pts;
           if (!pts || pts.length < 2) continue;
-          const curb = pts.map((p, i) => {
-            if (rib.kerbs?.has(p)) return rib.kerbs.get(p);
-            const p0 = pts[Math.max(0, i - 1)], p1 = pts[Math.min(pts.length - 1, i + 1)];
-            const tx = p1[0] - p0[0], tz = p1[1] - p0[1];
-            const l = Math.hypot(tx, tz) || 1;
-            const wHere = (rib.widths && rib.widths[i] != null) ? rib.widths[i] : (rib.width || 1.5);
-            return [p[0] + (-tz / l) * wHere, p[1] + (tx / l) * wHere];
-          });
+          const curb = ribbonKerb(rib);
           ctx.fillStyle = ui.diffMode ? 'rgba(245, 158, 11, 0.25)' : 'rgba(180, 83, 9, 0.28)';
           ctx.strokeStyle = 'rgba(180, 83, 9, 0.72)';
           ctx.lineWidth = Math.max(1.2, 0.18 * view.scale);
@@ -903,6 +898,10 @@
           ctx.fill();
           ctx.stroke();
         }
+        // Paving between the dropped kerb and the front of the Buckingham Arms
+        ctx.fillStyle = ui.diffMode ? 'rgba(245, 158, 11, 0.25)' : 'rgba(180, 83, 9, 0.28)';
+        tracePoly(ctx, [...BUCKINGHAM_ARMS_FORECOURT.walls, BUCKINGHAM_ARMS_FORECOURT.bend]);
+        ctx.fill();
         ctx.restore();
       }
 
