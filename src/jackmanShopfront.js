@@ -127,6 +127,12 @@ export class Pieces {
     return this.add(geometry);
   }
 
+  // Draw everything made so far in towards the wall, keeping its height and width.
+  setBack(from, wall, scale) {
+    const matrix = new THREE.Matrix4().makeScale(1, 1, scale).setPosition(0, 0, wall - from * scale);
+    for (const part of this.parts) part.applyMatrix4(matrix);
+  }
+
   mesh(material, repeat) {
     const geometry = mergeGeometries(this.parts);
     const { position, normal } = geometry.attributes;
@@ -219,10 +225,12 @@ function addCowHead(glaze, relief, x, y, z) {
     }
   }
   const pose = new THREE.Matrix4().compose(
-    new THREE.Vector3(x, y, z),
+    new THREE.Vector3(),
     new THREE.Quaternion().setFromEuler(new THREE.Euler(-.50, .20, 0, 'YXZ')),
     new THREE.Vector3().setScalar(1.08)
   );
+  // Shallow enough to suit the front, but still the boldest part of it.
+  pose.premultiply(new THREE.Matrix4().makeScale(1, 1, .62)).setPosition(x, y, z);
   for (const part of head.parts) relief.add(part.applyMatrix4(pose));
   for (const part of dark.parts) glaze.add(part.applyMatrix4(pose));
 }
@@ -246,8 +254,8 @@ function addWreath(relief, x, y, z) {
 
 // Fluted S-shaped console below each block, with a leaf at its head.
 function addConsole(glaze, relief, x, bottom, top, width) {
-  const across = 36, down = 24, back = .58;
-  const curve = new THREE.CatmullRomCurve3([[.950, 0], [.975, .16], [.950, .36], [.872, .60], [.815, .80], [.822, 1]]
+  const across = 36, down = 24, back = .30;
+  const curve = new THREE.CatmullRomCurve3([[.950, 0], [.975, .16], [.925, .36], [.730, .60], [.510, .82], [.430, 1]]
     .map(([z, t]) => new THREE.Vector3(z, t, 0)));
   const vertices = [], faces = [];
   for (let i = 0; i <= down; i++) {
@@ -335,12 +343,63 @@ function addPediment(glaze, relief, base) {
     relief.leaf(Math.cos(a) * (.172 + out), spring + .100 + Math.sin(a) * (.135 + out),
       .750 - .045 * Math.abs(Math.cos(a)), .034, .019, a + Math.PI / 2 + (i % 2 ? .4 : -.4), .018);
   }
-  addCowHead(glaze, relief, 0, spring + .385, .745);
+}
+
+// Tiled pilaster, from Richard's photograph of the shop's side: olive margins round a
+// sunk sage-green panel in an ivory moulding, over a half-round and a dark plinth.
+// Richard notes that it is virtually flush with the walls on either side.
+// The photograph ends below the console, so the top of the panel repeats the foot.
+function addPilaster({ glaze, ivory, sage }, x, foot, top, console, width) {
+  const back = -.02, front = .115, shaft = width - .02, half = shaft / 2;
+  const plinth = foot + .43, panelBottom = plinth + .155, panelTop = console - .095;
+  const opening = half - .057, field = opening - .032;
+  const slab = (y0, y1, x0, x1, face) => glaze.box(x + (x0 + x1) / 2, (y0 + y1) / 2, (back + face) / 2, x1 - x0, y1 - y0, face - back);
+  slab(foot, top, -half, half, front - .025);
+  slab(foot, top, -half, -opening, front);
+  slab(foot, top, opening, half, front);
+  slab(foot, panelBottom, -opening, opening, front);
+  slab(panelTop, top, -opening, opening, front);
+  slab(foot, plinth, -width / 2, width / 2, front + .008);
+  // Half-round on the front and both returns.
+  const roll = new THREE.CapsuleGeometry(.024, width - .012, 5, 12);
+  roll.rotateZ(Math.PI / 2);
+  glaze.add(roll, x, plinth + .022, front - .002);
+  for (const side of [-1, 1]) {
+    const end = new THREE.CylinderGeometry(.024, .024, front - back, 12);
+    end.rotateX(Math.PI / 2);
+    glaze.add(end, x + side * (width / 2 - .006), plinth + .022, (front + back) / 2);
+  }
+
+  const height = panelTop - panelBottom, middle = (panelTop + panelBottom) / 2;
+  sage.box(x, middle, front - .022, field * 2, height, .012);
+  // Bold outer roll, a flat, then a fine inner bead.
+  const bead = (radius, inset, z) => {
+    const across = 2 * (opening - inset), up = height - 2 * inset;
+    for (const side of [-1, 1]) {
+      ivory.add(new THREE.CylinderGeometry(radius, radius, up, 10), x + side * across / 2, middle, z);
+      const rail = new THREE.CylinderGeometry(radius, radius, across, 10);
+      rail.rotateZ(Math.PI / 2);
+      ivory.add(rail, x, middle + side * up / 2, z);
+    }
+  };
+  for (const side of [-1, 1]) {
+    ivory.box(x + side * (opening + field) / 2, middle, front - .019, opening - field, height, .016);
+    ivory.box(x, middle + side * (height - opening + field) / 2, front - .019, opening * 2, opening - field, .016);
+  }
+  bead(.0100, .0110, front - .010);
+  bead(.0045, .0280, front - .011);
+
+  // Pale joints between the courses, following the face of each part.
+  for (let y = plinth + .235; y < console - .03; y += .235) {
+    for (const side of [-1, 1]) ivory.box(x + side * (opening + half) / 2, y, front, half - opening, .0025, .0012);
+    if (y > panelBottom + .04 && y < panelTop - .04) glaze.box(x, y, front - .016, field * 2, .0022, .0012);
+  }
+  ivory.box(x, plinth + .047, front, shaft, .003, .0012);
 }
 
 // Origin at the centre of the shop, on the wall face. `width` is measured over the pilasters.
 export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
-  const glaze = new Pieces(), relief = new Pieces();
+  const glaze = new Pieces(), relief = new Pieces(), ivory = new Pieces(), sage = new Pieces();
   const inner = width - 2 * pilasterW, back = .30;
   const cornice = .180, block = fasciaTop + .330;
 
@@ -355,12 +414,6 @@ export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
 
   for (const side of [-1, 1]) {
     const x = side * (width - pilasterW) / 2;
-    glaze.box(x, (foot + fasciaTop) / 2, (.70 + .085) / 2, pilasterW - .02, fasciaTop - foot, .615);
-    glaze.box(x, foot + .19, .405, pilasterW, .38, .64);
-    // The older view shows a turned post at each side; it stands beneath the console.
-    const turned = [[0, 0], [.095, 0], [.095, .17], [.110, .20], [.110, .24], [.080, .27], [.066, .35],
-      [.061, 1.90], [.080, 1.95], [.079, 2.00], [.100, 2.04], [.100, 2.11], [0, 2.11]];
-    glaze.add(new THREE.LatheGeometry(turned.map(([r, y]) => new THREE.Vector2(r, y)), 14), x, foot, .755);
     addConsole(glaze, relief, x, fasciaTop - .62, fasciaTop - .01, pilasterW - .02);
     // Wreathed block, moulded cap and the round-topped head above it.
     glaze.box(x, fasciaTop + .165, (.945 + back) / 2, pilasterW, .350, .945 - back);
@@ -373,9 +426,17 @@ export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
   }
   addPediment(glaze, relief, fasciaTop + cornice);
 
+  // The profiles above stand twice as far from the wall as the front really does.
+  const wall = .09, depth = .5;
+  for (const pieces of [glaze, relief]) pieces.setBack(back, wall, depth);
+  for (const side of [-1, 1]) {
+    addPilaster({ glaze, ivory, sage }, side * (width - pilasterW) / 2, foot, fasciaTop, fasciaTop - .62, pilasterW);
+  }
+  addCowHead(glaze, relief, 0, fasciaTop + cornice + .480, .345);
+
   const glazed = new THREE.MeshStandardMaterial({
     name: 'Bottle-green glazed ware', roughness: .27, metalness: 0,
-    map: glazeTexture('#2a351a', ['#10180d', '#485728', '#18241a', '#565a2a'], ['#6a7446', '#0c130c'], 30)
+    map: glazeTexture('#373e19', ['#191e0c', '#555e27', '#242c15', '#626229'], ['#6f7140', '#0f120a'], 26)
   });
   // The glaze runs thin over the carving, which shows olive and buff.
   const carved = new THREE.MeshStandardMaterial({
@@ -384,6 +445,12 @@ export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
   });
   const surround = new THREE.Group();
   surround.name = 'Jackman glazed surround';
-  surround.add(glaze.mesh(glazed, .8), relief.mesh(carved, .4));
+  const cream = new THREE.MeshStandardMaterial({
+    name: 'Ivory glazed moulding', roughness: .26, map: glazeTexture('#d2caa4', ['#bdb58c', '#dfd8b8', '#c4be98'], ['#8d8763'], 6)
+  });
+  const pale = new THREE.MeshStandardMaterial({
+    name: 'Sage glazed panel', roughness: .22, map: glazeTexture('#9ba384', ['#8f9776', '#a8af93', '#a0a383'], ['#878f72'], 5)
+  });
+  surround.add(glaze.mesh(glazed, .8), relief.mesh(carved, .4), ivory.mesh(cream, .4), sage.mesh(pale, .5));
   return surround;
 }

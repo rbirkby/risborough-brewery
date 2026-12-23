@@ -9647,6 +9647,50 @@ function addChurchEndTimothyEastPair(root, mats) {
   }
 }
 
+// Opening for Jackman's shop, measured from its centre, and the depth of the recess behind it.
+const JACKMAN_SHOP = { inset: 1.70, half: 1.29, top: 2.90, recess: .67 };
+
+// Part of a box, keeping the texture where it lay on the whole of it.
+function boxPart(size, from, to) {
+  const span = to.map((v,i)=>v-from[i]);
+  const geometry = new THREE.BoxGeometry(...span);
+  geometry.translate(...from.map((v,i)=>v+span[i]/2));
+  const {position,normal,uv} = geometry.attributes;
+  for (let i=0;i<position.count;i++) {
+    const [x,y,z] = [position.getX(i)/size[0],position.getY(i)/size[1],position.getZ(i)/size[2]];
+    const [nx,ny,nz] = [normal.getX(i),normal.getY(i),normal.getZ(i)];
+    if (Math.abs(nx)>.5) uv.setXY(i,.5-nx*z,.5+y);
+    else if (Math.abs(ny)>.5) uv.setXY(i,.5+x,.5-ny*z);
+    else uv.setXY(i,.5+nz*x,.5+y);
+  }
+  return geometry;
+}
+
+// The block behind the shop, hollowed out for its recessed entrance.
+function buildJackmanBody(w, h, d, material) {
+  const body = new THREE.Group();
+  const {inset,half,top,recess} = JACKMAN_SHOP;
+  const [l,r,y,z] = [w/2-inset-half,w/2-inset+half,h/2,d/2];
+  for (const [from,to] of [[[-w/2,-y,-z],[l,y,z]],[[r,-y,-z],[w/2,y,z]],
+    [[l,-y,-z],[r,top-y,z-recess]],[[l,top-y,-z],[r,y,z]]]) {
+    const part = new THREE.Mesh(boxPart([w,h,d],from,to),material);
+    part.userData.isSquareCollider = from[1] === -y;
+    body.add(part);
+  }
+  return body;
+}
+
+// The eaves stop at the parapet, which stands flush with the wall below.
+function trimJackmanEaves(roof, w) {
+  const slope = roof.children[0], {width:run,height:thick,depth:length} = slope.geometry.parameters;
+  const edge = w/2-JACKMAN_SHOP.inset-1.645, cut = .43/Math.cos(slope.rotation.z);
+  const size = [run,thick,length], t = thick/2, end = length/2;
+  const trimmed = slope.clone();
+  slope.geometry = boxPart(size,[-run/2,-t,-end],[run/2,t,edge]);
+  trimmed.geometry = boxPart(size,[-run/2+cut,-t,edge],[run/2,t,end]);
+  roof.add(trimmed);
+}
+
 // South end of the Duke Street row, next to Adcock's. The photograph
 // shows a narrow brick shop with splayed glazing behind two turned posts.
 function addJackmanFront(g, w, d, h, mats) {
@@ -9671,44 +9715,51 @@ function addJackmanFront(g, w, d, h, mats) {
   glass.opacity = .48;
   glass.emissiveIntensity = .08;
   const right = w/2, shopW = 3.14, cx = right-shopW/2-.13;
-  const brick = (x,y,z,bw,bh,bd) => place(createBrickBox(bw,bh,bd,mats,'brickWarm'),x,y,z);
-  brick(right/2,h/2,.03,right,h,.12);
-  // The two-light sash stands proud of the eaves in a shallow parapet.
-  brick(cx,4.41,.17,shopW+.15,2.50,.28);
-  box(mats.stone,cx,5.68,.22,shopW+.28,.09,.45);
-  box(iron,cx,5.75,.24,shopW+.38,.06,.51);
-  box(iron,right-.06,2.85,.34,.082,5.55,.09);
-  addIronGutter(front,mats,[-right,h-.02,.33],[cx-shopW/2,h-.02,.33]);
-  addIronGutter(front,mats,[cx-shopW/2,5.65,.48],[right,5.65,.48]);
+  // One face of brickwork over the whole of this half, with the shop let into it.
+  // Above the eaves it carries on as a shallow parapet round the two-light sash.
+  const [parapetL,parapetR,parapetTop] = [cx-shopW/2-.075,right-.055,5.64];
+  const face = new THREE.Shape([[0,0],[cx-JACKMAN_SHOP.half,0],[cx-JACKMAN_SHOP.half,JACKMAN_SHOP.top],
+    [cx+JACKMAN_SHOP.half,JACKMAN_SHOP.top],[cx+JACKMAN_SHOP.half,0],[right,0],[right,h],[parapetR,h],
+    [parapetR,parapetTop],[parapetL,parapetTop],[parapetL,h],[0,h]].map(([x,y])=>new THREE.Vector2(x,y)));
+  place(new THREE.Mesh(new THREE.ExtrudeGeometry(face,{depth:.12,bevelEnabled:false}),
+    mats.makeScaledBrick(mats.sets.brickWarm,1/2.2,1/1.9)),0,0,-.03);
+  const parapetW = parapetR-parapetL, parapetX = (parapetR+parapetL)/2;
+  place(createBrickBox(parapetW,.70,.27,mats,'brickWarm'),parapetX,parapetTop-.35,-.165);
+  box(mats.stone,parapetX,5.68,-.04,parapetW+.13,.09,.53);
+  box(iron,parapetX,5.75,-.02,parapetW+.23,.06,.57);
+  box(iron,right-.06,2.85,.12,.082,5.55,.09);
+  addIronGutter(front,mats,[-right,h-.02,.33],[parapetL,h-.02,.33]);
+  addIronGutter(front,mats,[parapetL,5.65,.26],[right,5.65,.26]);
   // Between the two halves of the block, as in Taunt's view of May 1905 (SWOP RHW40304).
   place(createDownpipe(h-.02,mats,.24),-.1,0,.09);
-  box(iron,right-.06,5.58,.405,.085,.085,.17);
+  box(iron,right-.06,5.58,.185,.085,.085,.17);
   // The sill sits just behind the crown of the shop's round pediment.
   const sashY = 4.545;
-  const curtain = box(mats.windowCurtainBacking,cx,sashY,.322,1.56,1.65,.018);
+  const curtain = box(mats.windowCurtainBacking,cx,sashY,.102,1.56,1.65,.018);
   curtain.userData.isWindowBacking = true;
-  box(glass,cx,sashY,.34,1.55,1.64,.009);
+  box(glass,cx,sashY,.12,1.55,1.64,.009);
   for (const side of [-1,1]) {
-    box(mats.whitePaint,cx+side*.77,sashY,.364,.065,1.70,.066);
-    box(mats.whitePaint,cx,sashY+side*.82,.364,1.58,.061,.066);
+    box(mats.whitePaint,cx+side*.77,sashY,.144,.065,1.70,.066);
+    box(mats.whitePaint,cx,sashY+side*.82,.144,1.58,.061,.066);
   }
-  box(mats.whitePaint,cx,sashY,.371,.088,1.64,.076);
-  box(mats.whitePaint,cx,sashY,.38,1.52,.042,.055);
-  box(mats.stone,cx,sashY-.885,.394,1.76,.094,.21);
+  box(mats.whitePaint,cx,sashY,.151,.088,1.64,.076);
+  box(mats.whitePaint,cx,sashY,.16,1.52,.042,.055);
+  box(mats.stone,cx,sashY-.885,.174,1.76,.094,.21);
   const narrowX = (cx-shopW/2)/2+.28;
   place(createWindow({w:.94,h:1.41,style:'sash',mats}),narrowX,4.01,.11);
   place(createDoor({w:1.0,h:2.14,doorMat:timber,hasStep:false,mats}),narrowX,.25,.11);
 
+  // The splayed windows and door stand in a recess behind the shallow surround.
   // Shallow threshold, with the window display on either side of the door.
   const pilasterW = .30, fasciaTop = 2.93;
-  box(shade,cx,1.49,.12,shopW,2.53,.05);
-  place(createStoneStep(shopW,.20,.79,mats),cx,.215,.47).userData.isSquareCollider = true;
-  place(createButcherDisplay(mats,{inner:.54,outer:shopW/2-pilasterW,innerZ:.25,outerZ:.78,floor:.315,head:2.59}),cx,0,0);
+  box(shade,cx,1.49,-.58,2*JACKMAN_SHOP.half,2.53,.05);
+  place(createStoneStep(shopW,.20,.90,mats),cx,.215,-.19).userData.isSquareCollider = true;
+  place(createButcherDisplay(mats,{inner:.54,outer:shopW/2-pilasterW,innerZ:.25,outerZ:.78,floor:.315,head:2.59}),cx,0,-.70);
   // The name follows the directories; "Family Butcher" is the usual wording of the period.
   const signW = shopW-2*pilasterW;
-  box(timber,cx,2.745,.573,signW,.37,.51);
-  place(createButcherSign(signW,.33),cx,2.755,.835);
-  box(enamel,cx,2.575,.59,signW,.045,.55);
+  box(timber,cx,2.745,-.1355,signW,.37,.969);
+  place(createButcherSign(signW,.33),cx,2.755,.3525);
+  box(enamel,cx,2.575,-.126,signW,.045,.987);
   place(createJackmanSurround({width:shopW,pilasterW,foot:.19,fasciaTop}),cx,0,0);
 }
 
@@ -9741,7 +9792,9 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
     }
   } else {
     let body;
-    if (isRender) {
+    if (jackman) {
+      body = buildJackmanBody(w, h, d, mats.creamRender);
+    } else if (isRender) {
       body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.creamRender);
       body.castShadow = true;
       body.receiveShadow = true;
@@ -9749,13 +9802,14 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
       body = createBrickBox(w, h, d, mats, brickType);
     }
     body.position.y = h / 2;
-    body.userData.isSquareCollider = true;
+    body.userData.isSquareCollider = !jackman;
     g.add(body);
 
     const roof = createGableRoof({
       width: d, length: w, pitchHeight: pitchH,
       mats, roofSet, gableBrickType: brickType
     });
+    if (jackman) trimJackmanEaves(roof, w);
     roof.rotation.y = Math.PI / 2;
     roof.position.y = h;
     g.add(roof);
