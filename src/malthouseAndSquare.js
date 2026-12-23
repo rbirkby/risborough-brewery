@@ -6205,6 +6205,23 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
   roof.position.set(0, h, 0);
   g.add(roof);
 
+  // The left gable is plain red brick (Richard, December 2026). One facing covers the wall,
+  // the gable and the footing, so the courses run through from the ground to the ridge.
+  {
+    const proud = 0.02, eaves = h + 2.65 * 0.26 / (d / 2 + 0.26) - 0.012;
+    const outline = [[-d / 2, -2], [d / 2, -2], [d / 2, eaves], [0, h + 2.63], [-d / 2, eaves]];
+    const geo = new THREE.ExtrudeGeometry(new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(z, y))),
+      { depth: proud, bevelEnabled: false });
+    geo.rotateY(-Math.PI / 2);
+    const { position, uv } = geo.attributes;
+    // Slightly finer than the usual wall scale, so the courses are as tall as those on the front.
+    for (let i = 0; i < position.count; i++) uv.setXY(i, position.getZ(i) / 2.0, position.getY(i) / 1.76);
+    const gable = new THREE.Mesh(geo, mats.makeScaledBrick(mats.sets.brickRed, 1, 1));
+    gable.name = 'Red brick gable';
+    gable.position.x = -w / 2;
+    g.add(gable);
+  }
+
   // Broad projecting white-painted boxed Georgian eaves soffit & dark half-round gutter running continuously across the full frontage!
   const eavesSoffit = new THREE.Mesh(new THREE.BoxGeometry(w + 0.16, 0.16, 0.56), mats.whitePaint);
   eavesSoffit.position.set(0, h - 0.04, frontZ + 0.14);
