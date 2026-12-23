@@ -195,8 +195,8 @@ export function createBrickBox(w, h, d, mats, brickType = 'brickRed') {
 // Run one set of courses over every Flemish bond face of a w by d house, so the brick
 // size and joints carry on from wall to gable, plinth, dormers and stack. A whole
 // number of stretcher and header pairs fits the front and the sides.
-export function layFlemishBond(house, w, d, mats) {
-  const sets = [mats.sets.brickFlemish, mats.sets.brickFlemishRed, mats.sets.brickFlemishMarket];
+export function layFlemishBond(house, w, d, mats,
+  sets = [mats.sets.brickFlemish, mats.sets.brickFlemishRed, mats.sets.brickFlemishMarket]) {
   const { units, width } = FLEMISH_BOND;
   const repeats = length => Math.round(length * units / width) / units;
   const [acrossX, acrossZ] = [repeats(w) / w, repeats(d) / d];
@@ -628,7 +628,9 @@ export function createWindow({
   hasSill = true,
   sillMat = null,
   lift = 0, // raise the lower sash by this many metres
-  bars = null, // glazing bars as [x, y, width, height] from the middle, instead of the painted ones
+  drop = 0, // lower the upper sash by this many metres
+  bars = null, // glazing bars as [x, y, width, height] from the middle, instead of the painted ones.
+    // An open window repeats them on each sash, from the middle of the sash
   blinds = null // pale blinds or nets, placed the same way
 }) {
   const g = new THREE.Group();
@@ -699,14 +701,15 @@ export function createWindow({
     }
   } else {
     // Semi-transparent reflective glass pane seated cleanly inside the recessed wooden frame
-    if (lift > 0) {
-      // Two leaves, the lower raised behind the upper. Each shows its half of the glazing.
+    const open = lift > 0 || drop > 0;
+    if (open) {
+      // Two leaves, the lower sliding behind the upper. Each shows its half of the glazing.
       const leafW = w - 0.10, leafH = (h - 0.10) / 2;
       for (const lower of [false, true]) {
         const geo = new THREE.PlaneGeometry(leafW, leafH);
         const { uv } = geo.attributes;
         for (let i = 0; i < uv.count; i++) uv.setY(i, uv.getY(i) * .5 + (lower ? 0 : .5));
-        const y = lower ? lift - leafH / 2 : leafH / 2, z = lower ? -0.084 : -0.058;
+        const y = lower ? lift - leafH / 2 : leafH / 2 - drop, z = lower ? -0.084 : -0.058;
         const leaf = new THREE.Mesh(geo, glassMat);
         leaf.position.set(0, y, z);
         g.add(leaf);
@@ -715,6 +718,9 @@ export function createWindow({
           rail.position.set(0, y + side * (leafH - 0.05) / 2, z);
           const stile = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(0.045, leafH, 0.022), fMat));
           stile.position.set(side * (leafW - 0.045) / 2, y, z);
+        }
+        for (const [bx, by, bw, bh] of bars || []) {
+          addRecessed(new THREE.Mesh(new THREE.BoxGeometry(bw, bh, 0.014), fMat)).position.set(bx, y + by, z);
         }
       }
     } else {
@@ -736,7 +742,7 @@ export function createWindow({
       bar.position.set(0, (transom - 0.5) * h, -0.0515);
     }
     if (style === 'leaded') addRecessed(createLeading(w, h, lights, transom)).position.z = -0.058;
-    for (const [strips, mat, z] of [[bars, fMat, -0.054], [blinds, _netMat, -0.058]]) {
+    for (const [strips, mat, z] of [[open ? null : bars, fMat, -0.054], [blinds, _netMat, open ? -0.082 : -0.058]]) {
       for (const [x, y, sw, sh] of strips || []) {
         addRecessed(new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mat)).position.set(x, y, z);
       }

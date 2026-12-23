@@ -3026,7 +3026,8 @@ function carveBrickwork(col, bump, S, H, seed) {
 function createFlemishBrickSet({
   seed = 1720, courses = 26, units = FLEMISH_BOND.units, glazedShare = .84, mortar = '#b8a27c',
   red = [182, 104, 70], dark = [112, 111, 110], darkShine = 132,
-  headersOnly = false // headers stacked in columns, for the rings of an arch
+  headersOnly = false, // headers stacked in columns, for the rings of an arch
+  brokenJoints = false // move every other course of headers half a brick, for a header bond wall
 } = {}) {
   const S = RELIEF_SIZE * units / FLEMISH_BOND.units, H = Math.round(RELIEF_SIZE * courses / 26);
   const canvases = [createCanvas(S, H), createCanvas(S, H), createCanvas(S, H)];
@@ -3100,7 +3101,8 @@ function createFlemishBrickSet({
 
   for (let row = 0; row < courses; row++) {
     if (headersOnly) {
-      for (let i = 0; i < units * 3; i++) brick(i * unit / 3, row * course, unit / 3, true);
+      const shift = brokenJoints && row % 2 ? .5 : 0;
+      for (let i = 0; i < units * 3; i++) brick((i - shift) * unit / 3, row * course, unit / 3, true);
       continue;
     }
     // Each header sits over the middle of the stretcher below.
@@ -3136,6 +3138,18 @@ export function createMaterialLibrary() {
   const marketBrick = { glazedShare: .28, mortar: '#cdb797', red: [170, 97, 62], dark: [118, 88, 66], darkShine: 218 };
   const brickFlemishMarket = createFlemishBrickSet({ seed: 1824, ...marketBrick });
   const brickArchRing = createFlemishBrickSet({ seed: 1867, ...marketBrick, units: 3, headersOnly: true });
+  // Front of the Whiteleaf Cross: "vitreous header brick" of about 1760-70 (Historic England
+  // list entry 1310903), coloured by eye after Richard's photograph of an upstairs window.
+  const brickVitreousHeader = createFlemishBrickSet({
+    seed: 1765, headersOnly: true, brokenJoints: true, glazedShare: .64,
+    mortar: '#b3a48c', red: [146, 90, 66], dark: [121, 121, 125], darkShine: 120
+  });
+  // Dr. Watson's house: "vitreous header brick" of the late C18 (Historic England list entry
+  // 1332030), coloured by eye after a photograph of 2016 on britishlistedbuildings.co.uk.
+  const brickSurgeonHeader = createFlemishBrickSet({
+    seed: 1790, headersOnly: true, brokenJoints: true, glazedShare: .76,
+    mortar: '#bfb296', red: [146, 98, 74], dark: [158, 153, 136], darkShine: 165
+  });
   const clayTile = createRoofTileSet({ isSlate: false, seed: 101 });
   const breweryClayTile = createBreweryClayTileSet(1914);
   const slateTile = createRoofTileSet({ isSlate: true, seed: 109 });
@@ -3620,7 +3634,7 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, brickFlemish, brickFlemishRed, brickFlemishMarket, brickArchRing, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, brickFlemish, brickFlemishRed, brickFlemishMarket, brickArchRing, brickVitreousHeader, brickSurgeonHeader, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,

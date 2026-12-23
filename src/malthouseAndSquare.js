@@ -3,7 +3,7 @@ import { buildCrossKeys, buildWestBakery } from './crossKeys.js';
 import { buildGeorgeDragon } from './georgeDragon.js';
 import { buildBuckinghamArms } from './buckinghamArms.js';
 import { buildGuidePost } from './guidePost.js';
-import { buildNumberTwo, buildRidleyHouseAndShop } from './ridleyPharmacy.js';
+import { addBrickQuoin, addBrickSurround, buildNumberTwo, buildRidleyHouseAndShop } from './ridleyPharmacy.js';
 import { buildDukeStreetHouse } from './dukeStreetHouses.js';
 import { createJackmanSurround } from './jackmanShopfront.js';
 import { createButcherDisplay, createButcherSign } from './butcherDisplay.js';
@@ -3994,6 +3994,16 @@ function buildRadhuniGableHouse(mats) {
   return g;
 }
 
+// Shared Church Street limewash. The lower walls lose paint in patches
+// according to their height above the local pavement and the brick relief.
+function cottageLimewash(mats, width, height, worn = false) {
+  const mat = mats.makeScaledBrick(mats.sets.brickSilverGrey, width / 2.2, height / 1.9).clone();
+  mat.userData.finish = 'brickLimewash';
+  mat.color.set(worn ? '#e9dfce' : '#f9f6ed');
+  if (worn) mat.defines.SITE_WORN_WASH = 1;
+  return mat;
+}
+
 // 4C. The Old Library / Radhuni, Church Street. A pair of brick cottages
 // adjoins the jettied timber-framed range at the west end.
 function buildRadhuniCottages(mats) {
@@ -4022,10 +4032,6 @@ function buildRadhuniCottages(mats) {
     return getTerrainHeight(wx, wz) - baseY;
   };
 
-  // Pale whitewashed brick material (for the jettied 1st-floor brick-nogged panels & limewashed left ground section!)
-  const whitewashBrickMat = mats.makeScaledBrick(mats.sets.brickSilverGrey, 6.2, 1.1, 0.92).clone();
-  whitewashBrickMat.userData.finish = 'brickLimewash';
-  whitewashBrickMat.color = new THREE.Color('#e3ddd0');
   const weatheredBrickMat = mats.makeScaledBrick(mats.sets.brickBrewery, 4.2, 1.6, 0.92).clone();
   weatheredBrickMat.color = new THREE.Color('#9c8676');
 
@@ -4059,9 +4065,7 @@ function buildRadhuniCottages(mats) {
   g.add(leftEndSoffit);
 
   const midGroundW = 1.25 - jettyStart; // ~5.95m pale limewashed/whitewashed brick ground section
-  const midGroundMat = mats.makeScaledBrick(mats.sets.brickSilverGrey, 2.8, 1.4 * (groundH + wallFooting) / groundH, 0.92).clone();
-  midGroundMat.userData.finish = 'brickLimewash';
-  midGroundMat.color = new THREE.Color('#cfc7b8');
+  const midGroundMat = cottageLimewash(mats, midGroundW, groundH + wallFooting, true);
   const midGroundBox = new THREE.Mesh(new THREE.BoxGeometry(midGroundW, groundH + wallFooting, d - jettyOut), midGroundMat);
   midGroundBox.position.set(jettyStart + midGroundW / 2, (groundH - wallFooting) / 2, -jettyOut / 2);
   midGroundBox.castShadow = true;
@@ -4267,7 +4271,7 @@ function buildRadhuniCottages(mats) {
   g.add(jettySoffit);
 
   // Continuous whitewashed brick-infill upper body over the jettied section
-  const upperBox = new THREE.Mesh(new THREE.BoxGeometry(jettyW, upperH, d), whitewashBrickMat);
+  const upperBox = new THREE.Mesh(new THREE.BoxGeometry(jettyW, upperH, d), cottageLimewash(mats, jettyW, upperH));
   upperBox.position.set(jettyCx, groundH + upperH / 2, 0);
   upperBox.castShadow = true;
   upperBox.receiveShadow = true;
@@ -4691,23 +4695,12 @@ function buildChurchStreetPair(mats, outline, gableW) {
   }
 
   // The brick courses show through the limewash below the oak-framed jetty.
-  function washedBrick(width, height) {
-    const mat = mats.makeScaledBrick(mats.sets.brickSilverGrey, width / 2.2, height / 1.9).clone();
-    mat.userData.finish = 'brickLimewash';
-    mat.color.set('#f9f6ed');
-    return mat;
-  }
   const cornerR = 0.20;
   const wallBotY = -0.28;
   const wallH = jetty - wallBotY;
-  const applyWornWash = (mat) => {
-    mat.defines.SITE_WORN_WASH = 1;
-    mat.color.set('#e9dfce');
-    return mat;
-  };
-  const sideBrick = applyWornWash(washedBrick((groundZ - cornerR) - returnZ, wallH));
-  const frontBrick = applyWornWash(washedBrick(vineW - cornerR, wallH));
-  const cornerBrick = applyWornWash(washedBrick(cornerR * Math.PI / 2, wallH));
+  const sideBrick = cottageLimewash(mats, groundZ - cornerR - returnZ, wallH, true);
+  const frontBrick = cottageLimewash(mats, vineW - cornerR, wallH, true);
+  const cornerBrick = cottageLimewash(mats, cornerR * Math.PI / 2, wallH, true);
   // Ground-floor weathered limewashed brick body extending cleanly down into the sloping cobbles
   // (no black plinth!) with a gentle 20 cm bullnose rounded corner at the street-facing NE corner.
   wall(left, party, returnZ, groundZ - cornerR, wallBotY, jetty,
@@ -4722,7 +4715,7 @@ function buildChurchStreetPair(mats, outline, gableW) {
     place(g, cornerMesh, left + cornerR, (wallBotY + jetty) / 2, groundZ - cornerR);
     cornerMesh.userData.isSquareCollider = true;
   }
-  const upperBrick = washedBrick(front - returnZ, eaves - jetty);
+  const upperBrick = cottageLimewash(mats, front - returnZ, eaves - jetty);
   wall(left, party, returnZ, front, jetty, eaves, [plaster, upperBrick, plaster, plaster, plaster, plaster]);
   wall(party, right, rear, front, 0, gableH, plaster);
   // Keep dark base plinth only on the neighbouring rendered gable house (right of party wall)
@@ -4754,7 +4747,7 @@ function buildChurchStreetPair(mats, outline, gableW) {
   const valleyRun = (ridgeY - gableH) * gableW / (2 * gablePitch);
   const ridgeEnd = party + valleyRun;
   // Extruded faces have metre UVs, unlike the normalised storey walls.
-  gable(east, 0, eaves, 0, 2 * halfSpan, pitch, vineW, washedBrick(1, 1));
+  gable(east, 0, eaves, 0, 2 * halfSpan, pitch, vineW, cottageLimewash(mats, 1, 1));
   const tile = mats.makeTiledMat(mats.sets.clayTile, 0.5, 0.5, 0.84, 0.011);
   const cut = new THREE.Shape();
   cut.moveTo(left - 0.12, -0.20);
@@ -6162,12 +6155,10 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
   const rightRecess = 0.28;
   const rightFrontZ = frontZ - rightRecess;
 
-  // Bright warm orange-red Buckinghamshire gauged-brick material for corner quoins & splayed window lintels!
-  const quoinRedMat = new THREE.MeshStandardMaterial({ color: '#b85a3a', roughness: 0.86, metalness: 0.02 });
   const royalBlueDoorMat = new THREE.MeshStandardMaterial({ color: '#1b478a', roughness: 0.48, metalness: 0.05 });
 
-  // 1. Main silver-grey vitrified-header Flemish-bond brick body + right bay split around ground-floor cart entranceway!
-  const mainBody = createBrickBox(wMain, h, d, mats, 'brickSilverGrey');
+  // 1. Main silver-grey vitrified-header brick body, in header bond, + right bay split around ground-floor cart entranceway!
+  const mainBody = createBrickBox(wMain, h, d, mats, 'brickSurgeonHeader');
   mainBody.position.set(mainCx, h / 2, 0);
   mainBody.userData.isSquareCollider = true;
   g.add(mainBody);
@@ -6184,21 +6175,21 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
   const rightDepth = d - rightRecess;
 
   // Upper solid story above cart entranceway (y = 2.68 .. 6.35m)
-  const rightUpper = createBrickBox(wRight, h - cartH, rightDepth, mats, 'brickSilverGrey');
+  const rightUpper = createBrickBox(wRight, h - cartH, rightDepth, mats, 'brickSurgeonHeader');
   rightUpper.position.set(rightCx, cartH + (h - cartH) / 2, -rightRecess / 2);
   rightUpper.userData.isSquareCollider = true;
   g.add(rightUpper);
 
   // Rear solid ground-floor mass behind the 3.20m deep cartway recess
   const rearDepth = rightDepth - cartD;
-  const rightRear = createBrickBox(wRight, cartH, rearDepth, mats, 'brickSilverGrey');
+  const rightRear = createBrickBox(wRight, cartH, rearDepth, mats, 'brickSurgeonHeader');
   rightRear.position.set(rightCx, cartH / 2, rightFrontZ - cartD - rearDepth / 2);
   rightRear.userData.isSquareCollider = true;
   g.add(rightRear);
 
   // Left & right brick jamb piers flanking the cart entranceway
   for (const side of [-1, 1]) {
-    const pier = createBrickBox(pierW, cartH, cartD, mats, 'brickSilverGrey');
+    const pier = createBrickBox(pierW, cartH, cartD, mats, 'brickSurgeonHeader');
     pier.position.set(rightCx + side * (cartW / 2 + pierW / 2), cartH / 2, rightFrontZ - cartD / 2);
     pier.userData.isSquareCollider = true;
     g.add(pier);
@@ -6208,7 +6199,7 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
   const roof = createGableRoof({
     width: d, length: w, pitchHeight: 2.65,
     overhangX: 0.26, overhangZ: 0.06,
-    mats, roofSet: 'slateTile', gableBrickType: 'brickSilverGrey'
+    mats, roofSet: 'slateTile', gableBrickType: 'brickSurgeonHeader'
   });
   roof.rotation.y = Math.PI / 2;
   roof.position.set(0, h, 0);
@@ -6225,21 +6216,16 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
   chim.position.set(-w / 2 + 1.45, h + 1.55, 0.65);
   g.add(chim);
 
-  // Crisp alternating red-brick vertical corner quoins on BOTH left & right corners of the main facade!
-  const qRows = 22;
-  const qRowH = (h - 0.22) / qRows;
-  for (let i = 0; i < qRows; i++) {
-    const qW = (i % 2 === 0) ? 0.36 : 0.22;
-    const qy = 0.12 + (i + 0.5) * qRowH;
-    // Far-left corner quoin
-    const qL = new THREE.Mesh(new THREE.BoxGeometry(qW, qRowH - 0.015, 0.04), quoinRedMat);
-    qL.position.set(-w / 2 + qW / 2, qy, frontZ + 0.012);
-    g.add(qL);
-    // Right edge of main facade quoin (bordering recessed right bay)
-    const qR = new THREE.Mesh(new THREE.BoxGeometry(qW, qRowH - 0.015, 0.04), quoinRedMat);
-    qR.position.set(-w / 2 + wMain - qW / 2, qy, frontZ + 0.012);
-    g.add(qR);
-  }
+  // Red-brick quoins at both corners of the main front, toothed into the grey brickwork
+  const facing = z => ({
+    place(mesh, x, y, proud) {
+      mesh.position.set(x, y, z + proud);
+      g.add(mesh);
+      return mesh;
+    }
+  });
+  addBrickQuoin(facing(frontZ), mats, -w / 2, 0, h - 0.10, -1);
+  addBrickQuoin(facing(frontZ), mats, -w / 2 + wMain, 0, h - 0.10);
 
   // White enamel "High Street" nameplate on the far-left brickwork, clear above the ground-floor left lintel
   // (was at y=2.86 and sat half under the tripartite surround / splayed arch)
@@ -6247,20 +6233,9 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
   streetPlaque.position.set(-w / 2 + 0.92, 3.48, frontZ + 0.025);
   g.add(streetPlaque);
 
-  // Helper: Splayed orange-red Buckinghamshire gauged-brick flat-arch window lintel (wider at top than bottom!)
-  const addSplayedLintel = (lx, ly, botW, lintelH, zFace) => {
-    const splay = 0.15;
-    const shape = new THREE.Shape();
-    shape.moveTo(-botW / 2, 0);
-    shape.lineTo(botW / 2, 0);
-    shape.lineTo(botW / 2 + splay, lintelH);
-    shape.lineTo(-botW / 2 - splay, lintelH);
-    shape.closePath();
-    const geo = new THREE.ExtrudeGeometry(shape, { depth: 0.04, bevelEnabled: false });
-    const mesh = new THREE.Mesh(geo, quoinRedMat);
-    mesh.position.set(lx, ly, zFace);
-    g.add(mesh);
-  };
+  // Every window has a gauged red-brick head and red-brick sides, as in the list entry and the photograph
+  const addSurround = (x, y, winW, winH, z) =>
+    addBrickSurround(facing(z), mats, x, y, winW, winH);
 
   // Helper: Iconic Georgian Tripartite (3-part) White Sash Window (wide 6-over-6 center + narrow sidelights + white sill + splayed red-brick lintel!)
   const addTripartiteSash = (wx, wy, totalW, winH, zFace) => {
@@ -6286,7 +6261,7 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
     const sill = createStoneSill(totalW + 0.22, 0.105, 0.26, mats);
     sill.position.set(wx, wy - winH / 2 - 0.050, zFace - 0.025);
     g.add(sill);
-    addSplayedLintel(wx, wy + winH / 2 + 0.01, totalW + 0.06, 0.34, zFace + 0.005);
+    addSurround(wx, wy, totalW, winH, zFace);
   };
 
   // 2. THREE-BAY GEORGIAN WINDOW COMPOSITION ON MAIN FACADE (left bay, center bay, right bay!)
@@ -6301,7 +6276,7 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
     const cWin = createWindow({ w: 1.24, h: 1.64, style: 'sash', lights: 2, mats, hasArchLintel: false });
     cWin.position.set(centerBayX, 4.64, frontZ + 0.01);
     g.add(cWin);
-    addSplayedLintel(centerBayX, 4.64 + 0.82 + 0.01, 1.28, 0.34, frontZ + 0.005);
+    addSurround(centerBayX, 4.64, 1.24, 1.64, frontZ);
   }
 
   // Ground floor: paired wide tripartite sashes sitting cleanly above the raised brick terrace!
@@ -6396,10 +6371,10 @@ function buildHighStEast439A({w, d, cartBayWidth: wRight, cartWidth: cartW}, mat
     const rWin = createWindow({ w: 1.06, h: 1.48, style: 'sash', lights: 2, mats, hasArchLintel: false });
     rWin.position.set(rightCx - 0.04, 4.46, rightFrontZ + 0.02);
     g.add(rWin);
-    addSplayedLintel(rightCx - 0.04, 4.46 + 0.74 + 0.01, 1.12, 0.30, rightFrontZ + 0.005);
+    addSurround(rightCx - 0.04, 4.46, 1.06, 1.48, rightFrontZ);
 
     // Cart/carriage entranceway architectural trim: gauged red-brick soldier lintel + heavy weathered oak bressummer beam!
-    addSplayedLintel(rightCx, cartH + 0.02, cartW + 0.14, 0.28, rightFrontZ + 0.008);
+    addBrickSurround(facing(rightFrontZ), mats, rightCx, cartH / 2, cartW + 0.04, cartH + 0.04, false);
     const oakBeam = new THREE.Mesh(new THREE.BoxGeometry(cartW + 0.24, 0.16, 0.26), mats.woodDark);
     oakBeam.position.set(rightCx, cartH - 0.06, rightFrontZ - 0.06);
     g.add(oakBeam);
@@ -6768,6 +6743,8 @@ function buildBelmontHouse(spec, mats, polyLocal = null) {
   const { w, d, doorXs } = spec;
   const g = new THREE.Group();
   const h = 5.65;
+  // Eaves to ridge, measured from a 2022 photograph of the front (Geograph 7295339): about 37 degrees.
+  const pitchH = 1.95;
   const cRot = Math.cos(spec.rotY || 0), sRot = Math.sin(spec.rotY || 0);
   const toWorld = (lx, lz) => [spec.x + lx * cRot + lz * sRot, spec.z - lx * sRot + lz * cRot];
   const belBaseY = getFootprintGroundInfo(
@@ -6789,7 +6766,7 @@ function buildBelmontHouse(spec, mats, polyLocal = null) {
     const roof = createQuadGableRoof({
       pA0: pBL, pA1: pFL,
       pB0: pBR, pB1: pFR,
-      yBase: h, pitchH: 2.55,
+      yBase: h, pitchH,
       overhangEave: 0.22, overhangGable: 0.04,
       roofSet: 'slateTile', gableBrickType: 'brickBrewery', mats
     });
@@ -6802,7 +6779,7 @@ function buildBelmontHouse(spec, mats, polyLocal = null) {
 
     // Welsh slate pitched roof with raised brick end parapet gable & chimney stack peeking over the eaves!
     const roof = createGableRoof({
-      width: d, length: w, pitchHeight: 2.65,
+      width: d, length: w, pitchHeight: pitchH,
       overhangX: 0.24, overhangZ: 0.08,
       mats, roofSet: 'slateTile', gableBrickType: 'brickBrewery'
     });
@@ -6812,7 +6789,7 @@ function buildBelmontHouse(spec, mats, polyLocal = null) {
   }
 
   const chim = createChimneyStack({ w: 0.78, d: 0.68, h: 1.54, pots: 2, mats });
-  chim.position.set(w / 2 - 1.18, h + 1.66, 0);
+  chim.position.set(w / 2 - 1.18, h + pitchH - 0.89, 0);
   g.add(chim);
 
   // Dimensions below are measured outwards from the Market Square wall.
@@ -6961,23 +6938,67 @@ function buildBelmontHouse(spec, mats, polyLocal = null) {
     front.add(scraper);
   }
 
+  // Name plaque, traced from Richard's photograph. Units are 1/280 of its width,
+  // with the origin midway between the two bottom corners.
+  const unit = 0.62 / 280;
+  const outline = new THREE.Shape();
+  outline.moveTo(-140, 0);
+  outline.bezierCurveTo(-88, 0, -62, -25, 0, -25);
+  outline.bezierCurveTo(62, -25, 88, 0, 140, 0);
+  outline.lineTo(140, 197);
+  outline.bezierCurveTo(92, 200, 72, 212, 55, 239);
+  outline.bezierCurveTo(46, 256, 24, 263, 0, 263);
+  outline.bezierCurveTo(-24, 263, -46, 256, -55, 239);
+  outline.bezierCurveTo(-72, 212, -92, 200, -140, 197);
+  outline.closePath();
+
   const plaque = document.createElement('canvas');
-  plaque.width = 384;
-  plaque.height = 288;
+  plaque.width = plaque.height = 1024;
   const ctx = plaque.getContext('2d');
-  ctx.fillStyle = '#142335';
-  ctx.beginPath();
-  ctx.roundRect(0, 0, 384, 288, 28);
-  ctx.fill();
-  ctx.fillStyle = '#fff6dd';
+  ctx.fillStyle = '#1b2242';
+  ctx.fillRect(0, 0, 1024, 1024);
+  ctx.scale(1024 / 280, 1024 / 288);
+  ctx.translate(140, 263);
+  ctx.fillStyle = '#eef0f4';
   ctx.textAlign = 'center';
-  ctx.font = 'bold 61px Georgia, serif';
-  ctx.fillText('BELMONT', 192, 125, 344);
-  ctx.fillText('HOUSE', 192, 204);
+  ctx.font = 'bold 62px "Times New Roman", Times, serif';
+  const condensed = 0.7;
+  const arcR = 255;
+  const name = [...'BELMONT'];
+  const widths = name.map((letter) => ctx.measureText(letter).width * condensed + 2);
+  let along = -widths.reduce((sum, width) => sum + width, 0) / 2;
+  name.forEach((letter, i) => {
+    const angle = (along + widths[i] / 2) / arcR;
+    along += widths[i];
+    ctx.save();
+    ctx.translate(Math.sin(angle) * arcR, -124 + (1 - Math.cos(angle)) * arcR);
+    ctx.rotate(angle);
+    ctx.scale(condensed, 1);
+    ctx.fillText(letter, 0, 0);
+    ctx.restore();
+  });
+  ctx.save();
+  ctx.scale(0.78, 1);
+  ctx.fillText('HOUSE', 0, -37);
+  ctx.restore();
+  for (const x of [-12, 0, 12]) {
+    ctx.beginPath();
+    ctx.arc(x, -15, 4, 0, Math.PI * 2);
+    ctx.fill();
+  }
   const map = new THREE.CanvasTexture(plaque);
   map.colorSpace = THREE.SRGBColorSpace;
-  place(new THREE.Mesh(new THREE.PlaneGeometry(0.72, 0.54),
-    new THREE.MeshStandardMaterial({ map, alphaTest: 0.5 })), 1.24, 4.81, 0.045);
+  map.anisotropy = 8;
+  map.repeat.set(1 / 280, 1 / 288);
+  map.offset.set(140 / 280, 25 / 288);
+  const board = new THREE.Mesh(
+    new THREE.ExtrudeGeometry(outline, { depth: 0.03, bevelEnabled: false, curveSegments: 16 }),
+    [
+      new THREE.MeshStandardMaterial({ map, roughness: 0.5 }),
+      new THREE.MeshStandardMaterial({ color: '#1b2242', roughness: 0.5 }),
+    ]);
+  board.scale.set(unit, unit, 1);
+  place(board, 1.27, 4.59, 0.012);
 
   setShadow(g, true, true);
   return g;
@@ -6997,8 +7018,21 @@ function buildHighStWestTerrace555(terrace, mats) {
   const { w, d } = terrace;
   const g = new THREE.Group();
   const h = 5.65;
-  const pitchH = 2.60;
   const frontZ = d / 2;
+  // The front range pitches at 43.5 degrees both ways from a ridge 3.1 m behind the wall, measured from Street View
+  // (March 2025, two viewpoints) and a 2018 photograph (Geograph 5956021). The footprint is deeper than that
+  // range, so the back slope eases to an assumed 20 degree catslide to reach the rear wall.
+  const eavesOut = 0.22;
+  const ridgeZ = frontZ - 3.1;
+  const mainPitch = Math.tan(THREE.MathUtils.degToRad(43.5));
+  const catslidePitch = Math.tan(THREE.MathUtils.degToRad(20));
+  const pitchH = (frontZ - ridgeZ + eavesOut) * mainPitch;
+  const rearRun = ridgeZ + frontZ + eavesOut; // ridge to rear eaves
+  const kinkRun = (pitchH - rearRun * catslidePitch) / (mainPitch - catslidePitch);
+  // Roof line from front eaves to rear eaves, as [z, height above the eaves]
+  const roofLine = [
+    [frontZ + eavesOut, 0], [ridgeZ, pitchH], [ridgeZ - kinkRun, pitchH - kinkRun * mainPitch], [-frontZ - eavesOut, 0]
+  ];
   const seamX = -3.57; // Exact OSM boundary between 311833860 (left) and 311833846+311833852 (right twin-gablet range)
 
   const paint = mats.whitePaint;
@@ -7040,54 +7074,65 @@ function buildHighStWestTerrace555(terrace, mats) {
 
   // 2. Continuous weathered clay-tile gable roof: ridge runs straight all the way to the right (+w/2) end adjoining Belmont House
   {
-    const roof = createGableRoof({
-      width: d,
-      length: w,
-      pitchHeight: pitchH,
-      overhangX: 0.22,
-      overhangZ: 0.06,
-      mats,
-      roofSet: 'clayTile',
-      gableBrickType: 'brickBrewery'
-    });
-    roof.rotation.y = Math.PI / 2;
-    roof.position.y = h;
-    g.add(roof);
+    // A triangle or polygon across the building, extruded along it from x0
+    const addGableWall = (outline, x0, length, mat) => {
+      const shape = new THREE.Shape(outline.map(([z, y]) => new THREE.Vector2(-z, y)));
+      const geo = new THREE.ExtrudeGeometry(shape, { depth: length, bevelEnabled: false });
+      geo.rotateY(Math.PI / 2);
+      const wall = new THREE.Mesh(geo, mat);
+      wall.position.x = x0;
+      g.add(wall);
+      return wall;
+    };
+    // A flat piece laid along one slope of the roof line, between two [z, height] points
+    const addSlope = ([z0, y0], [z1, y1], x, length, thick, mat, extra = 0) => {
+      const slopeLen = Math.hypot(z1 - z0, y1 - y0);
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(slopeLen + extra, thick, length), mat);
+      const rise = Math.sign(z0 - z1) * (y1 - y0) / slopeLen;
+      slab.position.set(x, h + (y0 + y1) / 2 + thick / 2, (z0 + z1) / 2);
+      slab.rotation.set(0, Math.PI / 2, Math.asin(rise));
+      g.add(slab);
+    };
 
-    // Left (-X) raised brick party parapet wall rising above the clay-tile roof (matching far left of photo!)
-    const gShape = new THREE.Shape();
-    gShape.moveTo(-d / 2, 0);
-    gShape.lineTo(d / 2, 0);
-    gShape.lineTo(0, pitchH + 0.52);
-    gShape.closePath();
-    const parapetGeo = new THREE.ExtrudeGeometry(gShape, { depth: 0.34, bevelEnabled: false });
-    parapetGeo.rotateY(Math.PI / 2);
-    const parapet = new THREE.Mesh(parapetGeo, mats.makeScaledBrick(mats.sets.brickBrewery, 2.5, 1.4, 0.92));
-    parapet.position.set(-w / 2 - 0.04, h - 0.05, 0);
-    parapet.castShadow = true;
-    parapet.receiveShadow = true;
-    g.add(parapet);
+    // The tiles stop inside the parapet at the left and overhang the gable at the right
+    const roofLen = w + 0.06, roofX = 0.03, tileThick = 0.011;
+    for (let i = 1; i < roofLine.length; i++) {
+      const slopeLen = Math.hypot(roofLine[i][0] - roofLine[i - 1][0], roofLine[i][1] - roofLine[i - 1][1]);
+      const tiles = mats.makeTiledMat(mats.sets.clayTile, roofLen / 2.2, slopeLen / 2.0, 0.84, tileThick);
+      addSlope(roofLine[i - 1], roofLine[i], roofX, roofLen, tileThick, tiles);
+    }
 
-    // Pale stone coping stones along the raised left party parapet slopes
-    const copingSlope = Math.hypot(d / 2, pitchH + 0.52);
-    const copingAng = Math.atan2(pitchH + 0.52, d / 2);
-    for (const side of [-1, 1]) {
-      const cope = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.09, copingSlope + 0.12), mats.stone);
-      cope.position.set(-w / 2 + 0.13, h - 0.03 + (pitchH + 0.52) / 2, side * d / 4);
-      cope.rotation.x = side * copingAng;
-      g.add(cope);
+    // Brickwork under the tiles, showing in the gable above Belmont House
+    const under = 0.02, wallZ = frontZ - 0.015;
+    const gable = addGableWall([
+      [wallZ, 0], [wallZ, (frontZ + eavesOut - wallZ) * mainPitch - under],
+      [ridgeZ, pitchH - under], [ridgeZ - kinkRun, roofLine[2][1] - under],
+      [-wallZ, (frontZ + eavesOut - wallZ) * catslidePitch - under], [-wallZ, 0]
+    ], -w / 2 + 0.015, w - 0.03, mats.makeScaledBrick(mats.sets.brickBrewery, 0.45, 0.45));
+    gable.position.y = h;
+
+    // Left (-X) raised brick party parapet, standing further above the tiles towards the ridge, as photographed
+    const parapetLine = [
+      [frontZ, 0], [ridgeZ, pitchH + 0.52], [ridgeZ - kinkRun, roofLine[2][1] + 0.52], [-frontZ, 0]
+    ];
+    const parapet = addGableWall(parapetLine, -w / 2 - 0.04, 0.34, mats.makeScaledBrick(mats.sets.brickBrewery, 2.5, 1.4, 0.92));
+    parapet.position.y = h - 0.05;
+
+    // Pale stone coping along the parapet slopes
+    for (let i = 1; i < parapetLine.length; i++) {
+      addSlope(parapetLine[i - 1], parapetLine[i], -w / 2 + 0.13, 0.42, 0.09, mats.stone, 0.08);
     }
 
     // Continuous dark terracotta ridge tiles running straight to the right end (+w/2)
-    const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, w + 0.20, 6), mats.terracotta);
+    const ridgeCap = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.13, w + 0.10, 6), mats.terracotta);
     ridgeCap.rotation.z = Math.PI / 2;
-    ridgeCap.position.set(0, h + pitchH + 0.03, 0);
+    ridgeCap.position.set(0.05, h + pitchH + 0.03, ridgeZ);
     g.add(ridgeCap);
 
     // Weathered brick chimney stacks along the ridge (party wall at seamX and mid twin-gablet house)
     for (const cx of [seamX - 0.15, 2.55]) {
       const chim = createChimneyStack({ w: 0.92, d: 0.66, h: 1.95, pots: 2, mats });
-      chim.position.set(cx, h + pitchH - 0.62, -0.35);
+      chim.position.set(cx, h + pitchH - 0.62, ridgeZ - 0.35);
       g.add(chim);
     }
   }
@@ -10567,6 +10612,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
               hasAwning: hs.hasAwning, isRender: hs.isRender, mats
             });
     seatBuildingOnTerrain(th, hs, { brickType: hs.brickType || 'brickWarm' });
+    if (hs.label === '439A') layFlemishBond(th, hs.w, hs.d, mats, [mats.sets.brickSurgeonHeader]);
     root.add(th);
   }
 
@@ -10854,8 +10900,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
     // Jackman, Busby, Lacey & Bloss, Duke Street east. The kerb here is
     // 25 cm beyond the nominal sidewalk, leaving 35 cm to the lamp centre.
     { swIdx: 24, along: 0, inset: 0.10 },
-    { swIdx: 32, along: -0.38, inset: 0.36 }, // South Market Square NE corner (Princes Fish & Chips) turning into High St
-    { worldPos: [-21.77, 21.36] }             // Town Farm, left end facing the house, near the Whiteleaf boundary
+    // The Whiteleaf Cross, in line with the left-hand edge of its last windows
+    { worldPos: [-17.54, 20.415] }
   ];
   for (const spec of pavementLampSpecs) {
     let lp;

@@ -857,7 +857,7 @@ export const SQUARE_BUILDINGS = {
   frontCottages: { x: 22.072, z: 1.063, rotY: -1.18, w: 9.12, d: 5.28 },
   highStEast: [
     // Building 1 (OSM 186237873): Silver-grey vitrified-header Georgian house with red-brick quoins/lintels, tripartite sashes, blue pedimented door & front steps!
-    { x: 29.398, z: 10.559, rotY: -0.8860, w: 13.725, d: 11.436, h: 6.35, brickType: 'brickSilverGrey', hasAwning: false, isRender: false, label: '439A',
+    { x: 29.398, z: 10.559, rotY: -0.8860, w: 13.725, d: 11.436, h: 6.35, brickType: 'brickSurgeonHeader', hasAwning: false, isRender: false, label: '439A',
       cartBayWidth: 2.68, cartWidth: 2.08 },
     // Building 2 (OSM 186237885): Taller pale-cream 2.5-story Georgian terrace with twin dormers & raised entrance
     { x: 35.722, z: 21.298, rotY: -0.8503, w: 11.183, d: 7.870, h: 5.95, brickType: 'brickWarm', hasAwning: false, isRender: true, label: '439B' },
@@ -918,7 +918,8 @@ export const SQUARE_BUILDINGS = {
   // South side of Market Square, High Street West & Church Street South (exact modern OSM footprints & angles!)
   southAndChurchEnd: [
     // South Market Square — Princes Original Fish & Chips (OSM 199258315)
-    { x: -2.481, z: 27.156, rotY: 3.1017, w: 8.668, d: 8.023, h: 5.45, isRender: false, hasAwning: true, label: 'FishChips' },
+    { x: -2.481, z: 27.156, rotY: 3.1017, w: 8.668, d: 8.023, h: 5.18, isRender: false, hasAwning: true, label: 'FishChips',
+      cartBay: [1.52, 3.844] },
     // South Market Square — The Whiteleaf Cross (OSM 199258316 exact flush front trapezoid + rear L-wings!)
     {
       x: -12.793, z: 27.474, rotY: -3.0206, w: 13.281, d: 7.45, h: 6.1, isRender: true, hasAwning: false, label: 'Whiteleaf',
@@ -1224,6 +1225,8 @@ export function clearDukeStreet(x, z) {
 // Each ribbon runs along the building-side back edge with the street/curb on the right-hand outward normal (+width).
 // Project the carriage openings onto the High Street kerb in each
 // building's local coordinates, even where the street changes bearing.
+const numberTwo = SQUARE_BUILDINGS.southAndChurchEnd.find(b => b.label === 'FishChips');
+const [cartLeft, cartRight] = numberTwo.cartBay;
 const watson = SQUARE_BUILDINGS.highStEast[0];
 const hotel = SQUARE_BUILDINGS.crossKeys;
 const [gateL, gateR] = hotel.passage;
@@ -1325,6 +1328,7 @@ export const PAVEMENT_RIBBONS = [
   },
   {
     name: 'HighStW_to_SouthSquare_to_TownFarm',
+    crossings: [{ site: numberTwo, offset: (cartLeft + cartRight) / 2, width: cartRight - cartLeft }],
     width: 4.40,
     // Broad Square / High St West promenade tapering smoothly to Town Farm's west gatepost (curbs return cleanly for cart entrance!)
     startReturn: 0,
