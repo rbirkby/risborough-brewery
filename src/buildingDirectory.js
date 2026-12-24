@@ -176,7 +176,7 @@ const adcockAnchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEastCottages);
 const dukeEast0Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[0]);
 const dukeEast1Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[1]);
 // The census gives the order of the households, not which house each one had.
-const dukeEastCottagesAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeEast.slice(2, 6));
+const dukeEastCottagesAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeEast.slice(3, 6));
 const dukeWestMidAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeWest.slice(3, 7));
 const dukeWestLowerAnchor = rowFrontAnchor(SQUARE_BUILDINGS.dukeWest.slice(1, 3));
 const dukeWest0Anchor = rectFrontAnchor(SQUARE_BUILDINGS.dukeWest[0]);
@@ -883,10 +883,10 @@ export const MARKET_BUILDINGS = [
   }),
   makeBuilding({
     id: 'bloss-hillsden',
-    shortName: 'Jackman, Busby & Bloss',
+    shortName: 'Jackman & Busby',
     zone: 'DUKE STREET • EAST SIDE',
-    title: 'Jackman, Busby, Lacey & Bloss',
-    subtitle: 'Butcher, Plumber, Builder & Draper Row',
+    title: 'Jackman & Busby',
+    subtitle: 'Butcher, Plumber & Painter',
     anchor: dukeEast0Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
@@ -903,8 +903,8 @@ export const MARKET_BUILDINGS = [
     id: 'george-lacey',
     shortName: 'Lacey & Syred',
     zone: 'DUKE STREET • EAST SIDE',
-    title: 'George Lacey, Bloss & Thomas Syred',
-    subtitle: 'Builders, Drapers & Bricklayers on Duke St East',
+    title: 'George Lacey & Thomas Syred',
+    subtitle: 'Builder, Ironmonger & Bricklayer on Duke Street',
     anchor: dukeEast1Anchor,
     enterRadius: 13.5,
     exitRadius: 15.0,
@@ -915,6 +915,24 @@ export const MARKET_BUILDINGS = [
       { label: 'Kelly’s 1903 & 1907', text: 'George Lacey, builder & ironmonger, and Bloss & Son, clothiers & drapers (sec. of Literary Institute), listed in 1903 and 1907.' }
     ],
     source: '1901 Census RG13/1352 • Kelly’s Directory (1903, 1907)'
+  }),
+  makeBuilding({
+    id: 'bloss-son',
+    shortName: 'Bloss & Son',
+    zone: 'DUKE STREET • EAST SIDE',
+    title: 'Bloss & Son',
+    subtitle: 'Drapers, Clothiers & Boot Factors',
+    anchor: rectFrontAnchor(SQUARE_BUILDINGS.dukeEast[2].shopFace),
+    enterRadius: 13.5,
+    exitRadius: 15.0,
+    targetH: 2.8,
+    viewDist: 9.5,
+    facts: [
+      { label: 'The shop', text: 'Across the passage from George Lacey’s, Bloss & Son sold lace, shirts, hats and boots. The shop also had a tailoring department.' },
+      { label: 'Achille Serre', text: 'Customers could leave garments here for cleaning and dyeing. The shop was the local depot for Achille Serre, cleaners and dyers.' },
+      { label: '1901 Census (Sched. 42)', text: 'Charles Bloss, aged 58, was a draper and clothier. His household included a milliner and a shop assistant.' }
+    ],
+    source: 'Shopfront photograph from Taunt’s Risborough and Round It • 1901 Census RG13/1352 • Kelly’s (1903, 1907)'
   }),
   makeBuilding({
     id: 'duke-east-cottages',

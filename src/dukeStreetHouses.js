@@ -1,8 +1,78 @@
 import * as THREE from 'three';
+import { addBlossShopfront } from './blossShopfront.js';
 import {
   createBrickBox, createQuadGableRoof, createChimneyStack, createWindow, createDoor,
-  createDownpipe, createIvyCluster, addIronGutter, setShadow
+  createDownpipe, addIronGutter, setShadow
 } from './archHelpers.js';
+
+// George Lacey's north wall. Keep the original brick face as the solid
+// backing of the blind windows, with the outer skin at the mapped boundary.
+function addLaceyBlindWindows(root, body, {w, h, d}, mats) {
+  const inset = .11;
+  const {position, normal} = body.geometry.attributes;
+  for (let i=0; i<position.count; i++) {
+    if (normal.getX(i) < -.99) position.setX(i, -w/2+inset);
+  }
+  const infill = body.material[1].clone();
+  infill.color.multiplyScalar(.70);
+  body.material[1] = infill;
+
+  const end = new THREE.Group();
+  end.name = 'Lacey — blind windows facing the passage';
+  end.position.x = -w/2;
+  end.rotation.y = -Math.PI/2;
+  root.add(end);
+  const face = new THREE.Shape();
+  face.moveTo(-d/2,0);
+  face.lineTo(d/2,0);
+  face.lineTo(d/2,h);
+  face.lineTo(-d/2,h);
+  face.closePath();
+
+  const half = .58, rise = .135, sill = 3.02, spring = 4.48;
+  const radius = (half*half+rise*rise)/(2*rise);
+  const angle = Math.asin(half/radius);
+  const cy = spring+rise-radius;
+  const ring = mats.sets.brickArchRing;
+  const headers = mats.makeScaledBrick(ring,1,1).clone();
+  headers.color.multiplyScalar(.78);
+  for (const [i,x] of [d/2-.96, d/2-2.85, d/2-4.74].entries()) {
+    const opening = new THREE.Path();
+    opening.moveTo(x-half,sill);
+    opening.lineTo(x+half,sill);
+    opening.lineTo(x+half,spring);
+    if (i === 2) {
+      opening.lineTo(x-half,spring);
+      const lintel = new THREE.Mesh(new THREE.BoxGeometry(1.38,.105,.14),mats.stone);
+      lintel.position.set(x,spring+.0525,-.04);
+      end.add(lintel);
+    } else {
+      const start = Math.PI/2-angle;
+      opening.absarc(x,cy,radius,start,start+2*angle,false);
+      // Turn a single course of headers around the shallow segmental head.
+      const band = new THREE.RingGeometry(radius,radius+.12,24,1,start,2*angle);
+      const uv = band.attributes.uv;
+      for (let j=0;j<uv.count;j++) {
+        uv.setXY(j,(i+Math.floor(j/25))/ring.columns,16*(j%25)/24/ring.courses);
+      }
+      const arch = new THREE.Mesh(band,headers);
+      arch.position.set(x,cy,.004);
+      end.add(arch);
+    }
+    opening.closePath();
+    face.holes.push(opening);
+  }
+  const wall = new THREE.ExtrudeGeometry(face,{depth:inset,bevelEnabled:false});
+  const {position:p,normal:n,uv} = wall.attributes;
+  for (let i=0;i<p.count;i++) {
+    // Wrap the courses into the jambs and across the soffits.
+    uv.setXY(i,.5+(p.getX(i)+n.getX(i)*p.getZ(i))/d,
+      (p.getY(i)+n.getY(i)*p.getZ(i))/h);
+  }
+  const skin = new THREE.Mesh(wall,body.material[0]);
+  skin.position.z = -inset;
+  end.add(skin);
+}
 
 // Duke Street houses seen in the Frith view looking south from about z = -82.
 // The photograph is of the motor age. Dimensions are scaled from it and the
@@ -159,27 +229,20 @@ export function buildDukeStreetHouse(site, mats) {
       stack(w*.86, h + 1.6, h + 3.5, 1.0, .9, 2);
       pipe(.06);
     },
-    // Creeper-covered brick house north of the cart entrance to the yards.
-    creeper() {
-      shell({ pitchH: 3.0 });
-      for (const x of [w*.18, w*.5, w*.82]) sash(x, 3.7, .95, 1.3);
-      sash(w*.18, 1.5, .95, 1.4);
-      sash(w*.5, 1.5, .95, 1.4);
-      door(w*.8, .95, 2.1);
-      pipe(.1);
-      stack(w*.3, h + 2.1, h + 4.0, .95, .75, 2);
-      const leaves = [];
-      for (let i = 0; i < 26; i++) {
-        const t = i/25, top = 2.7 + 2.3*t*t;
-        // Thick at the right-hand end and thinning along the eaves
-        leaves.push([w*(.34 + .64*t), top - (i % 3)*.42, .14, .85 + .3*t]);
+    bloss() {
+      shell({ pitchH: 2.5 });
+      for (const x of [.135, .46, .795]) {
+        place(createWindow({ w: 1.06, h: 1.43, mats, hasArchLintel: false,
+          lift: x === .795 ? .12 : 0 }), w*x, 4.39);
       }
-      for (const y of [.5, 1.2, 1.9, 2.6]) leaves.push([w - .2, y, .14, 1]);
-      front.add(createIvyCluster(leaves, mats, .24, 1936));
+      pipe(w*.565);
+      stack(w*.75, h+1.7, h+3.35, .95, .8, 2);
+      addBlossShopfront(front, site, mats);
     },
     // White-fronted pair at the passage, its north gable left in brick, with a small shop.
     whitePair() {
-      shell({ pitchH: 2.7 });
+      const body = shell({ pitchH: 2.7 });
+      addLaceyBlindWindows(root, body, site, mats);
       coat(paintedBrick());
       const pair = w*.68; // the two cottages; the shop takes the rest
       for (const [x, ww] of [[1.05, .8], [2.55, .62], [pair - .85, .8]]) sash(x, 3.78, ww, 1.25).position.z = .04;

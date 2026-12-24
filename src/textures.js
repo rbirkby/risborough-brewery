@@ -2915,6 +2915,127 @@ function createVitrifiedBrickSet(seed = 439) {
   };
 }
 
+// Old handmade plain tiles: double-lap courses about 10 cm deep, no two quite level, with
+// lichen and moss gathering along the lower edges. One repeat is 2.2 by 2 metres.
+function createPlainTileSet(seed = 1788) {
+  const S = 1024, across = 13, courses = 20;
+  const col = createCanvas(S, S), bump = createCanvas(S, S);
+  const c = col.getContext('2d'), b = bump.getContext('2d');
+  const rand = seededRand(seed);
+  c.fillStyle = '#2c251e';
+  b.fillStyle = '#202020';
+  c.fillRect(0, 0, S, S);
+  b.fillRect(0, 0, S, S);
+  const tw = S / across, th = S / courses;
+  // Upper courses lap over the ones below, so draw from the eave upwards
+  for (let row = courses; row >= -1; row--) {
+    const shift = (((row + courses) % 2) * .5) * tw;
+    for (let i = 0; i < across; i++) {
+      const pick = rand(), v = .86 + rand() * .28;
+      const [r, g, bl] = pick < .13 ? [154, 122, 102] : pick < .5 ? [129, 111, 96] : pick < .8 ? [115, 104, 91] : [100, 92, 82];
+      const slip = (rand() - .35) * 7, tilt = (rand() - .5) * .035;
+      const spots = Array.from({ length: 26 }, () => [rand(), rand(), rand(), rand()]);
+      for (const wrap of [-S, 0, S]) {
+        const x = i * tw + shift + wrap, y = row * th;
+        if (x > S + 10 || x + tw < -10) continue;
+        for (const ctx of [c, b]) {
+          ctx.save();
+          ctx.translate(x + tw / 2, y + slip);
+          ctx.rotate(tilt);
+        }
+        c.fillStyle = 'rgba(18,14,10,.75)';
+        c.fillRect(-tw / 2, 0, tw, th + 6);
+        c.fillStyle = `rgb(${r * v},${g * v},${bl * v})`;
+        c.fillRect(-tw / 2 + 1.2, 0, tw - 2.4, th);
+        for (const [sx, sy, size, kind] of spots) {
+          const low = sy ** .55; // more towards the wet lower edge
+          c.fillStyle = kind < .38 ? 'rgba(88,86,50,.34)' : kind < .7 ? 'rgba(188,180,150,.20)' : 'rgba(40,32,24,.24)';
+          c.beginPath();
+          c.ellipse((sx - .5) * (tw - 8), low * (th - 4), 2 + size * 7, 1.5 + size * 3.5, 0, 0, Math.PI * 2);
+          c.fill();
+        }
+        // The face rises towards its lower edge, where it stands clear of the next course
+        const lift = b.createLinearGradient(0, 0, 0, th);
+        lift.addColorStop(0, '#5a5a5a');
+        lift.addColorStop(1, '#e2e2e2');
+        b.fillStyle = lift;
+        b.fillRect(-tw / 2 + 1.5, 0, tw - 3, th);
+        c.restore();
+        b.restore();
+      }
+    }
+  }
+  return { map: configureTex(col, 1, 1, true), bumpMap: configureTex(bump, 1, 1, false) };
+}
+
+// Split flints set in lime mortar, for the barn gable on Duke Street. Colours by eye after
+// Richard's modern photograph. One repeat covers 1.1 metres.
+function createFlintSet(seed = 1893) {
+  const S = 1024;
+  const col = createCanvas(S, S), bump = createCanvas(S, S), rough = createCanvas(S, S);
+  const c = col.getContext('2d'), b = bump.getContext('2d'), r = rough.getContext('2d');
+  const rand = seededRand(seed);
+  c.fillStyle = '#968c78';
+  b.fillStyle = '#383838';
+  r.fillStyle = '#f0f0f0';
+  for (const ctx of [c, b, r]) ctx.fillRect(0, 0, S, S);
+  for (let i = 0; i < 26000; i++) {
+    c.fillStyle = rand() < .5 ? 'rgba(206,194,168,.28)' : 'rgba(70,62,50,.24)';
+    c.fillRect(rand() * S, rand() * S, 1 + rand() * 3, 1 + rand() * 2);
+  }
+  const outline = (ctx, points, x, y, k) => {
+    ctx.beginPath();
+    for (const [px, py] of points) ctx.lineTo(x + px * k, y + py * k);
+    ctx.closePath();
+    ctx.fill();
+  };
+  // Larger flints first, then small ones wedged into the gaps. Both wrap at the edges.
+  for (const [across, size, chance] of [[17, .60, 1], [25, .31, .62]]) {
+    const step = S / across;
+    for (let i = 0; i < across; i++) for (let j = 0; j < across; j++) {
+      if (rand() > chance) continue;
+      const cx = (i + (j % 2) / 2 + .5 + (rand() - .5) * .45) * step;
+      const cy = (j + .5 + (rand() - .5) * .45) * step;
+      const long = step * size * (.78 + rand() * .5), flat = .62 + rand() * .3, lean = (rand() - .5) * 1.5;
+      const points = [];
+      const sides = 8 + Math.floor(rand() * 4);
+      for (let q = 0; q < sides; q++) {
+        const a = q / sides * Math.PI * 2, rad = long * (.8 + rand() * .32);
+        const px = Math.cos(a) * rad, py = Math.sin(a) * rad * flat;
+        points.push([px * Math.cos(lean) - py * Math.sin(lean), px * Math.sin(lean) + py * Math.cos(lean)]);
+      }
+      const v = rand() < .3 ? 70 + rand() * 40 : 134 + rand() * 76; // dark broken faces among pale ones
+      const warm = rand() * 14;
+      const chip = [(rand() - .5) * long * .35, (rand() - .5) * long * .25], glint = rand();
+      for (const ox of [-S, 0, S]) for (const oy of [-S, 0, S]) {
+        const x = cx + ox, y = cy + oy;
+        if (x < -90 || x > S + 90 || y < -90 || y > S + 90) continue;
+        c.fillStyle = 'rgba(48,42,34,.55)';
+        outline(c, points, x + 1.5, y + 3, 1.07);
+        c.fillStyle = `rgb(${188 + warm},${182 + warm * .7},${166})`; // chalky rind
+        outline(c, points, x, y, 1);
+        c.fillStyle = `rgb(${v + warm},${v + 2 + warm * .5},${v + 3})`;
+        outline(c, points, x + chip[0] * .3, y + chip[1] * .3, .82);
+        c.fillStyle = glint < .5 ? 'rgba(232,232,226,.20)' : 'rgba(24,28,36,.24)';
+        outline(c, points, x + chip[0], y + chip[1], .46);
+        b.fillStyle = '#7c7c7c';
+        outline(b, points, x, y, 1);
+        b.fillStyle = '#b8b8b8';
+        outline(b, points, x, y, .86);
+        b.fillStyle = '#dedede';
+        outline(b, points, x + chip[0] * .5, y + chip[1] * .5, .6);
+        r.fillStyle = v < 105 ? '#8c8c8c' : '#c4c4c4';
+        outline(r, points, x, y, .84);
+      }
+    }
+  }
+  return {
+    map: configureTex(col, 1, 1, true),
+    bumpMap: configureTex(bump, 1, 1, false),
+    roughnessMap: configureTex(rough, 1, 1, false)
+  };
+}
+
 // 1D. Early C18 Chequer Brick at Town Farm: Flemish bond with vitreous headers
 // (Historic England list entry 1159566). Colours after the photograph "Town Farmhouse,
 // Church Lane, Princes Risborough, October 2023" on Wikimedia Commons. One repeat is
@@ -3150,6 +3271,8 @@ export function createMaterialLibrary() {
     seed: 1790, headersOnly: true, brokenJoints: true, glazedShare: .76,
     mortar: '#bfb296', red: [146, 98, 74], dark: [158, 153, 136], darkShine: 165
   });
+  const flint = createFlintSet();
+  const plainTile = createPlainTileSet();
   const clayTile = createRoofTileSet({ isSlate: false, seed: 101 });
   const breweryClayTile = createBreweryClayTileSet(1914);
   const slateTile = createRoofTileSet({ isSlate: true, seed: 109 });
@@ -3634,7 +3757,7 @@ export function createMaterialLibrary() {
   });
 
   return {
-    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, brickFlemish, brickFlemishRed, brickFlemishMarket, brickArchRing, brickVitreousHeader, brickSurgeonHeader, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
+    sets: { brickRed, brickBrewery, brickChimney, brickWarm, brickSilverGrey, brickFlemish, brickFlemishRed, brickFlemishMarket, brickArchRing, brickVitreousHeader, brickSurgeonHeader, flint, plainTile, clayTile, breweryClayTile, slateTile, cobble, marketGround, flagstone, halfTimber, herringboneBrick, woodDark, woodOak, stone },
     makeScaledBrick,
     makeTiledMat,
     createSignTexture,
@@ -3678,6 +3801,7 @@ export function createMaterialLibrary() {
     brickChimney: makeScaledBrick(brickChimney, 1.5, 6),
     brickWarm: makeScaledBrick(brickWarm, 2, 2),
     brickSilverGrey: makeScaledBrick(brickSilverGrey, 2, 2, 0.84),
+    flintwork: new THREE.MeshStandardMaterial({ ...flint, color: '#fff3e4', bumpScale: .03, roughness: 1 }),
     halfTimber: makeTiledMat(halfTimber, 1.5, 1.5, 0.88, 0.04),
     herringboneBrick: makeTiledMat(herringboneBrick, 2.2, 2.2, 0.88, 0.055),
 

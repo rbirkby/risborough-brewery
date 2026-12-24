@@ -1931,7 +1931,7 @@ export function createPolygonPrism(pts, height, mats, brickType = 'brickBrewery'
 }
 
 // Helper: build a thickened 3D quad roof slope slab from 4 corner Vector3s (eave0, eave1, ridge1, ridge0) with planar world-meter UVs!
-function createRoofSlabMesh(p0, p1, p2, p3, thickness, mat) {
+export function createRoofSlabMesh(p0, p1, p2, p3, thickness, mat) {
   const e1 = new THREE.Vector3().subVectors(p1, p0);
   const e2 = new THREE.Vector3().subVectors(p3, p0);
   const n = new THREE.Vector3().crossVectors(e1, e2).normalize();

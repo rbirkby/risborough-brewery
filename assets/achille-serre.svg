@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" width="1536" height="1536" viewBox="0 0 996 996" fill="#fffbea">
+  <defs>
+    <path id="top" d="M330 282 Q499 226 668 282"/>
+    <path id="base" d="M310 765 Q499 831 688 765"/>
+    <g id="scroll" fill="none" stroke="#fffbea" stroke-width="5" stroke-linecap="round">
+      <path d="M499 181 Q438 188 391 180 C374 161 357 212 332 165 C319 139 241 193 249 205 C254 219 286 181 292 196 C299 215 211 223 212 270 Q213 291 221 303 L221 695 C221 757 254 777 247 743 C241 715 305 749 297 778 C292 795 270 775 274 789 C287 826 464 830 486 845 L499 853"/>
+      <path stroke-width="3" d="M225 227 Q230 172 278 164 M339 169 Q358 183 380 175 M222 309 Q219 269 228 250"/>
+      <circle cx="335" cy="153" r="12" stroke-width="2"/>
+    </g>
+    <path id="e" d="M0 0 H48 L53 18 Q43 10 18 12 V42 C29 30 42 49 46 37 C48 61 29 47 18 56 V90 Q41 92 56 80 L51 102 H0 Q4 98 4 91 V10 Q4 3 0 0Z"/>
+    <path id="r" fill-rule="evenodd" d="M0 0 H26 C60 0 61 32 38 56 Q42 90 54 81 Q66 75 64 86 Q40 127 27 66 L18 73 V92 Q18 99 22 102 H0 Q4 99 4 92 V10 Q4 3 0 0 M18 12 V57 Q57 13 18 12Z"/>
+    <path id="l" d="M0 0 H22 Q18 4 18 10 V89 H32 C47 89 48 69 39 74 C25 81 26 59 38 62 Q33 58 43 53 C41 67 56 72 53 88 Q51 102 36 102 H0 Q4 99 4 92 V10 Q4 4 0 0Z"/>
+    <path id="s" d="M54 25 C37 25 60 9 36 10 C20 10 20 29 35 37 C59 51 68 59 66 77 C63 108 8 115 5 82 C3 59 32 59 28 76 C25 86 14 74 16 81 C21 96 49 91 49 73 C49 51 7 55 7 24 C7 -9 62 -10 60 18 Q59 25 54 25Z"/>
+    <path id="c" d="M59 67 C76 115 2 118 2 57 C2 -16 67 -10 60 22 C57 36 39 32 41 20 C57 27 51 0 34 9 C11 21 13 83 42 82 Q55 82 59 67Z"/>
+  </defs>
+  <rect width="996" height="996" fill="#21623a"/>
+  <use xlink:href="#scroll"/>
+  <use xlink:href="#scroll" transform="translate(998 0) scale(-1 1)"/>
+  <g font-family="Georgia,serif" font-weight="bold" text-anchor="middle">
+    <text font-size="55" letter-spacing="2"><textPath xlink:href="#top" startOffset="50%" textLength="321" lengthAdjust="spacingAndGlyphs">AGENT FOR</textPath></text>
+    <text font-size="64" letter-spacing="5"><textPath xlink:href="#base" startOffset="50%" textLength="342" lengthAdjust="spacingAndGlyphs">LONDON.</textPath></text>
+  </g>
+  <g transform="translate(286 306)">
+    <path d="M0 102 C9 84 -8 19 44 5 C-4 14 0 -17 19 -16 Q12 0 36 0 H65 Q61 4 61 10 V92 Q61 99 65 102 H41 Q45 99 45 92 V8 C20 16 14 38 24 49 C36 59 30 41 38 44 C53 50 35 75 17 55 Q14 66 25 73 Q18 74 13 69 Q10 95 17 102Z"/>
+    <use xlink:href="#c" x="69"/>
+    <path d="M138 0 H163 Q159 4 159 10 V39 Q169 33 182 41 V10 Q182 4 178 0 H203 Q199 4 199 10 V92 Q199 99 203 102 H178 Q182 99 182 92 V53 Q171 46 159 52 V91 Q159 101 151 102 L149 95 Q145 102 138 102 Q143 95 143 84 V10 Q143 4 138 0 M211 0 H235 Q231 4 231 10 V92 Q231 99 235 102 H211 Q215 99 215 92 V10 Q215 4 211 0"/>
+    <use xlink:href="#l" x="243"/>
+    <use xlink:href="#l" x="305"/>
+    <use xlink:href="#e" x="368"/>
+  </g>
+  <use xlink:href="#s" transform="translate(330 422) scale(1.2)"/>
+  <use xlink:href="#e" x="414" y="443"/>
+  <use xlink:href="#r" x="474" y="443"/>
+  <use xlink:href="#r" x="539" y="443"/>
+  <use xlink:href="#e" x="609" y="443"/>
+  <text x="499" y="605" font-family="sans-serif" font-weight="bold" font-size="32" text-anchor="middle" letter-spacing="4">HIGH CLASS</text>
+  <text x="499" y="688" font-family="Georgia,serif" font-weight="bold" text-anchor="middle" font-size="69" textLength="451" lengthAdjust="spacingAndGlyphs"><tspan font-size="96">D</tspan>YER &amp; <tspan font-size="96">C</tspan>LEANER</text>
+</svg>

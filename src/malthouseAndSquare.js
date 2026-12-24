@@ -5,6 +5,7 @@ import { buildBuckinghamArms } from './buckinghamArms.js';
 import { buildGuidePost } from './guidePost.js';
 import { addBrickQuoin, addBrickSurround, buildNumberTwo, buildRidleyHouseAndShop } from './ridleyPharmacy.js';
 import { buildDukeStreetHouse } from './dukeStreetHouses.js';
+import { buildWheatsheafRange, buildFlintBarn } from './wheatsheafRear.js';
 import { createJackmanSurround } from './jackmanShopfront.js';
 import { createButcherDisplay, createButcherSign } from './butcherDisplay.js';
 import { buildKilnYard, createSackMaker, roadster } from './kilnYard.js';
@@ -5663,7 +5664,8 @@ function buildDukeStreetThreeCottages(mats) {
   block(timber,dx,2.82,.22,1.33,.09,.43,frontage);
   block(mats.stone,dx,2.89,.24,1.44,.065,.51,frontage);
 
-  const bottom = .52, top = 3.01, transom = 2.63;
+  const bottom = .70, top = 3.01, transom = 2.63;
+  const paneHeight = (transom-bottom)/4;
   // Bring the outer face of the bay posts to the residence corner.
   // All display contents share this depth scale, independent of the house door.
   shop.scale.z = cfg.bayProjection / (depth + .045);
@@ -5780,7 +5782,7 @@ function buildDukeStreetThreeCottages(mats) {
       block(enamel,x+bayW*(i/5-.5),(bottom+transom)/2,depth,.022,transom-bottom,.034);
     }
     for (let i=1;i<=4;i++) {
-      const y=bottom+(transom-bottom)*i/4;
+      const y=bottom+paneHeight*i;
       const barH = i === 4 ? .066 : .026;
       block(enamel,x,y,depth,bayW,barH,.045);
       block(enamel,outer,y,.34,.042,barH,.5);
@@ -5788,7 +5790,7 @@ function buildDukeStreetThreeCottages(mats) {
     }
     // Recessed stock leaves the glazing bars and reflections in front.
     for (let row=0;row<4;row++) {
-      const y=bottom+.075+row*.51;
+      const y=bottom+.075+row*(paneHeight-.018);
       block(timber,x,y,.307,bayW-.04,.029,.39);
       for (let i=0;i<8;i++) {
         const u=x+(i-3.5)*bayW/8;
@@ -5971,9 +5973,27 @@ function buildDukeStreetThreeCottages(mats) {
   const nameW = 2*jamb-.084;
   block(timber,0,2.80,returnZ,nameW,.38,.06);
   placard(0,2.80,returnZ+.033,nameW-.012,.36,['ADCOCK'],'#231d18','#e2c590',158);
-  // Leave a little extra space between V and R for the glazing bar.
+  // Set each half of the lettering clear of the narrow glazing bar.
+  const bovril = mats.createSignTexture([''],{w:800,h:394,bg:'#dbc99d',border:'#6b241d'});
+  const label = bovril.image.getContext('2d');
+  label.fillStyle = '#6b241d';
+  label.textAlign = 'center';
+  label.textBaseline = 'middle';
+  for (const [left,right,y,size] of [
+    ['BOV','RIL',95,151],
+    ['GUARANTEED','PRODUCT',278,48],
+    ['OF PURE','OX BEEF',333,48]
+  ]) {
+    label.font = 'bold '+size+'px Georgia, serif';
+    const width = size > 100 ? 290 : 238;
+    label.fillText(left,356-width/2,y,width);
+    label.fillText(right,444+width/2,y,width);
+  }
+  const bovrilMat = new THREE.MeshStandardMaterial({map:bovril,roughness:.72});
   for (const bar of [turn+bayW/6,shopW/2-bayW/6]) {
-    placard(bar-.015,2.800,depth-.034,.56,.276,['BOV\u2002RIL'],'#dbc99d','#6b241d',131);
+    const card = new THREE.Mesh(new THREE.PlaneGeometry(.56,.276),bovrilMat);
+    card.position.set(bar,2.80,depth-.034);
+    shop.add(card);
   }
   // Loose postcard board. Model in real metres outside the scaled bay,
   // with its upper back edge touching the projecting sill.
@@ -6014,47 +6034,94 @@ function buildDukeStreetThreeCottages(mats) {
     face.position.z = .0145;
     board.add(face);
   }
-  // Enamel advertisements on the right stallboard. Only the brands
-  // are clear in the photograph, so the smaller artwork is interpretive.
+  // Three separate enamel plates beneath the right-hand display.
   const stallX = (shopW-bayW)/2;
-  const cocoa = document.createElement('canvas');
-  cocoa.width=720;
-  cocoa.height=300;
-  const paint=cocoa.getContext('2d');
-  paint.fillStyle='#812f24';
-  paint.fillRect(0,0,720,300);
-  paint.strokeStyle='#e4b773';
-  paint.lineWidth=6;
-  paint.strokeRect(13,13,694,274);
-  paint.textAlign='center';
-  paint.fillStyle='#fff0c9';
-  paint.save();
-  paint.translate(360,174);
-  paint.rotate(-.105);
-  paint.font='bold italic 161px "Brush Script MT", "Snell Roundhand", cursive';
-  paint.fillText('Rowntree’s',0,0,640);
-  paint.restore();
-  paint.font='bold 62px Georgia, serif';
-  paint.fillText('C O C O A',360,260);
-  const cocoaMap=new THREE.CanvasTexture(cocoa);
-  cocoaMap.colorSpace=THREE.SRGBColorSpace;
-  const advert=new THREE.MeshStandardMaterial({map:cocoaMap,roughness:.46});
-  for (const side of [-1,1]) {
-    block(advert,stallX+side*.665,.359,.61,.63,.236,.025);
+  // Centre the plates between the cobbles at this bay and the underside of the sill.
+  const plateY = (.21 + bottom - .035)/2;
+  function enamelFace(product) {
+    const tea = product === 'TEA';
+    const w = tea ? 340 : 400, h = tea ? 200 : 150;
+    const canvas = document.createElement('canvas');
+    canvas.width = w*3;
+    canvas.height = h*3;
+    const ctx = canvas.getContext('2d');
+    ctx.scale(3,3);
+    ctx.fillStyle = tea ? '#141e1b' : '#903c2f';
+    ctx.fillRect(0,0,w,h);
+    const cream = '#fff1cc';
+    ctx.fillStyle = ctx.strokeStyle = cream;
+    ctx.textAlign = 'center';
+    ctx.shadowColor = '#281a14';
+    ctx.shadowOffsetY = 4;
+    ctx.shadowBlur = 3;
+    if (tea) {
+      ctx.font = 'bold 19px Georgia, serif';
+      ctx.fillText('DELICIOUS',163,38);
+      // The name rises towards the right, with a flourish below the M.
+      ctx.font = 'bold 65px Georgia, serif';
+      [...'MAZAWATTEE'].forEach((letter,i)=>{
+        ctx.save();
+        ctx.translate(42+i*28,112-17*Math.sin(i*.34));
+        ctx.rotate(-.22+.042*i);
+        ctx.fillText(letter,0,0,i===0 ? 34 : 27);
+        ctx.restore();
+      });
+      ctx.lineWidth = 5;
+      ctx.stroke(new Path2D('M51 103 Q79 165 120 145 Q128 141 123 135'));
+      ctx.font = 'bold 59px Georgia, serif';
+      ctx.fillText('TEA',211,171,107);
+    } else {
+      ctx.lineWidth = 4;
+      ctx.strokeRect(4,4,392,142);
+      ctx.fillStyle = '#301a17';
+      ctx.beginPath();
+      ctx.ellipse(125,28,36,17,-.1,0,Math.PI*2);
+      ctx.fill();
+      ctx.fillStyle = cream;
+      ctx.font = 'bold italic 23px Georgia, serif';
+      ctx.fillText('R',125,36);
+      // Trace the rising script and the long underline formed by the leg of R.
+      ctx.lineCap = ctx.lineJoin = 'round';
+      ctx.lineWidth = 10;
+      ctx.stroke(new Path2D(
+        'M19 53 C24 10 89 11 82 46 Q79 67 49 63 M45 24 L37 88 Q33 111 16 98 '+
+        'M51 63 C74 212 171 37 299 80 '+
+        'M105 63 C83 61 82 110 101 105 C120 101 119 61 105 63 '+
+        'M128 60 Q120 128 145 64 Q142 113 165 56 '+
+        'M177 47 L175 82 Q197 12 202 70 '+
+        'M223 22 Q209 85 234 60 M209 42 L233 36 '+
+        'M244 32 L244 60 Q248 26 264 30 '+
+        'M275 48 C315 16 265 17 274 50 Q277 68 302 53 '+
+        'M311 52 C352 20 301 20 311 54 Q316 70 336 60 '+
+        'M353 31 L349 43 M386 62 C384 35 342 54 371 70 C399 86 359 98 355 78'));
+      ctx.font = 'bold 45px sans-serif';
+      ctx.fillText(product,product==='COCOA' ? 307 : 292,135,product==='COCOA' ? 156 : 186);
+    }
+    const map = new THREE.CanvasTexture(canvas);
+    map.colorSpace = THREE.SRGBColorSpace;
+    map.anisotropy = 8;
+    return new THREE.MeshStandardMaterial({map,roughness:.42});
   }
-  const oval=new THREE.Mesh(new THREE.CircleGeometry(1,64),
-    new THREE.MeshStandardMaterial({map:mats.createSignTexture(
-      ['MAZAWATTEE','T E A'],{w:768,h:384,bg:'#203c32',textColor:'#f6d493',
-        border:null,fontMain:'bold 76px Georgia',fontSub:'bold 92px Georgia'}),roughness:.42}));
-  oval.position.set(stallX,.355,.644);
-  oval.scale.set(.366,.133,1);
-  shop.add(oval);
-  const rim = new THREE.Mesh(new THREE.RingGeometry(.948,1,64),
-    new THREE.MeshStandardMaterial({color:'#c29b58',metalness:.45,roughness:.38}));
-  rim.position.copy(oval.position);
-  rim.position.z+=.004;
-  rim.scale.copy(oval.scale);
-  shop.add(rim);
+  for (const side of [-1,1]) {
+    const x = stallX+side*.633;
+    block(timber,x,plateY,.613,.676,.251,.027);
+    const plate = new THREE.Mesh(new THREE.PlaneGeometry(.676,.251),
+      enamelFace(side<0 ? 'PASTILLES' : 'COCOA'));
+    plate.position.set(x,plateY,.628);
+    shop.add(plate);
+  }
+  const ovalBack = new THREE.Mesh(new THREE.CylinderGeometry(1,1,.027,64),enamel);
+  ovalBack.rotation.x = Math.PI/2;
+  ovalBack.scale.set(.282,1,.17);
+  ovalBack.position.set(stallX,plateY,.613);
+  const oval = new THREE.Mesh(new THREE.CircleGeometry(1,64),enamelFace('TEA'));
+  oval.position.set(stallX,plateY,.628);
+  oval.scale.set(.278,.166,1);
+  const lip = new THREE.Mesh(new THREE.RingGeometry(.98,1,64),
+    new THREE.MeshStandardMaterial({color:'#907957',roughness:.52}));
+  lip.position.set(stallX,plateY,.629);
+  lip.scale.set(.28,.168,1);
+  shop.add(ovalBack,oval,lip);
   // Henry Taunt postcard display. The pictures are sepia renders of
   // local views from this model, laid out in two columns and four rows.
   const prints = new THREE.TextureLoader().load(new URL('../assets/adcock-postcards.jpg',import.meta.url).href);
@@ -10666,7 +10733,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
   // Duke Street cottages and shops on both sides of the street.
   for (const ds of [...SQUARE_BUILDINGS.dukeWest, ...SQUARE_BUILDINGS.dukeEast]) {
     const polyLocal = ds.polyWorld ? worldPolyToLocal(ds.polyWorld, ds.x, ds.z, ds.rotY) : null;
-    const th = ds.front ? buildDukeStreetHouse(ds, mats) : buildTownhouse({
+    const build = { wheatsheafRange: buildWheatsheafRange, flintBarn: buildFlintBarn }[ds.front] || buildDukeStreetHouse;
+    const th = ds.front ? build(ds, mats) : buildTownhouse({
       w: ds.w, d: ds.d, h: ds.h, pitchH: 2.5,
       brickType: ds.brickType || 'brickRed', roofSet: 'clayTile',
       hasAwning: ds.hasAwning, isRender: ds.isRender, polyLocal, downpipe: ds.downpipe, mats,
@@ -10689,7 +10757,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
       sign.position.set(0, 4.2, ds.d / 2);
       th.add(sign);
     }
-    seatBuildingOnTerrain(th, ds, { polyLocal, brickType: ds.brickType || 'brickRed' });
+    seatBuildingOnTerrain(th, ds, { polyLocal: polyLocal || th.userData.footprint, brickType: ds.brickType || 'brickRed' });
     fitThresholds(th, ds, ds.setBack ? -.08 : .16);
     root.add(th);
   }

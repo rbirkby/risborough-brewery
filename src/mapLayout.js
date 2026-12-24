@@ -838,6 +838,24 @@ export const EASTS_YARD = [
   timothyEast.polyWorld[3]
 ];
 
+// The shop follows the east pavement while the upper wall follows the OS plot.
+const dukeEastEdge = [[2.96, -82.89], [8.47, -55.59]];
+function blossSite() {
+  const site = osFront([622, 80], [643, 151], 56);
+  const [[ax,az],[bx,bz]] = dukeEastEdge;
+  const rotY = Math.atan2(az-bz,bx-ax);
+  const turn = rotY-site.rotY;
+  const c = Math.cos(site.rotY), s = Math.sin(site.rotY);
+  const x = site.x - c*site.w/2 + s*site.d/2;
+  const z = site.z + s*site.w/2 + c*site.d/2;
+  const left = ((ax-x)*Math.sin(rotY)+(az-z)*Math.cos(rotY))/Math.cos(turn);
+  const right = left-site.w*Math.tan(turn);
+  const width = site.w/Math.cos(turn);
+  const shopFace = { left, right, turn, rotY, w:width, d:0,
+    x:x+s*left+Math.cos(rotY)*width/2, z:z+c*left-Math.sin(rotY)*width/2 };
+  return { ...site, h:5.4, front:'bloss', brickType:'brickBrewery', shopFace };
+}
+
 export const SQUARE_BUILDINGS = {
   // NW Market Square frontage (Duke St corner SW to Church Street) — exact live OSM footprints & angles!
   bank: { x: -1.940, z: -20.594, rotY: 0.7665, w: 12.406, d: 6.440 },
@@ -871,10 +889,12 @@ export const SQUARE_BUILDINGS = {
   // Duke Street West & East frontages heading NNW from Market Square (aligned to 1897 OS!)
   dukeWest: [
     {
-      x: -0.138, z: -31.703, rotY: 1.7601, w: 7.878, d: 6.236, h: 5.8, downpipe: 'left', isRender: true, hasAwning: false,
+      x: -0.138, z: -31.703, rotY: 1.7601, w: 7.878, d: 6.236, h: 4.9, front: 'wheatsheafRange',
       polyWorld: [[-1.906, -24.146], [-4.010, -35.423], [2.183, -36.158], [3.665, -28.421]]
     },
-    { ...osFront([599, 263], [591, 216], 23), brickType: 'brickBrewery', h: 5.0, front: 'creeper' },
+    // OSM way corners. The gable in the modern photograph is as deep as the way, though the 1897
+    // sheet draws the building about 4.2 m deep.
+    { ...streetRange([2.183, -36.158], [.645, -44.651], 6.24), h: 3.3, front: 'flintBarn' },
     // The next five follow the 1897 party walls and the Frith photograph looking south.
     { ...osFront([589.8, 190], [575.3, 140.3], 36), h: 4.2, front: 'range' },
     { ...osFront([575.3, 140.3], [570.4, 123.6], 42), brickType: 'brickBrewery', h: 4.4, front: 'narrow' },
@@ -895,8 +915,7 @@ export const SQUARE_BUILDINGS = {
   dukeEast: [
     { x: 14.002, z: -38.464, rotY: -1.4398, w: 14.619, d: 6.503, h: 5.3, isRender: true, hasAwning: true },
     { ...osFront([635.1, 166.4], [641, 211], 50), brickType: 'brickBrewery', h: 5.1, front: 'whitePair' },
-    // Set back from the pavement, on bare ground
-    { ...osFront([622, 80], [643, 151], 56), h: 5.4, setBack: true, downpipe: 'right', isRender: true, hasAwning: false },
+    blossSite(),
     { ...osFront([597.15, -4], [622, 80], 55), h: 5.2, downpipe: 'right', isRender: false, hasAwning: false },
     { ...sheetFront([679, 389], [684, 438], 28), h: 5.3, downpipe: 'left', isRender: false, hasAwning: false },
     { ...sheetFront([675, 349], [679, 389], 24), h: 5.1, downpipe: 'left', isRender: false, hasAwning: false },
@@ -1255,7 +1274,7 @@ export const PAVEMENT_RIBBONS = [
     width: 2.35,
     // Historically, the raised pavement ended at the Post Office (W. M. Harris, Stratfords, Old Vicarage & Church St North had no pavement!)
     // Along Duke Street West from the Wheatsheaf drainpipe corner to the yard entrance on the left, archival photography shows only a ~0.42m stone verge.
-    widths: [2.35, 2.35, 2.35, 0.62, 0.42, 0.42, 0.42, 0.42],
+    widths: [2.35, 2.35, 2.35, 0.62, 0.42, 0.42, 0.62, 0.78], // widening past the barn, whose wall stands back
     pts: [
       [-11.80, -7.20],  // Post Office SW corner (pavement ends cleanly at the Post Office / W. M. Harris seam!)
       [-4.18, -13.97],  // Post Office / Commercial Hotel seam
@@ -1263,8 +1282,8 @@ export const PAVEMENT_RIBBONS = [
       [4.76, -22.58],   // Commercial Hotel / Duke St West drainpipe corner
       [4.28, -25.15],   // Commercial Hotel Duke Street side wall (narrow 0.42m stone verge)
       [3.67, -28.42],   // Commercial Hotel / Duke Street West #0 seam
-      [2.38, -36.20],   // Duke Street West #0 / #1 seam
-      [1.02, -44.47]    // Duke Street West #1 north corner (stops cleanly at yard entrance on the left)
+      [2.18, -36.16],   // Duke Street West #0 / #1 seam
+      [0.66, -44.60]    // Duke Street West #1 north corner (stops cleanly at yard entrance on the left)
     ],
     radii: [3.0, 0.0, 1.5, 0.0, 1.0, 1.0],
     endReturn: 0.42
@@ -1295,8 +1314,7 @@ export const PAVEMENT_RIBBONS = [
     widths: [2.10, 2.10, 2.10, 2.10, 2.10, 2.10 + SQUARE_BUILDINGS.dukeEastCottages.bayProjection, 2.10, 2.10],
     pts: [
       ...sheetOutline([672, 321], [679, 389]),
-      [2.96, -82.89],   // North end of the OSM 311838164 outline
-      [8.47, -55.59],   // Duke Street East mid bend
+      ...dukeEastEdge,
       [11.73, -30.79],  // Duke Street East south end (exact OSM 186237896)
       SQUARE_BUILDINGS.dukeEastCottages.polyWorld[2],
       (({ x, z }) => [x, z])(breweryLocalToWorld(...BREWERY_PLAN_POLYS.residence.pts[1])), // Manager's Residence SW corner

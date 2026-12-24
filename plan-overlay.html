@@ -468,7 +468,7 @@
         oldVicarageRear2: 'Old Vicarage Rear Wing 2',
         radhuniWestRear: 'Old Library Rear West Projection',
         radhuniEastRear: 'Old Library Rear East Projection',
-        dukeEastRear0: 'Jackman, Busby, Lacey & Bloss Rear Wing',
+        dukeEastRear0: 'Jackman & Busby Rear Wing',
         dukeWestRear2: 'Duke Street West Rear Wing',
         dukeWestRear3: 'Mid-Duke Street Rear Wing',
         cesRearMid: 'Church St South Rear Mid Wing',
@@ -538,16 +538,20 @@
         for (const [name, count] of groups) {
           for (let k = 0; k < count; k++) {
             const b = row[i++];
-            town.push({ name, label: k === count >> 1 ? name : '', category: 'town',
-              pts: b.polyWorld || rectPoly(b.x,b.z,b.rotY,b.w,b.d) });
+            const pts = b.polyWorld || rectPoly(b.x,b.z,b.rotY,b.w,b.d);
+            if (b.shopFace) {
+              pts[2] = localToWorld(b.x,b.z,b.rotY,b.w/2,b.d/2+b.shopFace.right);
+              pts[3] = localToWorld(b.x,b.z,b.rotY,-b.w/2,b.d/2+b.shopFace.left);
+            }
+            town.push({ name, label: k === count >> 1 ? name : '', category: 'town', pts });
           }
         }
       }
       addStreetRow(SQUARE_BUILDINGS.dukeWest, [['H. Nottingham',1],['Giles Rogers & Cottages',2],
         ['Jacobs’ Smithy',4],['The Crown',1],['Tapping & Orchard',5]]);
       addStreetRow([SQUARE_BUILDINGS.buckinghamArms], [['Buckingham Arms',1]]);
-      addStreetRow(SQUARE_BUILDINGS.dukeEast, [['Jackman, Busby, Lacey & Bloss',1],['Lacey & Syred',1],
-        ['Duke St East Cottages',4],['North Duke St & Gas Co.',1]]);
+      addStreetRow(SQUARE_BUILDINGS.dukeEast, [['Jackman & Busby',1],['Lacey & Syred',1],
+        ['Bloss & Son',1],['Duke St East Cottages',3],['North Duke St & Gas Co.',1]]);
       if (SQUARE_BUILDINGS.dukeEastCottages) {
         const b = SQUARE_BUILDINGS.dukeEastCottages;
         town.push({ name: 'Samuel Adcock’s Shop & House', category: 'town', pts: b.polyWorld });
