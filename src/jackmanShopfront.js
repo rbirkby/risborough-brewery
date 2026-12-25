@@ -149,90 +149,247 @@ export class Pieces {
   }
 }
 
-// The head is lofted from poll to muzzle, then hung forward from the shield.
-function addCowHead(glaze, relief, x, y, z) {
-  const head = new Pieces(), dark = new Pieces();
-  // Position along the face, half width, forehead side, throat side.
-  const sections = [
-    [0, .036, .014, -.035], [.05, .078, .040, -.060], [.13, .099, .054, -.080],
-    [.24, .106, .058, -.090], [.32, .099, .057, -.092], [.43, .079, .053, -.086],
-    [.55, .066, .050, -.074], [.67, .061, .048, -.064], [.77, .069, .052, -.062],
-    [.87, .079, .055, -.060], [.95, .071, .044, -.050], [1, .042, .016, -.026]
-  ];
-  const length = .36, sides = 24;
-  const vertices = [], faces = [];
-  for (const [t, half, front, back] of sections) {
+// The bull's head, after Richard's close photograph: a long face with flat, glossy
+// cheeks, heavy lids, cupped ears under forward-curving horns, and a shock of wavy
+// hair from the poll to between the eyes. Sizes in metres before the pose is applied.
+// x runs across the face, y down from the poll and z out from the forehead.
+const HEAD_LENGTH = .335, HEAD_TILT = .46;
+
+// Position along the face, half width, front, and how squarely the front is cut.
+const HEAD_SECTIONS = [
+  [0, .058, .012, .90], [.06, .076, .038, .85], [.15, .086, .056, .78], [.28, .092, .063, .72],
+  [.40, .096, .060, .68], [.50, .088, .055, .64], [.61, .073, .050, .62], [.71, .067, .048, .64],
+  [.80, .073, .052, .70], [.88, .079, .053, .78], [.95, .076, .046, .84], [1, .068, .034, .90]
+];
+
+function headSection(t) {
+  let i = 1;
+  while (i < HEAD_SECTIONS.length - 1 && HEAD_SECTIONS[i][0] < t) i++;
+  const p = HEAD_SECTIONS[Math.max(0, i - 2)], a = HEAD_SECTIONS[i - 1], b = HEAD_SECTIONS[i];
+  const q = HEAD_SECTIONS[Math.min(HEAD_SECTIONS.length - 1, i + 1)];
+  const u = (t - a[0]) / (b[0] - a[0]);
+  const blend = k => {
+    const slopeA = (b[k] - p[k]) / (b[0] - p[0]) * (b[0] - a[0]), slopeB = (q[k] - a[k]) / (q[0] - a[0]) * (b[0] - a[0]);
+    return a[k] + u * (slopeA + u * (3 * (b[k] - a[k]) - 2 * slopeA - slopeB + u * (2 * (a[k] - b[k]) + slopeA + slopeB)));
+  };
+  return { half: blend(1), front: blend(2), square: blend(3) };
+}
+
+// Raised and hollowed places, mirrored: line from, line to, radius, height.
+const HEAD_MODELLING = [
+  [[.056, -.112, .062], [.094, -.106, .022], .017, .017],   // brow
+  [[.094, -.106, .022], [.104, -.126, -.020], .017, .008],  // temple
+  [[.060, -.140, .054], [.070, -.152, .044], .011, -.008],  // inner corner of the eye
+  [[.100, -.172, -.010], [.078, -.212, .024], .019, .007],  // cheekbone
+  [[.066, -.170, .046], [.058, -.205, .046], .014, -.007],  // hollow by the nose
+  [[.076, -.222, -.015], [.070, -.250, -.005], .028, -.007], // behind the muzzle
+  [[.048, -.272, .050], [.062, -.280, .038], .013, -.021],  // nostril
+  [[.048, -.252, .054], [.070, -.264, .036], .011, .007],   // wing of the nostril
+  [[.000, -.352, .024], [.052, -.346, .006], .006, -.009],  // mouth
+  [[.052, -.346, .006], [.066, -.322, -.070], .006, -.010],
+  [[.000, -.285, .054], [.000, -.322, .046], .008, -.005]   // cleft of the nose
+].map(([a, b, radius, height]) => ({ a: new THREE.Vector3(...a), b: new THREE.Vector3(...b), radius, height }));
+
+const headLine = new THREE.Line3(), headNear = new THREE.Vector3(), headPlace = new THREE.Vector3();
+
+// A point on the face: t from the poll to the lips, angle 0 to the right and a quarter turn to the front.
+// Past the lips, `close` draws the chin and jaw together underneath, from 0 to 1.
+function headPoint(t, angle, target, close = 0) {
+  const { half, front, square } = headSection(t);
+  const c = Math.cos(angle), s = Math.sin(angle), middle = front - .062;
+  let x = Math.sign(c) * Math.abs(c) ** square * half, z, nx = c, nz = s;
+  if (s >= 0) z = middle + s ** square * .062;
+  else {
+    // Jaw and throat run back into the shield, narrowing below the cheeks.
+    const depth = .085 + t * HEAD_LENGTH * Math.tan(HEAD_TILT);
+    z = middle + s * depth;
+    x *= 1 - .30 * s * s * THREE.MathUtils.smoothstep(t, .15, .6);
+  }
+  // The underside of the jaw is level once the head is tilted out from the wall.
+  let y = -t * HEAD_LENGTH + (front - z) * Math.tan(HEAD_TILT) * THREE.MathUtils.smoothstep(t, .55, .97);
+  const turn = Math.cos(close * Math.PI / 2), drop = Math.sin(close * Math.PI / 2);
+  x *= turn;
+  y -= drop * (s > 0 ? .040 : .040 + .012 * s);
+  z -= Math.max(0, s) * .034 * (1 - turn);
+  nx *= turn;
+  nz *= turn;
+  headPlace.set(Math.abs(x), y, z);
+  let lift = 0;
+  for (const { a, b, radius, height } of HEAD_MODELLING) {
+    const distance = headLine.set(a, b).closestPointToPoint(headPlace, true, headNear).distanceToSquared(headPlace);
+    if (distance < radius * radius * 6) lift += height * Math.exp(-distance / (radius * radius));
+  }
+  // Folds of skin and hair along the jaw.
+  if (s < 0) lift += .0034 * Math.sin(t * 74 + s * 5) * -s * THREE.MathUtils.smoothstep(t, .5, .7);
+  return target.set(x + nx * lift, y - drop * lift, z + nz * lift);
+}
+
+// Where the forehead or nose lies at a given distance from the centre line.
+function headFront(x, t, target) {
+  const { half, square } = headSection(t);
+  return headPoint(t, Math.acos(THREE.MathUtils.clamp(Math.sign(x) * Math.min(1, Math.abs(x) / half) ** (1 / square), -1, 1)), target);
+}
+
+function addBullsHead(bronze, x, y, z) {
+  const head = new Pieces();
+  const rows = 62, face = 50, sides = 56, vertices = [], faces = [];
+  const point = new THREE.Vector3();
+  for (let i = 0; i <= rows; i++) {
     for (let j = 0; j < sides; j++) {
-      const a = j / sides * TAU, c = Math.cos(a), s = Math.sin(a);
-      const px = Math.sign(c) * Math.abs(c) ** .8 * half;
-      let pz = (front + back) / 2 + Math.sign(s) * Math.abs(s) ** .8 * (front - back) / 2;
-      // Hollow the cheeks below the eyes, either side of the nose bone.
-      if (s > 0 && t > .33 && t < .75) pz -= .013 * Math.sin(Math.abs(c) * Math.PI);
-      vertices.push(px, -t * length, pz);
+      // Crowd the points towards the front, where the modelling is.
+      const u = j / sides * TAU;
+      headPoint(Math.min(1, i / face), u + .28 * Math.cos(u), point, Math.max(0, i - face) / (rows - face));
+      vertices.push(point.x, point.y, point.z);
+      if (i < rows) {
+        const a = i * sides + j, b = i * sides + (j + 1) % sides;
+        faces.push(a, b, a + sides, b, b + sides, a + sides);
+      }
     }
   }
-  for (let i = 0; i < sections.length - 1; i++) {
-    for (let j = 0; j < sides; j++) {
-      const a = i * sides + j, b = i * sides + (j + 1) % sides;
-      faces.push(a, a + sides, b, b, a + sides, b + sides);
-    }
-  }
-  for (const [start, flip] of [[0, false], [(sections.length - 1) * sides, true]]) {
-    for (let j = 1; j < sides - 1; j++) {
-      faces.push(start, ...(flip ? [start + j + 1, start + j] : [start + j, start + j + 1]));
-    }
-  }
+  for (let j = 1; j < sides - 1; j++) faces.push(0, j + 1, j);
   const skull = new THREE.BufferGeometry();
   skull.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
-  // The rings run anticlockwise when seen from the poll.
-  for (let i = 0; i < faces.length; i += 3) [faces[i + 1], faces[i + 2]] = [faces[i + 2], faces[i + 1]];
   skull.setIndex(faces);
   skull.computeVertexNormals();
   head.add(skull);
 
   for (const side of [-1, 1]) {
-    // Short horns, curving out and then up to the tip.
-    head.taper([[side * .050, -.018, -.012], [side * .105, .000, -.010], [side * .158, -.004, .014],
-      [side * .196, .008, .044], [side * .210, .034, .074]], t => .030 * (1 - t) ** .6 + .005, 18, 10);
-    head.taper([[side * .070, -.060, -.030], [side * .110, -.068, -.026], [side * .150, -.086, -.012],
-      [side * .172, -.104, .000]], t => .006 + .023 * Math.sin(Math.PI * Math.min(1, t * .9 + .1)), 12, 8, .5);
-    // Eye, with heavy lids above and below.
-    dark.add(new THREE.SphereGeometry(.018, 10, 8), side * .087, -.100, .040);
-    head.taper([[side * .058, -.092, .056], [side * .078, -.078, .056], [side * .100, -.084, .036],
-      [side * .107, -.102, .010]], () => .0088, 10, 6);
-    head.taper([[side * .062, -.108, .054], [side * .084, -.120, .046], [side * .103, -.114, .020]], () => .006, 8, 6);
-    // Flared nostrils and the corner of the mouth.
-    const nostril = new THREE.TorusGeometry(.0145, .0062, 6, 12);
-    const hollow = new THREE.SphereGeometry(.0115, 8, 6);
-    hollow.scale(1, 1.25, .5);
-    hollow.rotateY(side * .75);
-    dark.add(hollow, side * .042, -.306, .047);
-    nostril.scale(1, 1.25, 1);
-    nostril.rotateY(side * .75);
-    head.add(nostril, side * .042, -.306, .047);
-    head.taper([[side * .008, -.340, .036], [side * .048, -.336, .030], [side * .074, -.316, .000]],
-      () => .0055, 10, 6);
+    const at = (px, py, pz) => [side * px, py, pz];
+    // Stout horns, out from the poll and then forward to a blunt tip.
+    head.taper([at(.040, -.030, -.022), at(.086, -.020, -.014), at(.132, -.026, .014), at(.162, -.062, .064), at(.170, -.116, .118)],
+      t => (.034 - .021 * t ** 1.25) * Math.sqrt(1.02 - Math.max(0, (t - .86) / .14) ** 2), 32, 14);
+    // Collar of skin at the root of the horn.
+    head.taper([at(.070, -.052, .012), at(.090, -.044, -.004), at(.092, -.034, -.036)], t => .006 + .008 * Math.sin(Math.PI * t), 10, 8);
+
+    // Eyeball between folded lids, looking outwards.
+    const angle = side > 0 ? .60 : Math.PI - .60;
+    const eye = headPoint(.415, angle, new THREE.Vector3());
+    const out = new THREE.Vector3(side * .80, .04, .60).normalize();
+    const along = new THREE.Vector3(-side * .52, -.42, .70);
+    along.addScaledVector(out, -along.dot(out)).normalize();
+    const up = new THREE.Vector3().crossVectors(along, out).multiplyScalar(-side).normalize();
+    if (up.y < 0) up.negate();
+    const ball = new THREE.SphereGeometry(.0195, 18, 12);
+    head.add(ball, eye.x - out.x * .0095, eye.y - out.y * .0095, eye.z - out.z * .0095);
+    const lid = (from, to, wide, high, lift, radius) => {
+      const points = [];
+      for (let i = 0; i <= 8; i++) {
+        const a = from + (to - from) * i / 8;
+        const bulge = lift * (.35 + .65 * Math.abs(Math.sin(a)));
+        points.push(eye.clone().addScaledVector(along, Math.cos(a) * wide).addScaledVector(up, Math.sin(a) * high)
+          .addScaledVector(out, bulge).toArray());
+      }
+      head.taper(points, t => radius * (.55 + .45 * Math.sin(Math.PI * t)), 16, 7);
+    };
+    lid(-.10, Math.PI + .10, .0276, .0165, .0085, .0066);
+    lid(.10, Math.PI - .10, .0350, .0268, .0040, .0074);
+    lid(-.05, -Math.PI + .05, .0272, .0140, .0050, .0050);
+
+    // Nostril: a hollow in a rim that curls in on itself.
+    const nose = new THREE.Vector3(side * .0570, -.274, .046);
+    const face = new THREE.Vector3(side * .62, -.10, .78).normalize();
+    const across = new THREE.Vector3(side * .75, .15, -.60);
+    across.addScaledVector(face, -across.dot(face)).normalize();
+    const rise = new THREE.Vector3().crossVectors(face, across).multiplyScalar(side);
+    if (rise.y < 0) rise.negate();
+    const curl = [];
+    for (let i = 0; i <= 14; i++) {
+      const t = i / 14, a = -.9 + t * 4.6, radius = .0175 - .0070 * t ** 2;
+      curl.push(nose.clone().addScaledVector(across, Math.cos(a) * radius * 1.15).addScaledVector(rise, Math.sin(a) * radius * .85)
+        .addScaledVector(face, -.002 - .004 * t).toArray());
+    }
+    head.taper(curl, t => .0020 + .0048 * Math.sin(Math.PI * (.10 + .80 * t)), 22, 6);
+    addBullsEar(head, side);
   }
-  // Rows of tight curls between the horns, falling over the forehead.
-  for (const [row, count, spread, depth] of [[.020, 6, .070, .012], [-.004, 7, .080, .044],
-    [-.028, 6, .072, .060], [-.052, 5, .054, .064], [-.076, 3, .028, .064]]) {
+
+  // Wavy locks in overlapping rows, narrowing to a point between the eyes.
+  const lockRandom = seeded(1903);
+  for (let row = 0; row < 11; row++) {
+    const from = -.015 + row * .049, spread = .070 * (1 - (row / 12.5) ** 1.7);
+    const count = Math.max(2, Math.round(spread / .0095));
     for (let i = 0; i < count; i++) {
-      const u = count > 1 ? i / (count - 1) * 2 - 1 : 0;
-      const curl = new THREE.TorusGeometry(.0115, .0078, 6, 9);
-      curl.rotateX((i % 2 ? .5 : -.4));
-      curl.rotateY(u * .7);
-      head.add(curl, u * spread, row + (i % 2) * .006, depth - .018 * u * u);
+      const u = count > 1 ? (i + (row % 2 ? .5 : 0)) / (count - .5) * 2 - 1 : 0;
+      const start = u * spread, sway = (lockRandom() < .5 ? -1 : 1) * (.006 + .005 * lockRandom());
+      const length = .110 + .035 * lockRandom(), points = [];
+      for (let j = 0; j <= 5; j++) {
+        const s = j / 5, t = from + s * length;
+        // The tip hooks back on itself like a flame.
+        const px = start * (1 + .10 * s) + sway * Math.sin(s * 4.6) + u * .004;
+        headFront(px, Math.max(.004, t), point);
+        points.push([point.x, point.y + (t < .004 ? .012 : 0), point.z + .004 + .007 * Math.sin(Math.PI * Math.min(1, s * 1.15))]);
+      }
+      head.taper(points, t => .0012 + .0076 * Math.sin(Math.PI * (.22 + .78 * t)) ** .8, 10, 6, .9);
     }
   }
-  const pose = new THREE.Matrix4().compose(
-    new THREE.Vector3(),
-    new THREE.Quaternion().setFromEuler(new THREE.Euler(-.50, .20, 0, 'YXZ')),
-    new THREE.Vector3().setScalar(1.08)
-  );
-  // Shallow enough to suit the front, but still the boldest part of it.
-  pose.premultiply(new THREE.Matrix4().makeScale(1, 1, .62)).setPosition(x, y, z);
-  for (const part of head.parts) relief.add(part.applyMatrix4(pose));
-  for (const part of dark.parts) glaze.add(part.applyMatrix4(pose));
+
+  const pose = new THREE.Matrix4().compose(new THREE.Vector3(x, y, z),
+    new THREE.Quaternion().setFromEuler(new THREE.Euler(-HEAD_TILT, 0, 0)), new THREE.Vector3().setScalar(.96));
+  for (const part of head.parts) bronze.add(part.applyMatrix4(pose));
+}
+
+function seeded(seed) {
+  return () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+}
+
+// A cupped ear with a thick rolled edge, hanging out and back from below the horn.
+function addBullsEar(head, side) {
+  const root = new THREE.Vector3(side * .074, -.076, -.022), tip = new THREE.Vector3(side * .164, -.130, -.078);
+  const wide = new THREE.Vector3(side * .25, .95, .10).normalize(), deep = new THREE.Vector3(side * .66, -.10, .74).normalize();
+  const lengths = 12, widths = 10;
+  const place = (u, v, back) => {
+    const half = .056 * Math.sin(Math.PI * Math.min(1, .16 + .84 * u)) ** .62;
+    const cup = (1 - v * v) * .036 * Math.sin(Math.PI * (.18 + .72 * u)) + back;
+    return root.clone().lerp(tip, u).addScaledVector(wide, v * half - .008 * u * u).addScaledVector(deep, -cup);
+  };
+  for (const back of [0, .007]) {
+    const vertices = [], faces = [];
+    for (let i = 0; i <= lengths; i++) for (let j = 0; j <= widths; j++) {
+      vertices.push(...place(i / lengths, j / widths * 2 - 1, back).toArray());
+      if (i < lengths && j < widths) {
+        const a = i * (widths + 1) + j, b = a + widths + 1;
+        const quad = [a, b, a + 1, a + 1, b, b + 1];
+        faces.push(...(side > 0 === (back === 0) ? quad : quad.reverse()));
+      }
+    }
+    const surface = new THREE.BufferGeometry();
+    surface.setAttribute('position', new THREE.Float32BufferAttribute(vertices, 3));
+    surface.setIndex(faces);
+    surface.computeVertexNormals();
+    head.add(surface);
+  }
+  const edge = [];
+  for (let i = 0; i <= 10; i++) edge.push(place(i / 10, 1, .003).toArray());
+  for (let i = 9; i >= 0; i--) edge.push(place(i / 10, -1, .003).toArray());
+  head.taper(edge, t => .0052 + .0022 * Math.sin(t * 21), 40, 7);
+  // Hair inside the ear.
+  for (const v of [-.35, .05, .42]) {
+    head.taper([0, .35, .7].map((u, i) => place(.08 + u, v * (1 - .3 * u), -.003 - .002 * i).toArray()), t => .0045 * (1 - t) + .001, 8, 5);
+  }
+}
+
+// Leaves spring from behind the ears, follow the jaw down the shield and meet at a rosette.
+function addShieldFoliage(bronze, x, y, z) {
+  const leafRandom = seeded(77);
+  for (const side of [-1, 1]) {
+    const stem = [[.094, -.120], [.102, -.180], [.098, -.240], [.076, -.300], [.036, -.340], [.004, -.350]];
+    const curve = new THREE.CatmullRomCurve3(stem.map(([px, py]) => new THREE.Vector3(x + side * px, y + py, z + .010)));
+    bronze.taper(curve.points.map(p => p.toArray()), () => .009, 24, 6);
+    for (let i = 0; i < 15; i++) {
+      const p = curve.getPointAt((i + .3) / 15), along = curve.getTangentAt((i + .3) / 15);
+      const out = new THREE.Vector3(along.y, -along.x, 0).multiplyScalar(i % 2 ? 1 : -1);
+      const length = .044 + .016 * leafRandom(), spread = .013 + .011 * leafRandom();
+      const tip = p.clone().addScaledVector(along, length).addScaledVector(out, spread * (.5 + leafRandom()));
+      const middle = p.clone().addScaledVector(along, length * .5).addScaledVector(out, spread);
+      bronze.taper([[p.x, p.y, p.z + .004], [middle.x, middle.y, z + .026], [tip.x, tip.y, z + .017]],
+        t => .0015 + .0105 * Math.sin(Math.PI * (.12 + .82 * t)), 8, 6, .7);
+    }
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = i / 7 * TAU + .3;
+    bronze.taper([[x, y - .352, z + .022], [x + Math.cos(a) * .018, y - .352 + Math.sin(a) * .018, z + .040],
+      [x + Math.cos(a) * .034, y - .352 + Math.sin(a) * .030, z + .024]], t => .003 + .010 * Math.sin(Math.PI * (.15 + .7 * t)), 8, 6, .7);
+  }
+  bronze.add(new THREE.SphereGeometry(.013, 10, 8), x, y - .352, z + .042);
 }
 
 function addWreath(relief, x, y, z) {
@@ -308,7 +465,7 @@ function addPediment(glaze, relief, base) {
     glaze.moulding([[back, 0], [.70, 0], [.70, .05], [.725, .062], [.748, .092], [.765, .096], [.765, .122], [back, .122]],
       .20, side * .645, base);
     // Scrolling acanthus fills the space between the shield and the arch.
-    for (const [cx, cy, r, turn] of [[.158, .165, .046, 0], [.250, .098, .040, 1.1], [.180, .062, .028, 2.4]]) {
+    for (const [cx, cy, r, turn] of [[.196, .160, .044, 0], [.268, .092, .036, 1.1], [.232, .042, .020, 2.4]]) {
       const points = [];
       for (let i = 0; i <= 14; i++) {
         const t = i / 14, a = turn + t * 8.2, radius = r * (1 - .78 * t);
@@ -324,42 +481,76 @@ function addPediment(glaze, relief, base) {
     relief.taper([[side * .125, spring + .035, .655], [side * .21, spring + .030, .662], [side * .325, spring + .042, .655]],
       t => .016 * (1 - t) + .004, 12, 6);
   }
-  // Dark shield with a ledge and two blocks beneath the head.
-  glaze.box(0, spring + .180, .660, .225, .330, .040);
-  glaze.box(0, spring + .022, .695, .270, .028, .105);
+  // Deep shield standing proud of the arch, with a ledge and two blocks beneath.
+  glaze.box(0, spring + .250, .690, .270, .430, .180);
+  glaze.box(0, spring + .026, .700, .300, .026, .230);
   for (const side of [-1, 1]) {
-    glaze.box(side * .106, spring + .185, .684, .014, .300, .014);
-    glaze.box(side * .050, spring - .006, .706, .048, .030, .075);
+    glaze.box(side * .062, spring - .004, .706, .056, .034, .130);
   }
   // A thick garland hangs below the ledge from either side.
   const swag = [];
   for (let i = 0; i <= 16; i++) {
     const a = Math.PI + i / 16 * Math.PI;
-    swag.push([Math.cos(a) * .172, spring + .100 + Math.sin(a) * .135, .735 - .045 * Math.abs(Math.cos(a))]);
+    swag.push([Math.cos(a) * .188, spring + .150 + Math.sin(a) * .200, .735 - .045 * Math.abs(Math.cos(a))]);
   }
   relief.taper(swag, t => .015 + .012 * Math.sin(Math.PI * t), 32, 8);
   for (let i = 1; i < 32; i++) {
     const t = i / 32, a = Math.PI + t * Math.PI, out = (i % 2 ? 1 : -1) * .010;
-    relief.leaf(Math.cos(a) * (.172 + out), spring + .100 + Math.sin(a) * (.135 + out),
+    relief.leaf(Math.cos(a) * (.188 + out), spring + .150 + Math.sin(a) * (.200 + out),
       .750 - .045 * Math.abs(Math.cos(a)), .034, .019, a + Math.PI / 2 + (i % 2 ? .4 : -.4), .018);
   }
 }
 
-// Tiled pilaster, from Richard's photograph of the shop's side: olive margins round a
-// sunk sage-green panel in an ivory moulding, over a half-round and a dark plinth.
-// Richard notes that it is virtually flush with the walls on either side.
-// The photograph ends below the console, so the top of the panel repeats the foot.
-function addPilaster({ glaze, ivory, sage }, x, foot, top, console, width) {
-  const back = -.02, front = .115, shaft = width - .02, half = shaft / 2;
-  const plinth = foot + .43, panelBottom = plinth + .155, panelTop = console - .095;
-  const opening = half - .057, field = opening - .032;
-  const slab = (y0, y1, x0, x1, face) => glaze.box(x + (x0 + x1) / 2, (y0 + y1) / 2, (back + face) / 2, x1 - x0, y1 - y0, face - back);
-  slab(foot, top, -half, half, front - .025);
-  slab(foot, top, -half, -opening, front);
-  slab(foot, top, opening, half, front);
-  slab(foot, panelBottom, -opening, opening, front);
-  slab(panelTop, top, -opening, opening, front);
-  slab(foot, plinth, -width / 2, width / 2, front + .008);
+// A face of olive tiles round sunk sage panels in ivory mouldings, as in Richard's
+// photograph of the pilasters. Panels are [left, right, bottom, top]; the period
+// photograph shows the same work lining the recess and below the shop window.
+function addTiledFace({ glaze, ivory, sage }, { x, z, width, foot, plinth, top, panels, jointsTo = top }) {
+  const back = z - .135, half = width / 2;
+  const path = (left, right, bottom, up, Kind) => new Kind([[left, bottom], [right, bottom], [right, up], [left, up]]
+    .map(([px, py]) => new THREE.Vector2(px, py)));
+  const face = path(-half, half, foot, top, THREE.Shape);
+  face.holes = panels.map(p => path(...p, THREE.Path));
+  glaze.add(new THREE.ExtrudeGeometry(face, { depth: .025, bevelEnabled: false }), x, 0, z - .025);
+  glaze.box(x, (foot + top) / 2, (back + z - .025) / 2, width, top - foot, z - .025 - back);
+
+  for (const [left, right, bottom, up] of panels) {
+    const mid = x + (left + right) / 2, middle = (bottom + up) / 2, w = right - left, h = up - bottom, flat = .032;
+    sage.box(mid, middle, z - .022, w - 2 * flat, h - 2 * flat, .012);
+    for (const side of [-1, 1]) {
+      ivory.box(mid + side * (w - flat) / 2, middle, z - .019, flat, h, .016);
+      ivory.box(mid, middle + side * (h - flat) / 2, z - .019, w, flat, .016);
+    }
+    // Bold outer roll, a flat, then a fine inner bead.
+    for (const [radius, inset, at] of [[.0100, .0110, z - .010], [.0045, .0280, z - .011]]) {
+      for (const side of [-1, 1]) {
+        ivory.add(new THREE.CylinderGeometry(radius, radius, h - 2 * inset, 10), mid + side * (w / 2 - inset), middle, at);
+        const rail = new THREE.CylinderGeometry(radius, radius, w - 2 * inset, 10);
+        rail.rotateZ(Math.PI / 2);
+        ivory.add(rail, mid, middle + side * (h / 2 - inset), at);
+      }
+    }
+  }
+
+  // Pale joints between the courses, following the face of each part.
+  for (let y = plinth + .235; y < jointsTo - .03; y += .235) {
+    let from = -half;
+    for (const [left, right] of [...panels.filter(p => y > p[2] - .01 && y < p[3] + .01), [half, half]]) {
+      if (left - from > .004) ivory.box(x + (from + left) / 2, y, z, left - from, .0025, .0012);
+      from = right;
+    }
+    for (const [left, right, bottom, up] of panels) {
+      if (y > bottom + .04 && y < up - .04) glaze.box(x + (left + right) / 2, y, z - .016, right - left - .064, .0022, .0012);
+    }
+  }
+  ivory.box(x, plinth, z, width, .003, .0012);
+}
+
+// Richard notes that the pilasters are virtually flush with the walls on either side.
+function addPilaster(finishes, x, { foot, plinth, top, panel, width }) {
+  const { glaze } = finishes, back = -.02, front = .115, half = width / 2 - .01, opening = half - .057;
+  addTiledFace(finishes, { x, z: front, width: width - .02, foot, plinth: plinth + .047, top,
+    panels: [[-opening, opening, ...panel]], jointsTo: panel[1] + .09 });
+  glaze.box(x, (foot + plinth) / 2, (back + front + .008) / 2, width, plinth - foot, front + .008 - back);
   // Half-round on the front and both returns.
   const roll = new THREE.CapsuleGeometry(.024, width - .012, 5, 12);
   roll.rotateZ(Math.PI / 2);
@@ -369,47 +560,55 @@ function addPilaster({ glaze, ivory, sage }, x, foot, top, console, width) {
     end.rotateX(Math.PI / 2);
     glaze.add(end, x + side * (width / 2 - .006), plinth + .022, (front + back) / 2);
   }
-
-  const height = panelTop - panelBottom, middle = (panelTop + panelBottom) / 2;
-  sage.box(x, middle, front - .022, field * 2, height, .012);
-  // Bold outer roll, a flat, then a fine inner bead.
-  const bead = (radius, inset, z) => {
-    const across = 2 * (opening - inset), up = height - 2 * inset;
-    for (const side of [-1, 1]) {
-      ivory.add(new THREE.CylinderGeometry(radius, radius, up, 10), x + side * across / 2, middle, z);
-      const rail = new THREE.CylinderGeometry(radius, radius, across, 10);
-      rail.rotateZ(Math.PI / 2);
-      ivory.add(rail, x, middle + side * up / 2, z);
-    }
-  };
-  for (const side of [-1, 1]) {
-    ivory.box(x + side * (opening + field) / 2, middle, front - .019, opening - field, height, .016);
-    ivory.box(x, middle + side * (height - opening + field) / 2, front - .019, opening * 2, opening - field, .016);
-  }
-  bead(.0100, .0110, front - .010);
-  bead(.0045, .0280, front - .011);
-
-  // Pale joints between the courses, following the face of each part.
-  for (let y = plinth + .235; y < console - .03; y += .235) {
-    for (const side of [-1, 1]) ivory.box(x + side * (opening + half) / 2, y, front, half - opening, .0025, .0012);
-    if (y > panelBottom + .04 && y < panelTop - .04) glaze.box(x, y, front - .016, field * 2, .0022, .0012);
-  }
-  ivory.box(x, plinth + .047, front, shaft, .003, .0012);
 }
 
-// Origin at the centre of the shop, on the wall face. `width` is measured over the pilasters.
-export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
-  const glaze = new Pieces(), relief = new Pieces(), ivory = new Pieces(), sage = new Pieces();
+// The recess, from the period photograph: two bays of tiles on each side, the inner
+// one divided at the level of the sill, and a row of panels below the shop window.
+function addRecess({ glaze, ivory, sage }, { inner, foot, plinth, panel, inset, sill, door, soffit }) {
+  const split = -.145, lower = [plinth + .095, sill - .180], upper = [sill - .050, soffit - .15];
+  for (const side of [-1, 1]) {
+    const lining = { glaze: new Pieces(), ivory: new Pieces(), sage: new Pieces() };
+    for (const [from, to, rows] of [[.113, split, [panel]], [split, -inset, [lower, upper]]]) {
+      const width = from - to, half = width / 2, margin = rows.length > 1 ? .050 : .045;
+      addTiledFace(lining, { x: side * (from + to) / 2, z: 0, width, foot, plinth, top: soffit,
+        panels: rows.map(row => [-half + margin, half - margin, ...row]) });
+    }
+    const turn = new THREE.Matrix4().makeRotationY(-side * Math.PI / 2).setPosition(side * (inner / 2 - .008), 0, 0);
+    for (const [name, pieces] of Object.entries({ glaze, ivory, sage })) {
+      for (const part of lining[name].parts) pieces.parts.push(part.applyMatrix4(turn));
+    }
+  }
+  const left = -inner / 2, width = door - left, count = 4, end = .080, gap = .056;
+  const each = (width - 2 * end - (count - 1) * gap) / count, panels = [];
+  for (let i = 0; i < count; i++) {
+    const from = -width / 2 + end + i * (each + gap);
+    panels.push([from, from + each, ...lower]);
+  }
+  addTiledFace({ glaze, ivory, sage }, { x: left + width / 2, z: -inset, width, foot, plinth, top: sill - .055, panels });
+  // Two pale rolls make the sill.
+  for (const [y, z, radius] of [[sill - .050, .008, .014], [sill - .012, .022, .012]]) {
+    const roll = new THREE.CylinderGeometry(radius, radius, width, 10);
+    roll.rotateZ(Math.PI / 2);
+    ivory.add(roll, left + width / 2, y, z - inset);
+  }
+  glaze.box(left + width / 2, sill - .031, -inset - .02, width, .050, .07);
+}
+
+// Origin at the centre of the shop, on the wall face. `width` is measured over the pilasters
+// `inset` is how far the windows stand back from the wall and `door` the left of the doorway.
+export function createJackmanSurround({ width, pilasterW, foot, plinth, fasciaTop, inset, sill, door, soffit }) {
+  const glaze = new Pieces(), relief = new Pieces(), ivory = new Pieces(), sage = new Pieces(), bronze = new Pieces();
   const inner = width - 2 * pilasterW, back = .30;
   const cornice = .180, block = fasciaTop + .330;
 
-  // Dentil course below a stepped cornice.
-  glaze.box(0, fasciaTop + .032, .575, inner, .064, .55);
+  // Dentil course below a stepped cornice, which is shallower than the blocks at its ends.
+  const top = new Pieces();
+  top.box(0, fasciaTop + .032, (.72 + back) / 2, inner, .064, .72 - back);
   const dentils = Math.round(inner / .068);
   for (let i = 0; i < dentils; i++) {
-    glaze.box((i + .5) / dentils * inner - inner / 2, fasciaTop + .038, .866, .040, .050, .036);
+    top.box((i + .5) / dentils * inner - inner / 2, fasciaTop + .038, .802, .040, .050, .164);
   }
-  glaze.moulding([[back, .064], [.888, .064], [.888, .084], [.902, .094], [.930, .102], [.942, .124],
+  top.moulding([[back, .064], [.888, .064], [.888, .084], [.902, .094], [.930, .102], [.942, .124],
     [.972, .130], [.972, .158], [.985, .166], [.985, cornice], [back, cornice]], inner, 0, fasciaTop);
 
   for (const side of [-1, 1]) {
@@ -426,13 +625,25 @@ export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
   }
   addPediment(glaze, relief, fasciaTop + cornice);
 
-  // The profiles above stand twice as far from the wall as the front really does.
-  const wall = .09, depth = .5;
+  // The profiles above stand about three times as far from the wall as the front really
+  // does, judging by the period photograph.
+  const wall = .09, depth = .34;
   for (const pieces of [glaze, relief]) pieces.setBack(back, wall, depth);
+  top.setBack(back, wall, .25);
+  glaze.parts.push(...top.parts);
+  const panel = [plinth + .135, fasciaTop - .75];
   for (const side of [-1, 1]) {
-    addPilaster({ glaze, ivory, sage }, side * (width - pilasterW) / 2, foot, fasciaTop, fasciaTop - .62, pilasterW);
+    addPilaster({ glaze, ivory, sage }, side * (width - pilasterW) / 2, { foot, plinth, top: fasciaTop, panel, width: pilasterW });
+    // A pale double roll finishes the foot of the fascia.
+    const roll = new THREE.CylinderGeometry(.013, .013, inner, 10);
+    roll.rotateZ(Math.PI / 2);
+    ivory.add(roll, 0, soffit + .012 + side * .014, .130 + side * .004);
   }
-  addCowHead(glaze, relief, 0, fasciaTop + cornice + .480, .345);
+  addRecess({ glaze, ivory, sage }, { inner, foot, plinth: plinth + .024, panel, inset, sill, door, soffit: soffit - .02 });
+  // The shield stands .16 from the wall face; the head hangs forward from it.
+  const poll = fasciaTop + cornice + .525;
+  addBullsHead(bronze, 0, poll, .328);
+  addShieldFoliage(bronze, 0, poll, .253);
 
   const glazed = new THREE.MeshStandardMaterial({
     name: 'Bottle-green glazed ware', roughness: .27, metalness: 0,
@@ -443,6 +654,11 @@ export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
     name: 'Olive glazed relief', roughness: .34, metalness: 0,
     map: glazeTexture('#777049', ['#474b2a', '#958a5c', '#5b5c34', '#a89c6e'], ['#30361f', '#b5aa7e'], 8)
   });
+  // Darker and glossier on the head, so that it catches the sky as in the photograph.
+  const headGlaze = new THREE.MeshStandardMaterial({
+    name: 'Bronze-olive glazed head', roughness: .20, metalness: 0,
+    map: glazeTexture('#6b6634', ['#535026', '#7c7741', '#5d5b2b', '#74703c'], [], 0)
+  });
   const surround = new THREE.Group();
   surround.name = 'Jackman glazed surround';
   const cream = new THREE.MeshStandardMaterial({
@@ -451,6 +667,6 @@ export function createJackmanSurround({ width, pilasterW, foot, fasciaTop }) {
   const pale = new THREE.MeshStandardMaterial({
     name: 'Sage glazed panel', roughness: .22, map: glazeTexture('#9ba384', ['#8f9776', '#a8af93', '#a0a383'], ['#878f72'], 5)
   });
-  surround.add(glaze.mesh(glazed, .8), relief.mesh(carved, .4), ivory.mesh(cream, .4), sage.mesh(pale, .5));
+  surround.add(glaze.mesh(glazed, .8), relief.mesh(carved, .4), ivory.mesh(cream, .4), sage.mesh(pale, .5), bronze.mesh(headGlaze, .4));
   return surround;
 }

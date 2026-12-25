@@ -9205,7 +9205,9 @@ function addChurchEndTimothyEastPair(root, mats) {
 }
 
 // Opening for Jackman's shop, measured from its centre, and the depth of the recess behind it.
-const JACKMAN_SHOP = { inset: 1.70, half: 1.29, top: 2.90, recess: .67 };
+const JACKMAN_SHOP = { inset: 1.70, half: 1.32, top: 2.90, recess: 1.15 };
+// House doorway against the shop's left pilaster, measured back from the same end of the block.
+const JACKMAN_DOORWAY = { from: 4.15, to: 3.34, top: 2.26, recess: .27 };
 
 // Part of a box, keeping the texture where it lay on the whole of it.
 function boxPart(size, from, to) {
@@ -9228,7 +9230,10 @@ function buildJackmanBody(w, h, d, material) {
   const body = new THREE.Group();
   const {inset,half,top,recess} = JACKMAN_SHOP;
   const [l,r,y,z] = [w/2-inset-half,w/2-inset+half,h/2,d/2];
-  for (const [from,to] of [[[-w/2,-y,-z],[l,y,z]],[[r,-y,-z],[w/2,y,z]],
+  const {from:doorFrom,to:doorTo,top:doorTop,recess:doorRecess} = JACKMAN_DOORWAY;
+  const [a,b] = [w/2-doorFrom,w/2-doorTo];
+  for (const [from,to] of [[[-w/2,-y,-z],[a,y,z]],[[b,-y,-z],[l,y,z]],[[r,-y,-z],[w/2,y,z]],
+    [[a,-y,-z],[b,doorTop-y,z-doorRecess]],[[a,doorTop-y,-z],[b,y,z]],
     [[l,-y,-z],[r,top-y,z-recess]],[[l,top-y,-z],[r,y,z]]]) {
     const part = new THREE.Mesh(boxPart([w,h,d],from,to),material);
     part.userData.isSquareCollider = from[1] === -y;
@@ -9367,7 +9372,8 @@ function addJackmanFront(g, w, d, h, mats) {
   // One face of brickwork over the whole of this half, with the shop let into it.
   // Above the eaves it carries on as a shallow parapet round the two-light sash.
   const [parapetL,parapetR,parapetTop] = [cx-shopW/2-.075,right-.055,5.64];
-  const face = new THREE.Shape([[0,0],[cx-JACKMAN_SHOP.half,0],[cx-JACKMAN_SHOP.half,JACKMAN_SHOP.top],
+  const [doorL,doorR,doorTop] = [right-JACKMAN_DOORWAY.from,right-JACKMAN_DOORWAY.to,JACKMAN_DOORWAY.top];
+  const face = new THREE.Shape([[0,0],[doorL,0],[doorL,doorTop],[doorR,doorTop],[doorR,0],[cx-JACKMAN_SHOP.half,0],[cx-JACKMAN_SHOP.half,JACKMAN_SHOP.top],
     [cx+JACKMAN_SHOP.half,JACKMAN_SHOP.top],[cx+JACKMAN_SHOP.half,0],[right,0],[right,h],[parapetR,h],
     [parapetR,parapetTop],[parapetL,parapetTop],[parapetL,h],[0,h]].map(([x,y])=>new THREE.Vector2(x,y)));
   place(new THREE.Mesh(new THREE.ExtrudeGeometry(face,{depth:.12,bevelEnabled:false}),
@@ -9396,20 +9402,51 @@ function addJackmanFront(g, w, d, h, mats) {
   box(mats.stone,cx,sashY-.885,.174,1.76,.094,.21);
   const narrowX = (cx-shopW/2)/2+.28;
   place(createWindow({w:.94,h:1.41,style:'sash',mats}),narrowX,4.01,.11);
-  place(createDoor({w:1.0,h:2.14,doorMat:timber,hasStep:false,mats}),narrowX,.25,.11);
+  // Plain sashes below, from the same photograph, under a splayed stone lintel whose
+  // keystone drops to a rounded boss.
+  const [lowW,lowH,lowY] = [.90,1.42,1.75], lowTop = lowY+lowH/2;
+  place(createWindow({w:lowW,h:lowH,style:'sash',hasArchLintel:false,bars:[[0,0,lowW-.10,.055]],mats}),narrowX,lowY,.11);
+  const stoneBlock = (points,depth) => place(new THREE.Mesh(new THREE.ExtrudeGeometry(
+    new THREE.Shape(points.map(([x,y])=>new THREE.Vector2(x,y))),{depth,bevelEnabled:false}),mats.stone),narrowX,lowTop,.07);
+  for (const side of [-1,1]) {
+    stoneBlock([[side*.075,0],[side*(lowW/2+.03),0],[side*(lowW/2+.12),.27],[side*.095,.27]],.055);
+  }
+  stoneBlock([[-.066,-.05],[.066,-.05],[.088,.30],[-.088,.30]],.090);
+  const boss = place(new THREE.Mesh(new THREE.CylinderGeometry(.066,.066,.090,20),mats.stone),narrowX,lowTop-.05,.115);
+  boss.rotation.x = Math.PI/2;
+  // The period photograph of the shop shows this door deep in a plain opening hard
+  // against the pilaster, under a stone lintel with a small moulded hood.
+  const doorX = (doorL+doorR)/2, doorW = doorR-doorL-.17, lintelL = doorL-.11, lintelR = right-3.285;
+  place(createDoor({w:doorW,h:doorTop-.25-.09,doorMat:timber,hasStep:false,mats}),doorX,.25,-JACKMAN_DOORWAY.recess);
+  const lintel = (y,z,height,depth,over=0) =>
+    box(mats.stone,(lintelL-over+lintelR)/2,y,z,lintelR-lintelL+over,height,depth);
+  lintel(doorTop+.11,.055,.22,.13);
+  lintel(doorTop+.245,.085,.05,.19,.02);
+  lintel(doorTop+.285,.105,.03,.23,.05);
+  for (const side of [-1,1]) {
+    const edge = doorX+side*(doorR-doorL)/2;
+    box(mats.stone,edge-side*.035,doorTop-.02,.05,.07,.04,.115);
+    box(mats.stone,edge-side*.006,doorTop/2,-.08,.012,doorTop,.33);
+  }
+  box(mats.stone,doorX,doorTop-.006,-.08,doorR-doorL,.012,.33);
 
-  // The splayed windows and door stand in a recess behind the shallow surround.
-  // Shallow threshold, with the window display on either side of the door.
-  const pilasterW = .30, fasciaTop = 2.93;
-  box(shade,cx,1.49,-.58,2*JACKMAN_SHOP.half,2.53,.05);
-  place(createStoneStep(shopW,.20,.90,mats),cx,.215,-.19).userData.isSquareCollider = true;
-  place(createButcherDisplay(mats,{inner:.54,outer:shopW/2-pilasterW,innerZ:.25,outerZ:.78,floor:.315,head:2.59}),cx,0,-.70);
-  // The name follows the directories; "Family Butcher" is the usual wording of the period.
-  const signW = shopW-2*pilasterW;
-  box(timber,cx,2.745,-.1355,signW,.37,.969);
-  place(createButcherSign(signW,.33),cx,2.755,.3525);
-  box(enamel,cx,2.575,-.126,signW,.045,.987);
-  place(createJackmanSurround({width:shopW,pilasterW,foot:.19,fasciaTop}),cx,0,0);
+  // The window and door stand back from the pavement behind a tiled recess, as in the
+  // period photograph of Jackman's and the later one of Clay's.
+  const pilasterW = .30, fasciaTop = 2.93, inset = .55, shopHalf = shopW/2-pilasterW;
+  const door = .885, doorHalf = .37, threshold = .30, plinth = .46, sill = 1.0, soffit = 2.59;
+  const back = 1.11, boardFront = .118;
+  box(shade,cx,1.49,-back,2*JACKMAN_SHOP.half,2.53,.05);
+  place(createStoneStep(2*shopHalf,.20,inset+.11,mats),cx,threshold-.10,.11-(inset+.11)/2);
+  place(createStoneStep(2*doorHalf,plinth-.20,.20,mats),cx+door,(plinth+.20)/2,-inset-.092).userData.isSquareCollider = true;
+  const riser = box(shade,cx-(shopHalf-door+doorHalf)/2,(.20+sill)/2-.05,-inset-.17,shopHalf+door-doorHalf,sill-.30,.06);
+  riser.userData.isSquareCollider = true;
+  place(createButcherDisplay(mats,{half:shopHalf,door,doorHalf,depth:.52,sill,floor:plinth,head:soffit}),cx,0,-inset);
+  // Name as in the directories and the photograph.
+  const signW = 2*shopHalf;
+  box(timber,cx,(soffit+fasciaTop)/2,(boardFront-back)/2,signW,fasciaTop-soffit,boardFront+back);
+  place(createButcherSign(signW,fasciaTop-soffit),cx,(soffit+fasciaTop)/2,boardFront+.003);
+  box(enamel,cx,soffit-.012,(boardFront-back)/2,signW,.03,boardFront+back);
+  place(createJackmanSurround({width:shopW,pilasterW,foot:.17,plinth,fasciaTop,inset,sill,door:door-doorHalf,soffit}),cx,0,0);
 }
 
 // Generic charming Buckinghamshire Edwardian cottage/shopfront for perimeter & Duke Street

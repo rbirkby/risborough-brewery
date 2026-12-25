@@ -322,26 +322,42 @@ function shopInterior() {
 export function createButcherSign(width, height) {
   const map = canvasTexture(2048, Math.round(2048 * height / width), ctx => {
     const h = ctx.canvas.height;
-    ctx.fillStyle = '#18231a';
+    // Dark letters on a pale ground, as in the period photograph. The smaller words at
+    // each end cannot be read there; "Family Butcher" is the usual wording.
+    ctx.fillStyle = '#a3a27d';
     ctx.fillRect(0, 0, 2048, h);
+    const rand = random(1905);
+    for (let i = 0; i < 260; i++) {
+      ctx.globalAlpha = .05 + rand() * .07;
+      ctx.fillStyle = i % 2 ? '#83845f' : '#bdbb97';
+      ctx.fillRect(rand() * 2048, rand() * h, 60 + rand() * 240, 6 + rand() * 30);
+    }
+    ctx.globalAlpha = 1;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    // Gilt letters with a dark shade to the lower right.
-    for (const [text, x, size, limit] of [['W. E. JACKMAN', 1024, 178, 1160], ['FAMILY', 225, 92, 340], ['BUTCHER', 1823, 92, 340]]) {
+    ctx.lineJoin = 'round';
+    for (const [text, x, size, limit] of [['W. E. JACKMAN', 1024, 178, 1270], ['FAMILY', 205, 78, 280], ['BUTCHER', 1843, 78, 280]]) {
+      ctx.save();
+      ctx.translate(x, h / 2 + 8);
+      ctx.scale(1, 1.3);
       ctx.font = `bold ${size}px Georgia, serif`;
-      ctx.fillStyle = '#070b07';
-      ctx.fillText(text, x + 7, h / 2 + 12, limit);
-      ctx.fillStyle = '#dcc48c';
-      ctx.fillText(text, x, h / 2 + 5, limit);
+      ctx.lineWidth = size * .05;
+      ctx.strokeStyle = '#ddd6b6';
+      ctx.strokeText(text, 0, 0, limit);
+      ctx.fillStyle = '#1b2417';
+      ctx.fillText(text, 0, 0, limit);
+      ctx.restore();
     }
   });
   return new THREE.Mesh(new THREE.PlaneGeometry(width, height),
     new THREE.MeshStandardMaterial({ name: 'Jackman fascia', map, roughness: .45 }));
 }
 
-// Origin at the centre of the shop on the wall face. The bays run from `inner`
-// beside the door out to `outer` at the pilasters, as in the older street view.
-export function createButcherDisplay(mats, { inner, outer, innerZ, outerZ, floor, head }) {
+// Origin at the centre of the shop, on the plane of the windows and door, which
+// stands back from the pavement. `half` reaches the sides of the recess and `depth`
+// the back of the window bed. Photographs of the shop as Jackman's and later as
+// Clay's show one wide window, with the door against the right side of the recess.
+export function createButcherDisplay(mats, { half, door, doorHalf, depth, sill, floor, head }) {
   const root = new THREE.Group();
   root.name = 'Jackman butcher’s display';
   const paint = new THREE.MeshStandardMaterial({ name: 'Butcher’s green paint', color: '#1c2c1f', roughness: .42 });
@@ -349,7 +365,7 @@ export function createButcherDisplay(mats, { inner, outer, innerZ, outerZ, floor
   // Daylight reflected about the pale shop, which has no light of its own here.
   tiles.emissive.set('#ffe6c0');
   tiles.emissiveMap = tiles.map;
-  tiles.emissiveIntensity = .05;
+  tiles.emissiveIntensity = .07;
   const marble = new THREE.MeshStandardMaterial({
     name: 'Butcher’s marble', roughness: .25,
     map: glazeTexture('#dedcd5', ['#c6c5c1', '#eeece6', '#d0ceca'], ['#85878a', '#a3a4a4'], 26)
@@ -364,107 +380,86 @@ export function createButcherDisplay(mats, { inner, outer, innerZ, outerZ, floor
   glass.emissiveIntensity = 0;
 
   const frame = new Pieces(), wall = new Pieces(), slab = new Pieces();
-  const iron = new Pieces(), brass = new Pieces(), wood = new Pieces(), meat = new Meat();
-  const slabY = floor + .47, slope = .04;
-  const surface = z => slabY - slope * (z - .15);
+  const iron = new Pieces(), brass = new Pieces(), wood = new Pieces(), bead = new Pieces(), meat = new Meat();
+  const slabY = sill, slope = .06, middle = -depth / 2;
+  const surface = z => slabY - slope * (z + depth);
   const rail = head - .17;
 
   // Half-glazed door, with a pierced ventilator over it.
-  frame.box(0, (floor + head) / 2, .19, 1.03, head - floor, .09);
+  const leaf = doorHalf - .065, stile = .075, light = 2 * (leaf - stile), sash = 2.43;
+  frame.box(door, (floor + head) / 2, -.075, 2 * leaf, head - floor, .05);
   for (const side of [-1, 1]) {
-    frame.box(side * .435, 1.42, .262, .075, 2.10, .055);
-    frame.box(side * inner, (floor + head) / 2, .26, .088, head - floor, .13);
+    frame.box(door + side * (leaf - stile / 2), (floor + sash) / 2, -.035, stile, sash - floor, .05);
+    frame.box(door + side * (doorHalf - .0325), (floor + head) / 2, -.03, .065, head - floor, .13);
   }
-  for (const [y, h] of [[2.43, .09], [1.02, .10], [.40, .13]]) frame.box(0, y, .262, .80, h, .055);
-  frame.box(0, .705, .245, .62, .38, .025);
-  const interior = new THREE.Mesh(new THREE.PlaneGeometry(.80, 1.32),
+  for (const [y, h] of [[sash - .045, .09], [floor + .70, .10], [floor + .085, .17]]) frame.box(door, y, -.035, light, h, .05);
+  frame.box(door, floor + .41, -.045, light - .10, .36, .025);
+  const lightLow = floor + .75, lightTop = sash - .09;
+  const interior = new THREE.Mesh(new THREE.PlaneGeometry(light, lightTop - lightLow),
     new THREE.MeshStandardMaterial({ name: 'Butcher’s shop interior', map: shopInterior(), roughness: .8 }));
-  interior.position.set(0, 1.73, .238);
+  interior.position.set(door, (lightTop + lightLow) / 2, -.048);
   root.add(interior);
-  brass.box(0, .40, .291, .70, .10, .004);
-  brass.add(new THREE.SphereGeometry(.030, 10, 8), .435, 1.10, .318);
-  for (let i = 0; i < 16; i++) iron.box(-.375 + i * .05, 2.54, .245, .012, .11, .02);
+  brass.box(door, floor + .085, -.008, light, .10, .004);
+  brass.add(new THREE.SphereGeometry(.028, 10, 8), door - leaf + stile / 2, floor + .80, .018);
+  const bars = Math.round(light / .05);
+  for (let i = 0; i <= bars; i++) iron.box(door + (i / bars - .5) * light, (sash + head) / 2, -.045, .012, head - sash - .04, .02);
 
-  const run = outer - inner, rise = outerZ - innerZ, paneW = Math.hypot(run, rise);
-  const panes = [];
+  // One sheet of plate glass in a dark frame with a pale bead.
+  const left = -half, right = door - doorHalf, width = right - left, x = (left + right) / 2;
+  wall.box(x, (slabY + head) / 2, -depth, width, head - slabY, .012);
+  for (const side of [left + .006, right - .006]) wall.box(side, (slabY + head) / 2, middle, .012, head - slabY, depth);
+  const bed = new THREE.BoxGeometry(width, .055, depth);
+  bed.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, x, 0, 1, -slope, slabY - slope * depth / 2 - .0275, 0, 0, 1, middle, 0, 0, 0, 1));
+  slab.add(bed);
+  const crown = head - .02, post = .060;
   for (const side of [-1, 1]) {
-    const bay = new THREE.Matrix4().makeRotationY(-side * Math.atan2(rise, run))
-      .setPosition(side * (inner + outer) / 2, 0, (innerZ + outerZ) / 2);
-    const bar = (pieces, x, y, z, w, h, d) => pieces.box(x, y, z, w, h, d).applyMatrix4(bay);
-    // Tiled stall riser under the slab, framed in green.
-    const riser = new Pieces();
-    riser.box(0, (floor + slabY - .07) / 2, 0, paneW, slabY - .07 - floor, .05);
-    const riserMesh = riser.mesh(tiles, .5);
-    riserMesh.applyMatrix4(bay);
-    root.add(riserMesh);
-    bar(frame, 0, floor + .045, .012, paneW, .09, .07);
-    bar(frame, 0, slabY - .100, .012, paneW, .035, .06);
-    // Back and outer return, all tiled.
-    wall.box(side * (inner + outer) / 2, (slabY + head) / 2, .150, run, head - slabY, .012);
-    wall.box(side * (outer - .006), (slabY + head) / 2, (.15 + outerZ) / 2, .012, head - slabY, outerZ - .15);
-    // The slab fills the bay and falls towards the street.
-    const shape = new THREE.Shape([[inner - .02, .15], [outer, .15], [outer, outerZ + .035], [inner - .02, innerZ + .035]]
-      .map(([x, z]) => new THREE.Vector2(side * x, z)));
-    const top = new THREE.ExtrudeGeometry(shape, { depth: .060, bevelEnabled: false });
-    top.rotateX(Math.PI / 2);
-    top.applyMatrix4(new THREE.Matrix4().set(1, 0, 0, 0, 0, 1, -slope, slabY + slope * .15, 0, 0, 1, 0, 0, 0, 0, 1));
-    slab.add(top);
-
-    // Sliding sashes: the lower one is pushed up behind the upper.
-    const meeting = 1.70, crown = head - .02;
-    for (const edge of [-1, 1]) bar(frame, edge * (paneW / 2 - .022), (slabY + head) / 2, 0, .044, head - slabY, .085);
-    bar(frame, 0, crown - .02, 0, paneW, .06, .085);
-    bar(frame, 0, meeting, .018, paneW - .08, .045, .034);
-    bar(frame, 0, meeting + .035, -.022, paneW - .08, .065, .034);
-    for (const x of [-.22, .22]) bar(brass, x, meeting + .018, -.001, .075, .016, .024);
-    const pane = new THREE.PlaneGeometry(paneW - .09, crown - meeting - .05);
-    pane.translate(0, (crown + meeting) / 2, .018);
-    panes.push(pane.applyMatrix4(bay));
-    // Rail across the inside of the window.
-    const inside = new THREE.CylinderGeometry(.011, .011, run, 8);
-    inside.rotateZ(Math.PI / 2);
-    iron.add(inside, side * (inner + outer) / 2, rail, .30);
-
-    roundOfBeef(meat, side * 1.12, surface(.42), .42, -side * .35, .085);
-    roundOfBeef(meat, side * .73, surface(.26), .26, -side * .4, .060);
-    ticket(meat, iron, side * 1.12, surface(.55), .57, -side * .3);
-    // Chops laid in an overlapping row along the front of the slab.
-    for (let i = 0; i < 6; i++) {
-      const x = inner + .27 + i * .055, z = innerZ + (x - inner) / run * rise - .10;
-      const chop = new THREE.CircleGeometry(.044, 12);
-      chop.scale(1.2, .85, 1);
-      meat.add(chop, 'cut', at(side * x, surface(z) + .022 + i % 2 * .004, z, -side * .6, 1, -1.05));
-    }
+    frame.box(x + side * (width - post) / 2, (slabY + head) / 2, -.03, post, head - slabY, .085);
+    bead.box(x + side * (width / 2 - post - .009), (slabY + crown - .07) / 2, .002, .018, crown - .07 - slabY, .030);
   }
+  frame.box(x, crown - .035, -.03, width, .07, .085);
+  bead.box(x, crown - .079, .002, width - 2 * post, .018, .030);
+  const pane = new THREE.PlaneGeometry(width - 2 * post, crown - .07 - slabY);
+  pane.translate(x, (crown - .07 + slabY) / 2, -.012);
 
-  // Joints and sausages inside, clear of the slab.
-  hangJoint(meat, iron, -1.17, rail, .30, .2, 1.15);
-  hangSausages(meat, iron, -.92, rail, .30, .20, .52);
-  hangJoint(meat, iron, -.68, rail, .30, -.2, .95, 'beef');
-  hangJoint(meat, iron, 1.17, rail, .30, -.3, 1.1, 'beef');
-  hangSausages(meat, iron, .93, rail, .30, .22, .46);
-  hangJoint(meat, iron, .68, rail, .30, .2, .95);
-  links(meat, [[-1.00, surface(.30) + .015, .24], [-.92, surface(.36) + .015, .37], [-.85, surface(.28) + .015, .27],
-    [-.94, surface(.25) + .030, .22]], .015, 5);
-  links(meat, [[1.00, surface(.30) + .015, .24], [.92, surface(.36) + .015, .37], [.85, surface(.28) + .015, .27],
-    [.94, surface(.25) + .030, .22]], .015, 5);
+  // Everything hangs from one rail inside, where the glass keeps off the dust.
+  const inside = new THREE.CylinderGeometry(.013, .013, width, 8);
+  inside.rotateZ(Math.PI / 2);
+  iron.add(inside, x, rail, -.27);
+  hangBeef(meat, iron, -1.02, rail, -.27, .12, .92);
+  hangCarcass(meat, iron, wood, -.68, rail, -.27, -.10, .82);
+  hangCarcass(meat, iron, wood, -.34, rail, -.27, .10, .90, 'pork');
+  hangSausages(meat, iron, -.08, rail, -.27, .19, .46);
+  hangJoint(meat, iron, .13, rail, -.27, -.2, 1.05, 'beef');
+  hangJoint(meat, iron, .34, rail, -.27, .2, 1.05);
+  // Chops laid in overlapping rows along the front of the slab.
+  for (let i = 0; i < Math.floor((width - .24) / .055); i++) {
+    if (i % 9 > 6) continue;
+    const chop = new THREE.CircleGeometry(.044, 12);
+    chop.scale(1.2, .85, 1);
+    meat.add(chop, 'cut', at(left + .14 + i * .055, surface(-.10) + .022 + i % 2 * .004, -.10, .2, 1, -1.05));
+  }
+  for (const [px, z, turn, radius] of [[-.84, -.24, .25, .080], [-.20, -.26, -.15, .085], [.26, -.28, -.35, .070]]) {
+    roundOfBeef(meat, px, surface(z), z, turn, radius);
+  }
+  for (const [px, turn] of [[-.62, .15], [.02, -.1], [.40, -.25]]) ticket(meat, iron, px, surface(-.18), -.18, turn);
+  links(meat, [[-.02, surface(-.36) + .015, -.36], [.05, surface(-.25) + .015, -.25], [.13, surface(-.33) + .015, -.33],
+    [.05, surface(-.38) + .030, -.38]], .015, 5);
+  // Card of the kind seen in period photographs, here on the glass of the door.
+  meat.add(new THREE.PlaneGeometry(.30, .21), 'placard', at(door, lightTop - .20, -.040));
 
-  // Outside, an iron rail runs between the consoles below the fascia.
-  const outsideZ = outerZ + .125, outsideY = head - .115;
-  const bar = new THREE.CylinderGeometry(.014, .014, outer * 2, 8);
-  bar.rotateZ(Math.PI / 2);
-  iron.add(bar, 0, outsideY, outsideZ);
-  for (const x of [-.46, .46]) iron.taper([[x, head - .03, outerZ], [x, outsideY + .02, outerZ + .03], [x, outsideY, outsideZ]], () => .008, 10, 6);
-  hangBeef(meat, iron, -1.02, outsideY, outsideZ, .12, .92);
-  hangCarcass(meat, iron, wood, -.66, outsideY, outsideZ, -.10, .80);
-  hangCarcass(meat, iron, wood, .70, outsideY, outsideZ, .08, .86);
-  hangCarcass(meat, iron, wood, 1.05, outsideY, outsideZ, -.10, .92, 'pork');
-  // Card of the kind seen in period photographs, tied to the rail over the door.
-  meat.add(new THREE.PlaneGeometry(.30, .21), 'placard', at(0, outsideY - .15, outsideZ + .004));
-  for (const x of [-.12, .12]) iron.box(x, outsideY - .025, outsideZ, .003, .05, .003);
+  // The period photograph shows a shaded lamp hanging in the recess.
+  const shade = new THREE.LatheGeometry([[.016, .10], [.030, .085], [.125, .012], [.130, 0]].map(([r, y]) => new THREE.Vector2(r, y)), 20);
+  const lamp = new THREE.Mesh(shade, new THREE.MeshStandardMaterial({
+    name: 'Enamelled lampshade', color: '#d9d6c8', roughness: .3, side: THREE.DoubleSide
+  }));
+  lamp.position.set(0, 2.10, .34);
+  root.add(lamp);
+  iron.add(new THREE.CylinderGeometry(.006, .006, head - 2.19, 6), 0, (head + 2.19) / 2, .34);
+  iron.add(new THREE.SphereGeometry(.028, 10, 8), 0, 2.125, .34);
 
-  const window = new THREE.Mesh(mergeGeometries(panes), glass);
-  root.add(window, frame.mesh(paint, 1), wall.mesh(tiles, .5), slab.mesh(marble, .7), iron.mesh(mats.ironDark, 1),
+  const window = new THREE.Mesh(pane, glass);
+  const ivory = new THREE.MeshStandardMaterial({ name: 'Ivory window bead', color: '#c9c19b', roughness: .35 });
+  root.add(window, bead.mesh(ivory, 1), frame.mesh(paint, 1), wall.mesh(tiles, .5), slab.mesh(marble, .7), iron.mesh(mats.ironDark, 1),
     brass.mesh(mats.bronzeBell, 1), wood.mesh(mats.woodOak, 1), meat.mesh(meatFinish));
   return root;
 }
