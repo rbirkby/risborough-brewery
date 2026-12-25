@@ -914,7 +914,7 @@ export const SQUARE_BUILDINGS = {
   buckinghamArms: { ...sheetFront([586, 154], [628, 148], 57), h: 5.3 },
   dukeEast: [
     { x: 14.002, z: -38.464, rotY: -1.4398, w: 14.619, d: 6.503, h: 5.3, isRender: true, hasAwning: true },
-    { ...osFront([635.1, 166.4], [641, 211], 50), brickType: 'brickBrewery', h: 5.1, front: 'whitePair' },
+    { ...osFront([635.1, 166.4], [641, 211], 50), brickType: 'brickBrewery', h: 5.1, front: 'lacey' },
     blossSite(),
     { ...osFront([597.15, -4], [622, 80], 55), h: 5.2, downpipe: 'right', isRender: false, hasAwning: false },
     { ...sheetFront([679, 389], [684, 438], 28), h: 5.3, downpipe: 'left', isRender: false, hasAwning: false },

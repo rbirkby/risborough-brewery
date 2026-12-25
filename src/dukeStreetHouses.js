@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { FLEMISH_BOND } from './textures.js';
 import { addBlossShopfront } from './blossShopfront.js';
 import {
   createBrickBox, createQuadGableRoof, createChimneyStack, createWindow, createDoor,
@@ -122,14 +123,6 @@ export function buildDukeStreetHouse(site, mats) {
     finish.defines.SITE_LIMEWASH = 1;
     return finish;
   };
-  // White-painted brick, with the courses still showing through
-  const paintedBrick = () => {
-    const finish = mats.makeScaledBrick(mats.sets.brickSilverGrey, w/2.2, h/1.9).clone();
-    finish.userData.finish = 'brickLimewash';
-    finish.color.set('#f7f6f1');
-    return finish;
-  };
-
   const build = {
     // Long low brick range under a slate roof, with two massive stacks: two pairs of cottages.
     range() {
@@ -239,24 +232,101 @@ export function buildDukeStreetHouse(site, mats) {
       stack(w*.75, h+1.7, h+3.35, .95, .8, 2);
       addBlossShopfront(front, site, mats);
     },
-    // White-fronted pair at the passage, its north gable left in brick, with a small shop.
-    whitePair() {
+    lacey() {
       const body = shell({ pitchH: 2.7 });
       addLaceyBlindWindows(root, body, site, mats);
-      coat(paintedBrick());
-      const pair = w*.68; // the two cottages; the shop takes the rest
-      for (const [x, ww] of [[1.05, .8], [2.55, .62], [pair - .85, .8]]) sash(x, 3.78, ww, 1.25).position.z = .04;
-      for (const x of [.6, pair/2 + .55]) {
-        door(x, .8, 1.98, mats.woodDark);
-        sash(x + 1.25, 1.45, .8, 1.4).position.z = .04;
+      // Only the street elevation has the mottled, glazed header facing.
+      const facing = mats.sets.brickVitreousHeader;
+      body.material[4] = mats.makeScaledBrick(facing,w/FLEMISH_BOND.width,h/facing.height);
+      const red = mats.sets.brickFlemishRed;
+      const timber = mats.woodDark;
+      const left = w*.164, entrance = w*.444, shop = w*.787;
+      const windowW = .94, windowH = 1.48;
+      const soldier = mats.makeScaledBrick(red,.21/FLEMISH_BOND.width,1.26/red.height);
+      function tallSash(x,y) {
+        place(createWindow({
+          w:windowW, h:windowH, mats, hasArchLintel:false,
+          bars:[[0,0,.025,windowH-.14],[0,0,windowW-.14,.055]]
+        }),x,y);
+        const head = box(soldier,x,y+windowH/2+.105,.002,.21,1.26,.012);
+        head.rotation.z = Math.PI/2;
       }
-      sash((pair + w)/2, 3.78, .95, 1.25).position.z = .04;
-      door(pair + .55, .8, 2.0, mats.woodDark);
-      place(createWindow({ w: 1.15, h: 1.5, lights: 2, mats }), w - .75, 1.5, .04);
-      const awning = box(mats.awningStripe, (pair + w)/2, 2.5, .68, w - pair - .1, .07, 1.4);
-      awning.rotation.x = .42;
-      pipe(w - .1); // at the south end in the Frith view
-      stack(pair, h + 1.9, h + 3.5, .95, .8, 2);
+      for (const x of [left,entrance,shop]) tallSash(x,3.92);
+      tallSash(left,1.57);
+      for (const [a,b] of [[0,entrance-.55],[entrance+.55,w]]) {
+        box(mats.makeScaledBrick(red,(b-a)/FLEMISH_BOND.width,.36/red.height),
+          (a+b)/2,.28,.009,b-a,.36,.028);
+      }
+      pipe(.08);
+      stack(w*.68,h+1.9,h+3.5,.95,.8,2);
+
+      // The hood projects over the stone step, with a narrow open pediment.
+      const entry = door(entrance,.91,1.98,timber);
+      entry.traverse(part=>{ if(part.material===mats.whitePaint) part.material=timber; });
+      const run=.74, rise=.49, eave=2.405, projection=.48;
+      const support=projection-.11;
+      const triangle = new THREE.Shape();
+      triangle.moveTo(-run,0);
+      triangle.lineTo(run,0);
+      triangle.lineTo(0,rise);
+      triangle.closePath();
+      place(new THREE.Mesh(new THREE.ExtrudeGeometry(triangle,{depth:support-.03,bevelEnabled:false}),timber),
+        entrance,eave,0);
+      for (const side of [-1,1]) {
+        const x=entrance+side*run/2;
+        const angle=-side*Math.atan2(rise,run);
+        const length=Math.hypot(run,rise);
+        box(mats.ironDark,x,eave+rise/2+.02,(projection-.01)/2,length+.04,.031,projection+.01).rotation.z=angle;
+        box(timber,x,eave+rise/2-.021,projection-.035,length+.05,.083,.077).rotation.z=angle;
+        box(timber,entrance+side*.53,eave-.04,support/2,.085,.088,support);
+        const brace=support-.06;
+        box(timber,entrance+side*.53,eave-.18,brace/2,.064,.065,Math.hypot(brace,.28)).rotation.x=-Math.atan2(.28,brace);
+      }
+
+      // Two broad panes and a recessed panel beneath the moulded sill.
+      const span = 2.36;
+      const dark = new THREE.MeshStandardMaterial({color:'#1c1612',roughness:.83});
+      const glass = new THREE.MeshStandardMaterial({color:'#9aaeb2',roughness:.16,
+        transparent:true,opacity:.065,depthWrite:false});
+      box(dark,shop,1.39,.035,span,2.76,.065);
+      box(timber,shop,.37,.133,span,.65,.255).userData.isSquareCollider=true;
+      box(mats.woodOak,shop,.417,.267,span-.24,.395,.021);
+      for (const y of [.242,.59,.675,.712]) {
+        box(timber,shop,y,.28,span-.09,.032,.067);
+      }
+      for (const side of [-1,1]) {
+        box(timber,shop+side*(span/2-.05),1.39,.158,.105,2.78,.313);
+        box(timber,shop+side*(span/2-.15),.416,.28,.044,.36,.046);
+      }
+      box(glass,shop,1.59,.263,span-.17,1.72,.01);
+      box(timber,shop,1.597,.283,.035,1.74,.039);
+      box(timber,shop,1.62,.283,span-.16,.036,.04);
+      box(timber,shop,1.596,.156,span-.2,.027,.193);
+      // Small metal oil cans and stoneware on the ironmonger's shelves.
+      for (let i=0;i<6;i++) {
+        const x=shop+(i-2.5)*.307;
+        const height=.19+.052*(i%3);
+        const metal=i%2 ? mats.ironDark : mats.stone;
+        place(new THREE.Mesh(new THREE.CylinderGeometry(.058,.079,height,16),metal),
+          x,.73+height/2,.16);
+        place(new THREE.Mesh(new THREE.CylinderGeometry(.025,.058,.056,16),metal),
+          x,.758+height,.16);
+        if (i===2 || i===3) {
+          place(new THREE.Mesh(new THREE.CylinderGeometry(.068,.082,.31,16),mats.ironDark),
+            x,1.765,.16);
+          place(new THREE.Mesh(new THREE.TorusGeometry(.065,.01,8,18),timber),x,1.956,.16);
+        }
+      }
+      box(timber,shop,2.61,.16,span+.13,.34,.32);
+      const name = mats.createSignTexture(['LACEY.'],{
+        w:1024,h:160,bg:'#8b6544',border:null,textColor:'#f4e2b5',
+        fontMain:'bold 194px Georgia, serif'
+      });
+      place(new THREE.Mesh(new THREE.PlaneGeometry(span+.06,.308),
+        new THREE.MeshStandardMaterial({map:name,roughness:.57})),shop,2.61,.322);
+      box(timber,shop,2.443,.17,span+.19,.044,.367);
+      box(timber,shop,2.803,.192,span+.27,.072,.408);
+      box(mats.ironDark,shop,2.856,.221,span+.32,.024,.48).rotation.x=.105;
     }
   };
   build[site.front]();

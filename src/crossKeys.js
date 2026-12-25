@@ -81,12 +81,20 @@ function signArtwork(w,h,lines,arched=false,hasBottomBar=true) {
   ctx.textAlign='center';
   ctx.textBaseline='middle';
   ctx.fillStyle='#372a22';
-  for (const [text,y,size,pitch] of lines) {
+  for (const [text,y,size,pitch,radius] of lines) {
     if (pitch) {
       // Plain block capitals, set out at an even pitch.
       ctx.font='bold '+size+'px Arial, Helvetica, sans-serif';
-      [...text].forEach((letter,i) =>
-        ctx.fillText(letter,256+(i-(text.length-1)/2)*pitch,y*H));
+      [...text].forEach((letter,i) => {
+        const offset = (i-(text.length-1)/2)*pitch;
+        if (!radius) return ctx.fillText(letter,256+offset,y*H);
+        // Keep the letters tangent to the arc, with y at its crown.
+        ctx.save();
+        ctx.translate(256,y*H+radius);
+        ctx.rotate(offset/radius);
+        ctx.fillText(letter,0,-radius);
+        ctx.restore();
+      });
       continue;
     }
     ctx.font='bold '+size+'px Georgia';
@@ -478,7 +486,12 @@ export function buildCrossKeys(site,mats) {
     {x:8.34,y:.53,w:1.56,h:.63}
   ]);
   const wingNoticeX = (wing + (wingX - lowerWingWindowWidth/2 - .142)) / 2;
-  paintNotices(wingWall, [{x:wingNoticeX,y:1.85,w:.99,h:2.04}]);
+  paintNotices(wingWall, [{x:wingNoticeX,y:1.85,w:.99,h:2.04,lines:[
+    ['AGENT',.14,103,87,288],
+    ['FOR',.35,74,75],
+    ["WETHERED'S",.55,98],
+    ['ALES & STOUT',.79,93]
+  ]}]);
 
   // Pale, round-headed projecting sign with a separate suspended dark sub-panel below
   // (leaving the authentic open daylight slot) and the surviving 3-strut wrought-iron bracket.

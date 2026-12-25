@@ -1900,6 +1900,53 @@ function createStarInnSignTex() {
   return configureTex(c, 1, 1, true);
 }
 
+// The oblique view shows a rising pale band and ARMS at the foot.
+// A plain shield and scrolls suggest the indistinct device without assigning family arms.
+function createBuckinghamBoard() {
+  const canvas = createCanvas(1024,1200);
+  const ctx = canvas.getContext('2d');
+  ctx.scale(2,2);
+  ctx.fillStyle = '#1e362e';
+  ctx.fillRect(0,0,512,600);
+  ctx.strokeStyle = '#ceac68';
+  ctx.lineWidth = 6;
+  ctx.strokeRect(15,15,482,570);
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(20,20,472,560);
+  ctx.clip();
+  ctx.translate(256,0);
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.scale(side,1);
+    ctx.lineWidth = 8;
+    ctx.stroke(new Path2D('M0 99 C90 96 73 27 159 55 C222 74 188 165 141 127 C113 107 156 81 164 108 M169 135 C268 202 197 288 173 316 Q150 362 209 390 Q101 409 77 354'));
+    ctx.restore();
+  }
+  ctx.fillStyle = '#803a2b';
+  const shield = new Path2D('M-158 144 Q-80 151 0 107 Q80 151 158 144 L150 262 Q144 360 0 422 Q-144 360 -150 262Z');
+  ctx.fill(shield);
+  ctx.stroke(shield);
+  ctx.lineWidth = 3;
+  ctx.stroke(new Path2D('M-171 425 Q-87 404 0 443 Q87 404 171 425'));
+  ctx.save();
+  ctx.translate(0,264);
+  ctx.rotate(-.68);
+  ctx.fillStyle = '#f1db9d';
+  ctx.fillRect(-384,-61,768,122);
+  ctx.fillStyle = '#41251c';
+  ctx.fillRect(-384,-53,768,3);
+  ctx.fillRect(-384,50,768,3);
+  ctx.font = 'bold 86px Georgia, serif';
+  ctx.textAlign = 'center';
+  ctx.fillText('BUCKINGHAM',0,29,567);
+  ctx.restore();
+  ctx.fillStyle = '#f5e5bf';
+  fitLettering(ctx,'ARMS',-180,464,180,550);
+  ctx.restore();
+  return configureTex(canvas,1,1,true);
+}
+
 // The Buckingham Arms' roof sign, in three panels as in SWOP photograph RHW40269.
 // The photograph is black and white, so the ground colour is a guess.
 function createRoofSignTex() {
@@ -2042,44 +2089,84 @@ function createCigarettesSignTex() {
   return configureTex(c, 1, 1, true);
 }
 
-// The Crown, Duke Street. Photographs show a hanging board but not its design.
+// The Crown, Duke Street. The narrow title panel and the arched crown
+// follow the photograph. The lettering and paint colours are inferred.
 function createCrownSignTex() {
-  const W = 512, H = 600;
-  const c = createCanvas(W, H);
+  const c = createCanvas(1024,1200);
   const ctx = c.getContext('2d');
-  ctx.fillStyle = '#5a1f1c';
-  ctx.fillRect(0, 0, W, H);
-  ctx.strokeStyle = '#c9a24a';
-  ctx.lineWidth = 9;
-  ctx.strokeRect(26, 26, W - 52, H - 52);
-
-  // Gilt crown on a jewelled band
-  ctx.fillStyle = '#dcb458';
-  ctx.beginPath();
-  ctx.moveTo(136, 330);
-  for (const [x, y] of [[98, 158], [180, 244], [256, 118], [332, 244], [414, 158], [376, 330]]) ctx.lineTo(x, y);
-  ctx.closePath();
-  ctx.fill();
-  for (const [x, y] of [[98, 148], [256, 106], [414, 148]]) {
-    ctx.beginPath();
-    ctx.arc(x, y, 19, 0, Math.PI * 2);
-    ctx.fill();
+  ctx.scale(2,2);
+  const field = ctx.createRadialGradient(256,300,40,256,300,370);
+  field.addColorStop(0,'#75322a');
+  field.addColorStop(1,'#401817');
+  ctx.fillStyle = field;
+  ctx.fillRect(0,0,512,600);
+  const gilt = ctx.createLinearGradient(118,0,394,0);
+  for (const [x,colour] of [[0,'#b58037'],[.23,'#ffedb1'],[.45,'#dbad58'],[.72,'#fff1bc'],[1,'#c18c39']]) {
+    gilt.addColorStop(x,colour);
   }
-  ctx.fillStyle = '#a87c2c';
-  ctx.fillRect(136, 296, 240, 36);
-  ctx.fillStyle = '#efe4c8';
-  for (const x of [176, 256, 336]) {
-    ctx.beginPath();
-    ctx.arc(x, 314, 10, 0, Math.PI * 2);
-    ctx.fill();
-  }
+  const cream = '#ffedbb', umber = '#61351d';
+  ctx.strokeStyle = '#cd9f59';
+  ctx.lineWidth = 5;
+  ctx.strokeRect(16,16,480,568);
+  ctx.fillStyle = cream;
   ctx.textAlign = 'center';
-  ctx.textBaseline = 'alphabetic';
-  ctx.font = 'bold 56px Georgia, "Times New Roman", serif';
-  ctx.fillText('THE', W / 2, 412);
-  ctx.font = 'bold 104px Georgia, "Times New Roman", serif';
-  ctx.fillText('CROWN', W / 2, 524, 420);
-  return configureTex(c, 1, 1, true);
+  ctx.font = 'bold 62px Georgia, serif';
+  ctx.fillText('THE CROWN',256,85,424);
+  ctx.fillRect(21,109,470,4);
+
+  function paint(path,fill,stroke,width) {
+    const shape = new Path2D(path);
+    if (fill) { ctx.fillStyle=fill; ctx.fill(shape); }
+    if (stroke) { ctx.strokeStyle=stroke; ctx.lineWidth=width; ctx.stroke(shape); }
+  }
+  function jewel(x,y,r,colour) {
+    ctx.beginPath();
+    ctx.arc(x,y,r,0,Math.PI*2);
+    ctx.fillStyle=colour;
+    ctx.fill();
+  }
+  // Velvet cap and the two pearl-set bows beneath the orb.
+  paint('M163 410 C157 344 115 286 190 296 Q256 267 322 296 C397 286 355 344 349 410Z','#a02e27',umber,5);
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.translate(256,0);
+    ctx.scale(side,1);
+    const bow='M0 259 C102 220 176 264 95 362';
+    paint(bow,null,umber,30);
+    paint(bow,null,'#e6b863',21);
+    for(let i=1;i<16;i++) {
+      const t=i/16, u=1-t;
+      const x=306*u*u*t+528*u*t*t+95*t*t*t;
+      const y=259*u**3+660*u*u*t+792*u*t*t+362*t**3;
+      jewel(x,y-8,5,cream);
+    }
+    ctx.restore();
+  }
+  paint('M243 247 H269 L266 355 H246Z',gilt,umber,3);
+  for(let y=265;y<335;y+=14) jewel(256,y,5,cream);
+  jewel(256,235,23,umber);
+  jewel(256,235,20,gilt);
+  paint('M247 217 L244 198 L229 202 V181 L246 185 L242 168 H270 L266 185 L283 181 V202 L268 198 L265 217Z',gilt,umber,2);
+  // Alternating crosses and fleurs-de-lis rise from the curved circlet.
+  for (const side of [-1,1]) {
+    ctx.save();
+    ctx.translate(256,0);
+    ctx.scale(side,1);
+    paint('M31 394 Q62 377 41 361 Q28 373 31 349 Q42 336 52 354 Q45 333 65 313 Q80 337 67 356 Q85 336 94 354 Q94 373 79 364 Q61 380 79 401Z','#f1cd7a',umber,3);
+    paint('M80 396 L107 366 L90 357 L99 340 L115 346 L119 328 L141 337 L131 355 L146 360 L136 381 L121 375 L102 414Z','#f4d48c',umber,3);
+    ctx.restore();
+  }
+  paint('M236 390 L244 364 L219 370 V339 L244 346 L238 320 H274 L268 346 L293 339 V370 L268 364 L276 390Z',gilt,umber,3);
+  jewel(256,354,9,'#743426');
+  paint('M150 390 Q256 360 362 390 L351 439 Q256 417 161 439Z',gilt,umber,4);
+  paint('M150 394 Q256 363 362 394 M160 434 Q256 411 352 434',null,cream,6);
+  for(let i=-3;i<=3;i++) {
+    const x=256+29*i, y=398+1.35*i*i;
+    jewel(x,y,10,umber);
+    jewel(x,y,7,i%2 ? cream : '#9d3026');
+  }
+  paint('M153 439 Q256 410 359 439 L365 461 Q256 436 147 461Z',cream,umber,4);
+  return configureTex(c,1,1,true);
 }
 
 // 12A-2. Historic Hanging Inn Sign for the Commercial Hotel (formerly The Wheatsheaf) — bound golden-umber Wheatsheaf on cream signboard!
@@ -4265,13 +4352,9 @@ export function createMaterialLibrary() {
       map: createTeaGardensPaintTex(), roughness: 0.86, transparent: true, depthWrite: false,
       polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2
     }),
-    // The hanging board is illegible in the photograph. Its lettering is a guess.
     signBuckinghamArmsRoof: new THREE.MeshStandardMaterial({ map: createRoofSignTex(), roughness: 0.78 }),
     signBuckinghamArmsHanging: new THREE.MeshStandardMaterial({
-      map: createSignTexture(['BUCKINGHAM', 'ARMS'], {
-        w: 512, h: 600, bg: '#22352c', border: '#d8c48e', textColor: '#efe4c8',
-        fontMain: 'bold 62px Georgia, serif', fontSub: 'bold 104px Georgia, serif'
-      }),
+      map: createBuckinghamBoard(),
       roughness: 0.78
     }),
     signTownFarmPost: new THREE.MeshStandardMaterial({

@@ -9250,9 +9250,101 @@ function trimJackmanEaves(roof, w) {
 
 // South end of the Duke Street row, next to Adcock's. The photograph
 // shows a narrow brick shop with splayed glazing behind two turned posts.
+// The first doorway immediately south of Lacey's shop on Duke Street.
+function addSketchleyEntrance(front,left,mats) {
+  const iron=mats.ironDark, wood=mats.woodDark;
+  function box(mat,x,y,z,w,h,d) {
+    const obj=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat);
+    obj.position.set(left+x,y,z);
+    front.add(obj);
+    return obj;
+  }
+  const centre=1.19;
+  const facing=createBrickBox(2.34,2.93,.09,mats,'brickBrewery');
+  facing.position.set(left+1.17,1.465,.01);
+  front.add(facing);
+  const door=new THREE.Group();
+  Object.assign(door.userData,{isDoor:true,doorWidth:.97,doorHeight:2.15});
+  door.position.set(left+centre,0,.07);
+  // Dark glazed upper panel and a low moulded kick panel.
+  function doorPanel(mat,y,z,width,height,depth) {
+    const panel=new THREE.Mesh(new THREE.BoxGeometry(width,height,depth),mat);
+    panel.position.set(0,y,z);
+    door.add(panel);
+  }
+  for(const side of [-1,1]) {
+    const jamb=new THREE.Mesh(new THREE.BoxGeometry(.09,2.23,.16),wood);
+    jamb.position.set(side*.525,1.115,.08);
+    door.add(jamb);
+  }
+  doorPanel(wood,2.19,.08,1.14,.08,.16);
+  const knob=new THREE.Mesh(new THREE.SphereGeometry(.034,12,8),mats.bronzeBell);
+  knob.position.set(.437,1.01,.149);
+  door.add(knob);
+  doorPanel(wood,1.075,.108,.97,2.15,.025);
+  doorPanel(mats.windowInteriorBacking,1.31,.124,.79,1.42,.005);
+  doorPanel(mats.windowGlassPlain,1.31,.131,.79,1.42,.006);
+  for (const y of [.14,.56,2.065]) doorPanel(wood,y,.137,.83,.055,.038);
+  front.add(door);
+  for (const s of [-1,1]) {
+    box(wood,centre+s*.66,1.53,.122,.15,2.64,.166);
+    box(mats.stone,centre+s*.69,.364,.158,.174,.458,.31);
+  }
+  box(wood,centre,2.712,.118,1.58,.335,.215);
+  box(wood,centre,2.912,.14,1.77,.076,.32);
+  box(iron,centre,2.959,.16,1.84,.026,.37);
+  // The pale folded samples hanging down the left jamb.
+  for (let i=0;i<7;i++) {
+    const card=box(i%2 ? mats.whitePaint:mats.stone,.51,1.5-i*.091,.223+i*.009,.206,.123,.014);
+    card.rotation.z=.08*Math.sin(i*2);
+    card.rotation.x=-.12;
+  }
+
+  const canvas=document.createElement('canvas');
+  canvas.width=600;
+  canvas.height=800;
+  const c=canvas.getContext('2d');
+  c.fillStyle='#f6e9c9';
+  c.fillRect(0,0,600,800);
+  c.fillStyle=c.strokeStyle='#261c17';
+  c.lineWidth=7;
+  c.beginPath();
+  c.roundRect(6,6,588,788,32);
+  c.stroke();
+  c.textAlign='center';
+  c.font='bold 53px Georgia, serif';
+  [...'AGENT FOR'].forEach((ch,i)=>{
+    c.save();
+    c.translate(300+(i-4)*41,79+2.25*(i-4)**2);
+    c.rotate(.105*(i-4));
+    c.fillText(ch,0,0);
+    c.restore();
+  });
+  c.fillText('THE',300,163);
+  for (const [text,y,size] of [['SKETCHLEY',340,205],['DYE WORKS',555,248],['HINCKLEY',739,202]]) {
+    c.font='bold '+size+'px sans-serif';
+    c.fillText(text,300,y,554);
+  }
+  const map=new THREE.CanvasTexture(canvas);
+  map.colorSpace=THREE.SRGBColorSpace;
+  map.anisotropy=8;
+  const enamel=new THREE.MeshStandardMaterial({map,roughness:.35});
+  const post=.203;
+  box(iron,post,2.484,.326,.044,.56,.024);
+  for (const y of [2.195,2.773]) box(iron,post,y,.428,.052,.041,.809);
+  box(iron,post,2.484,.551,.044,.557,.435);
+  for(const side of [-1,1]) {
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(.405,.533),enamel);
+    sign.rotation.y=side*Math.PI/2;
+    sign.position.set(left+post+side*.023,2.484,.551);
+    front.add(sign);
+  }
+}
+
 function addJackmanFront(g, w, d, h, mats) {
   const front = new THREE.Group();
   front.name = 'Duke Street — Jackman shopfront';
+  addSketchleyEntrance(front,-w/2,mats);
   front.position.z = d/2;
   g.add(front);
   function place(obj,x,y,z,parent=front) {
@@ -9391,6 +9483,7 @@ function buildTownhouse({ w = 9.0, d = 6.2, h = 5.6, pitchH = 2.6, brickType = '
     uw.position.set(wx, h - 1.45, d / 2 + 0.02);
     g.add(uw);
 
+    if (jackman && i === 0) continue;
     if (i === 0) {
       const door = createDoor({ w: 1.05, h: 2.15, mats, doorMat: mats.woodGreen, hasStep });
       door.position.set(wx, 0, d / 2 + 0.03);
@@ -10765,7 +10858,7 @@ export function buildMalthouseAndSquare(mats, colliders) {
   // The Buckingham Arms, detached beyond the houses, and the garden fences facing the junction.
   {
     const site = SQUARE_BUILDINGS.buckinghamArms;
-    const pub = buildBuckinghamArms(site, mats);
+    const pub = buildBuckinghamArms(site, mats, createFlowerWindowBox);
     seatBuildingOnTerrain(pub, site, { brickType: 'brickRed' });
     fitThresholds(pub, site, .1);
     root.add(pub);
