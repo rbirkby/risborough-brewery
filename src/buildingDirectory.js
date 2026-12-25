@@ -275,7 +275,7 @@ export const MARKET_BUILDINGS = [
     facts: [
       { label: '1901 Census (Sched. 92)', text: 'Henry Horton (75), Road Labourer, with wife Emma, stepsons Walter (28, farm carter) & Herbert Dowler (19, fruiterer’s carman), and children Alice & James — first house west of Old Vicarage.' },
       { label: 'Kelly’s 1903–07', text: 'Church Street trades included Herbert Hickman (Rising Sun P.H.), Albert Woods (shoemaker) & James Floyd (nurseryman).' },
-      { label: 'Architecture', text: 'Pale ashlar-rendered gable house carrying the historic enamel “Church Street” nameplate.' },
+      { label: 'Architecture', text: 'Brick-fronted gable house with a timber across the front between each storey, carrying the historic enamel “Church Street” nameplate. It was rendered later.' },
       {
         label: 'James Horton',
         text: 'Henry and Emma Horton’s son James, who had worked at a brewery in Richmond, was killed on the Somme on 16 August 1916, aged 26.',

@@ -206,7 +206,7 @@ export function layFlemishBond(house, w, d, mats,
   house.updateMatrixWorld(true);
   const inverse = house.matrixWorld.clone().invert();
   house.traverse(obj => {
-    if (!obj.isMesh) return;
+    if (!obj.isMesh || obj.userData.hasOwnBond) return;
     const set = [].concat(obj.material).map(flemishSet).find(Boolean);
     if (!set) return;
     const { position, normal: normals, uv } = obj.geometry.attributes;
@@ -578,7 +578,9 @@ export function attachWindowRecess(g, {
 
 // Lead strips dividing each light into small upright panes, as one flat mesh
 const _leadMat = new THREE.MeshStandardMaterial({ color: '#41464b', roughness: 0.7, metalness: 0.3 });
-function createLeading(w, h, lights, transom) {
+// panes gives the number across and up each light. Those are spaced evenly between the
+// frame and mullions that createWindow draws; otherwise the panes are of a usual size.
+function createLeading(w, h, lights, transom, panes) {
   const position = [], normal = [], uv = [], index = [];
   const strip = (x0, x1, y0, y1) => {
     const n = position.length / 3;
@@ -588,17 +590,19 @@ function createLeading(w, h, lights, transom) {
     index.push(n, n + 1, n + 2, n, n + 2, n + 3);
   };
   const half = 0.005, light = w / lights;
-  const rows = transom ? [[-h / 2, (transom - 0.5) * h], [(transom - 0.5) * h, h / 2]] : [[-h / 2, h / 2]];
+  const frame = panes ? 0.075 : 0, mullion = panes ? 0.034 : 0;
+  const rows = transom ? [[-h / 2, (transom - 0.5) * h], [(transom - 0.5) * h, h / 2]] : [[frame - h / 2, h / 2 - frame]];
   for (const [bottom, top] of rows) {
     for (let i = 0; i < lights; i++) {
-      const left = i * light - w / 2;
-      const across = Math.max(2, Math.round(light / 0.15));
+      const left = i * light - w / 2 + (i ? mullion : frame);
+      const right = (i + 1) * light - w / 2 - (i < lights - 1 ? mullion : frame);
+      const across = panes?.[0] ?? Math.max(2, Math.round(light / 0.15));
       for (let k = 1; k < across; k++) {
-        const x = left + k * light / across;
+        const x = left + k * (right - left) / across;
         strip(x - half, x + half, bottom, top);
       }
     }
-    const up = Math.max(2, Math.round((top - bottom) / 0.19));
+    const up = panes?.[1] ?? Math.max(2, Math.round((top - bottom) / 0.19));
     for (let k = 1; k < up; k++) {
       const y = bottom + k * (top - bottom) / up;
       strip(-w / 2, w / 2, y - half, y + half);
@@ -622,6 +626,8 @@ export function createWindow({
   mats,
   lights = 1,
   transom = 0, // height of a crossbar, as a fraction of the window
+  panes = null, // leaded panes [across, up] in each light
+  leadMat = _leadMat,
   frameMat = null,
   hasArchLintel = true,
   hasCurtains = false,
@@ -741,7 +747,11 @@ export function createWindow({
       const bar = addRecessed(new THREE.Mesh(new THREE.BoxGeometry(w - 0.04, 0.060, 0.020), fMat));
       bar.position.set(0, (transom - 0.5) * h, -0.0515);
     }
-    if (style === 'leaded') addRecessed(createLeading(w, h, lights, transom)).position.z = -0.058;
+    if (style === 'leaded') {
+      const leading = addRecessed(createLeading(w, h, lights, transom, panes));
+      leading.material = leadMat;
+      leading.position.z = -0.058;
+    }
     for (const [strips, mat, z] of [[open ? null : bars, fMat, -0.054], [blinds, _netMat, open ? -0.082 : -0.058]]) {
       for (const [x, y, sw, sh] of strips || []) {
         addRecessed(new THREE.Mesh(new THREE.PlaneGeometry(sw, sh), mat)).position.set(x, y, z);

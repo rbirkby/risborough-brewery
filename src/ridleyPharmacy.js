@@ -530,6 +530,8 @@ function addCreeper(parent, mats, { x0, x1, y0, y1, z, foot, step: ledge, covers
 // Whiteleaf Cross): a splayed flat arch of rubbed bricks, one and a half bricks tall, and
 // jambs of a whole stretcher by turns with a header and a narrow closer.
 const DRESSING = { jamb: .23, arch: .33 };
+// A plainer arch is a single row of upright bricks, each one brick tall.
+const SINGLE_ROW = .22;
 
 // Collects single red bricks into one flat mesh.
 function redBrickSheet(mats) {
@@ -567,15 +569,16 @@ function redBrickSheet(mats) {
   return { brick, build };
 }
 
-export function addBrickSurround({ place }, mats, x, y, w, h, jambs = true) {
-  const { jamb, arch } = DRESSING, { course } = FLEMISH_BOND;
+export function addBrickSurround({ place }, mats, x, y, w, h, jambs = true, singleRow = false) {
+  const { jamb } = DRESSING, { course } = FLEMISH_BOND;
+  const arch = singleRow ? SINGLE_ROW : DRESSING.arch;
   const { brick, build } = redBrickSheet(mats);
-  const top = h / 2, foot = w / 2 + .05, splay = .12;
+  const top = h / 2, foot = w / 2 + .05, splay = .12 * arch / DRESSING.arch;
   const count = 2 * Math.round(w / .146) + 1;
   const joint = (k, t) => (2 * k / count - 1) * (foot + splay * t);
   for (let k = 0; k < count; k++) {
     // The cross joint steps up and down from one arch brick to the next.
-    for (const [a, b] of k % 2 ? [[0, 1 / 3], [1 / 3, 1]] : [[0, 2 / 3], [2 / 3, 1]]) {
+    for (const [a, b] of singleRow ? [[0, 1]] : k % 2 ? [[0, 1 / 3], [1 / 3, 1]] : [[0, 2 / 3], [2 / 3, 1]]) {
       brick([[joint(k, a), top + a * arch], [joint(k + 1, a), top + a * arch],
         [joint(k + 1, b), top + b * arch], [joint(k, b), top + b * arch]], b - a < .5, true);
     }

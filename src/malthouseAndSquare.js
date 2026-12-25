@@ -3810,47 +3810,42 @@ function buildIvyGeorgianHouse(mats) {
   return g;
 }
 
-// 4B. PALE RENDERED 2.5-STORY FRONT-GABLED HOUSE IMMEDIATELY SW OF THE OLD VICARAGE (Radhuni right corner with "CHURCH STREET" plaque!)
+// 4B. BRICK-FRONTED 2.5-STORY GABLED HOUSE IMMEDIATELY SW OF THE OLD VICARAGE (Radhuni right corner with "CHURCH STREET" plaque!)
 function buildRadhuniGableHouse(mats) {
   const g = new THREE.Group();
   const w = SQUARE_BUILDINGS.radhuniGable.w; // 6.71m
   const d = SQUARE_BUILDINGS.radhuniGable.d; // 6.20m
   const h = 5.95;
 
-  // Pale cream/buff ashlar-rendered masonry (exact right foreground corner in Francis Frith Church Street photo!)
-  const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.creamRender);
+  // Bare brick in 1905, with a timber across the front between the storeys (Richard). The
+  // render came later. The bond and colour are borrowed from the Market House.
+  const body = createBrickBox(w, h, d, mats, 'brickFlemishMarket');
   body.position.y = h / 2;
-  body.castShadow = true;
-  body.receiveShadow = true;
   body.userData.isSquareCollider = true;
   g.add(body);
 
-  // Darker stone plinth along ground base & horizontal string course bands
-  const plinth = new THREE.Mesh(new THREE.BoxGeometry(w + 0.08, 0.72, d + 0.08), mats.stone);
-  plinth.position.y = 0.36;
-  g.add(plinth);
-  const stringCourse = new THREE.Mesh(new THREE.BoxGeometry(w + 0.06, 0.12, d + 0.06), mats.stone);
-  stringCourse.position.y = 2.95;
-  g.add(stringCourse);
+  // The timbers stand just proud of the brickwork, at the first floor and the foot of the gable.
+  for (const y of [2.95, h]) {
+    const beamH = 0.20, beamD = 0.16;
+    // Built upright and laid on its side, so the grain runs along the timber.
+    const geo = new THREE.BoxGeometry(beamH, w + 0.01, beamD);
+    const { uv } = geo.attributes;
+    for (let i = 0; i < uv.count; i++) uv.setXY(i, uv.getX(i) * 0.05 + y * 0.31, uv.getY(i) * w / 2.2);
+    const beam = new THREE.Mesh(geo, mats.woodDark);
+    beam.name = 'Timber between storeys';
+    beam.rotation.z = Math.PI / 2;
+    beam.position.set(0, y, d / 2 + 0.025 - beamD / 2);
+    g.add(beam);
+  }
 
-  // Steep front-facing triangular clay-tile gable roof + cream-rendered front gable triangle
+  // Steep front-facing triangular clay-tile gable roof
   const roof = createGableRoof({
     width: w, length: d, pitchHeight: 3.15,
     overhangX: 0.22, overhangZ: 0.24,
-    mats, roofSet: 'clayTile', gableBrickType: 'brickWarm'
+    mats, roofSet: 'clayTile', gableBrickType: 'brickFlemishMarket'
   });
   roof.position.y = h;
   g.add(roof);
-
-  const gTri = new THREE.Shape();
-  gTri.moveTo(-w / 2 + 0.04, 0);
-  gTri.lineTo(w / 2 - 0.04, 0);
-  gTri.lineTo(0, 3.08);
-  gTri.closePath();
-  const gTriMesh = new THREE.Mesh(new THREE.ShapeGeometry(gTri), mats.creamRender);
-  gTriMesh.position.set(0, h, d / 2 + 0.015);
-  gTriMesh.userData.isWindowWall = true;
-  g.add(gTriMesh);
 
   // Classic white-and-black "CHURCH STREET" enamel street nameplate mounted at 1st-floor corner height above the creeper
   const streetSign = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.26, 0.04), mats.signChurchStreet);
@@ -3942,7 +3937,7 @@ function buildRadhuniGableHouse(mats) {
           i + sIdx
         );
         if (!aboveBand) {
-          // Second dense backing layer so no bare pale render pokes through the main bush body
+          // Second dense backing layer so no bare wall pokes through the main bush body
           addFrond(
             pt.x + (cRand() - 0.5) * 0.44,
             pt.y + (cRand() - 0.5) * 0.26,
@@ -3979,12 +3974,13 @@ function buildRadhuniGableHouse(mats) {
   g.add(mw);
 
   const aw = createWindow({ w: 1.02, h: 1.18, style: 'sash', mats });
-  aw.position.set(0, h + 1.12, d / 2 + 0.03);
+  aw.position.set(0, h + 1.12, d / 2 - 0.005); // the gable stands 15 mm behind the wall below
   g.add(aw);
 
-  // Side entrance door right next to The Old Vicarage (clear of centered ground-floor window sill)
-  const door = createDoor({ w: 1.02, h: 2.22, mats, doorMat: mats.woodDark });
-  door.position.set(1.54, 0, d / 2 + 0.03);
+  // Side entrance door right next to The Old Vicarage (clear of centered ground-floor window sill).
+  // It is set back into the wall by fitThresholds.
+  const door = createDoor({ w: 1.02, h: 2.22, mats, doorMat: mats.woodDark, hasStep: false });
+  door.position.set(1.54, 0, d / 2 + 0.005);
   g.add(door);
 
   const chim = createChimneyStack({ w: 0.92, d: 0.68, h: 2.0, pots: 2, mats });
@@ -7804,9 +7800,9 @@ function buildHighStWestTerrace555(terrace, mats) {
 //   - Tall slender party-wall brick chimney stack on the far left (-X) + far-left rainwater downpipe
 //   - Two pitched-gable brick-fronted clay-tile roof dormers (left & far-right, wide unbroken central roof!)
 //   - Three wide 3-light horizontal white cottage casements on 1st floor (tucked right under eaves, solid brick over door!)
-//   - Ground floor: 3 wide 3-light cottage casements with distinctive flared white splayed flat-arch lintels & dark sills,
+//   - Ground floor: 3 wide 3-light cottage casements with splayed flat arches of unpainted red brick & dark sills,
 //     weathered cast-iron "CHURCH STREET" nameplate directly underneath the left ground-floor window,
-//     tall dark charcoal 6-panel door in white surround with flat stone porch hood, 2 stone steps, lantern & "TOWN FARM" plaque!
+//     tall dark charcoal 6-panel door recessed behind a white architrave with flat stone porch hood, 2 stone steps, lantern & "TOWN FARM" plaque!
 function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
   const g = new THREE.Group();
   const h = 5.15;
@@ -7899,6 +7895,10 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
     g.add(chG);
   }
 
+  // Every window has leaded panes, counted from the 2023 photograph.
+  // The lead is weathered pale, so that it shows against the dark rooms from across the street.
+  const leadMat = new THREE.MeshStandardMaterial({ color: '#8d9397', roughness: 0.75, metalness: 0.1 });
+
   // 2. TWO PITCHED-GABLE BRICK-FRONTED CLAY-TILE ROOF DORMERS (left & far-right, unbroken central roof!)
   {
     const dmSillY = h + 0.42;
@@ -7921,53 +7921,49 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
       });
       dmRoof.position.set(0, dmSillY + ds.h, dmFrontZ - dmDepth / 2);
       dmG.add(dmRoof);
-      const dmWin = createWindow({ w: ds.w - 0.14, h: ds.h - 0.10, style: 'sash', lights: 2, mats, hasArchLintel: false });
+      const dmWin = createWindow({ w: ds.w - 0.14, h: ds.h - 0.10, style: 'leaded', lights: 2, panes: [3, 4], leadMat, mats, hasArchLintel: false });
       dmWin.position.set(0, dmSillY + ds.h / 2, dmFrontZ + 0.03);
       dmG.add(dmWin);
       g.add(dmG);
     }
   }
 
+  // Splayed flat arch of unpainted brick over a window. Richard has it that the paint is later.
+  const addBrickArch = (wx, wy, ww, wh, singleRow = false) => {
+    const place = (mesh, x, y, z) => {
+      mesh.position.set(x, y, frontZ + z);
+      mesh.userData.hasOwnBond = true;
+      g.add(mesh);
+      return mesh;
+    };
+    addBrickSurround({ place }, mats, wx, wy, ww, wh, false, singleRow);
+  };
+
   // 3. THREE WIDE 3-LIGHT HORIZONTAL WHITE COTTAGE CASEMENTS ON 1ST FLOOR (tucked right under eaves!)
-  for (const [wx, wy, ww, wh] of [
-    [-3.65, 4.24, 2.28, 1.16],
-    [ 1.45, 4.18, 1.92, 1.06],
-    [ 4.85, 4.14, 1.66, 1.04]
+  // One row of upright bricks fills the gap between each window and the gutter, as in the 2023 photograph.
+  const upperHead = h - 0.27;
+  for (const [wx, ww, wh] of [
+    [-3.65, 2.28, 1.16],
+    [ 1.45, 1.92, 1.06],
+    [ 4.70, 1.66, 1.04]
   ]) {
-    const uw = createWindow({ w: ww, h: wh, style: 'sash', lights: 3, mats, hasArchLintel: false, hasSill: false });
+    const wy = upperHead - wh / 2;
+    const uw = createWindow({ w: ww, h: wh, style: 'leaded', lights: 3, panes: [3, 4], leadMat, mats, hasArchLintel: false, hasSill: false });
     uw.position.set(wx, wy, frontZ + 0.01);
     g.add(uw);
-    // Crisp white moulded cornice header & deep dark stone cill (exact photo!)
-    const hdr = new THREE.Mesh(new THREE.BoxGeometry(ww + 0.18, 0.13, 0.05), whiteLintelMat);
-    hdr.position.set(wx, wy + wh / 2 + 0.06, frontZ + 0.025);
-    g.add(hdr);
+    addBrickArch(wx, wy, ww, wh, true);
     const sill = createStoneSill(ww + 0.26, 0.115, 0.27, mats, { mat: darkSillMat });
     sill.position.set(wx, wy - wh / 2 - 0.055, frontZ - 0.020);
     g.add(sill);
   }
 
-  // Helper: wide 3-light ground-floor cottage casement with distinctive FLARED WHITE TRAPEZOIDAL SPLAYED LINTEL & deep stone cill!
-  const addGroundCasement = (wx, wy, ww, wh) => {
-    const gw = createWindow({ w: ww, h: wh, style: 'sash', lights: 3, mats, hasArchLintel: false, hasSill: false });
+  // Helper: wide 3-light ground-floor cottage casement with a splayed brick arch & deep stone cill
+  const addGroundCasement = (wx, wy, ww, wh, rows = 4) => {
+    const gw = createWindow({ w: ww, h: wh, style: 'leaded', lights: 3, panes: [3, rows], leadMat, mats, hasArchLintel: false, hasSill: false });
     gw.position.set(wx, wy, frontZ + 0.01);
     g.add(gw);
 
-    // Flared trapezoidal white-painted flat-arch lintel (wider at top than bottom, exact Town Farm signature!)
-    const botHalf = ww / 2 + 0.03;
-    const topHalf = ww / 2 + 0.22;
-    const lh = 0.28;
-    const lShape = new THREE.Shape();
-    lShape.moveTo(-botHalf, 0);
-    lShape.lineTo(botHalf, 0);
-    lShape.lineTo(topHalf, lh);
-    lShape.lineTo(-topHalf, lh);
-    lShape.closePath();
-    const lGeo = new THREE.ExtrudeGeometry(lShape, { depth: 0.03, bevelEnabled: false });
-    const lMesh = new THREE.Mesh(lGeo, whiteLintelMat);
-    lMesh.position.set(wx, wy + wh / 2 + 0.01, frontZ - 0.005);
-    lMesh.castShadow = true;
-    g.add(lMesh);
-
+    addBrickArch(wx, wy, ww, wh);
     const sill = createStoneSill(ww + 0.26, 0.115, 0.27, mats, { mat: darkSillMat });
     sill.position.set(wx, wy - wh / 2 - 0.055, frontZ - 0.020);
     g.add(sill);
@@ -7976,7 +7972,7 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
   // 4. GROUND FLOOR: 3 wide 3-light casements + "CHURCH STREET" cast-iron sign + front doorway!
   addGroundCasement(-4.22, 1.56, 2.38, 1.28); // Left ground window
   addGroundCasement( 1.55, 1.54, 1.98, 1.18); // Center-right ground window
-  addGroundCasement( 4.85, 1.48, 1.68, 1.08); // Far-right ground window
+  addGroundCasement( 4.70, 1.48, 1.68, 1.08, 5); // Far-right ground window
 
   // Classic dark cast-iron "CHURCH STREET" street nameplate mounted directly underneath the left ground-floor window!
   const chStSign = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.24, 0.04), mats.signChurchStreetIron);
@@ -7987,29 +7983,42 @@ function buildTownFarm({ w, d, doorX, stepWidth }, mats) {
   // Front doorway (left of center, x = -1.48): tall dark charcoal 6-panelled door, white surround, flat stone hood & 2 stone steps!
   {
     const dx = doorX;
-    const surround = new THREE.Mesh(new THREE.BoxGeometry(1.32, 2.36, 0.09), whiteLintelMat);
-    surround.position.set(dx, 1.28, frontZ + 0.02);
-    g.add(surround);
-    const door = createDoor({ w: 1.04, h: 2.12, mats, doorMat: charcoalDoorMat, hasStep: false, hasFanlight: false });
-    door.position.set(dx, 0.22, frontZ + 0.05);
+    // The pavement meets the wall about 0.23 m up, so the threshold stands two risers above that.
+    const threshold = 0.55, riser = 0.17, doorH = 1.86;
+    const door = createDoor({ w: 1.04, h: doorH, mats, doorMat: charcoalDoorMat, hasStep: false, hasFanlight: false });
+    door.position.set(dx, threshold, frontZ);
+    recessDoor(door, mats);
     g.add(door);
+    // White architrave on the wall either side of the recess. The hood's trim closes the top.
+    const opening = door.userData.doorWidth + 0.18, architraveW = 0.10;
+    for (const side of [-1, 1]) {
+      const architrave = new THREE.Mesh(new THREE.BoxGeometry(architraveW, 2.51 - threshold, 0.09), whiteLintelMat);
+      architrave.position.set(dx + side * (opening + architraveW) / 2, (threshold + 2.51) / 2, frontZ + 0.02);
+      g.add(architrave);
+      // Painted boards line the recess from the architrave back to the door frame.
+      const lining = new THREE.Mesh(new THREE.BoxGeometry(0.02, doorH + 0.09, 0.15), whiteLintelMat);
+      lining.position.set(side * (opening / 2 - 0.01), (doorH + 0.09) / 2, -0.075);
+      lining.renderOrder = RECESSED_WINDOW_ORDER;
+      door.add(lining);
+    }
     // Flat projecting weathered stone/lead hood canopy on white moulded cornice
     const hoodTrim = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.11, 0.26), whiteLintelMat);
-    hoodTrim.position.set(dx, 2.48, frontZ + 0.12);
+    hoodTrim.position.set(dx, 2.55, frontZ + 0.12);
     g.add(hoodTrim);
     const hoodCap = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.11, 0.34), mats.stone);
-    hoodCap.position.set(dx, 2.57, frontZ + 0.15);
+    hoodCap.position.set(dx, 2.645, frontZ + 0.15); // just below the brick band
     hoodCap.castShadow = true;
     g.add(hoodCap);
-    // Two-tier weathered stone front steps
-    const step1 = createStoneStep(stepWidth, 0.12, 0.56, mats);
-    step1.position.set(dx, 0.06, frontZ + 0.26);
-    step1.receiveShadow = true;
-    g.add(step1);
-    const step2 = createStoneStep(1.52, 0.12, 0.32, mats);
-    step2.position.set(dx, 0.18, frontZ + 0.15);
-    step2.receiveShadow = true;
-    g.add(step2);
+    // Two weathered stone steps. The lower one is wider and runs down into the sloping pavement.
+    const addStep = (width, top, bottom, out, back = 0.02) => {
+      const step = createStoneStep(width, top - bottom, out + back, mats);
+      step.position.set(dx, (top + bottom) / 2, frontZ + (out - back) / 2);
+      g.add(step);
+      return step;
+    };
+    // The top stone runs back beneath the door and forms the floor of the recess.
+    addStep(1.50, threshold, threshold - riser, 0.36, 0.28).userData.isStoneSill = true;
+    addStep(stepWidth, threshold - riser, -0.05, 0.68);
 
     // Small dark "TOWN FARM" house plaque & black wall carriage lantern just left of the front door!
     const tfPlaque = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.20, 0.03), mats.signTownFarm);
@@ -10604,7 +10613,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
 
   // 5B. TALL 2.5-STORY BRICK GABLE HOUSE & HALF-TIMBERED CHURCH STREET COTTAGES (Radhuni — exact OSM footprint!)
   const radhuniGable = buildRadhuniGableHouse(mats);
-  seatBuildingOnTerrain(radhuniGable, SQUARE_BUILDINGS.radhuniGable, { brickType: 'brickRed' });
+  seatBuildingOnTerrain(radhuniGable, SQUARE_BUILDINGS.radhuniGable, { brickType: 'brickFlemishMarket' });
+  layFlemishBond(radhuniGable, SQUARE_BUILDINGS.radhuniGable.w, SQUARE_BUILDINGS.radhuniGable.d, mats);
   root.add(radhuniGable);
 
   const radhuniCott = buildRadhuniCottages(mats);
@@ -10859,6 +10869,8 @@ export function buildMalthouseAndSquare(mats, colliders) {
       door.children[parts].userData.isStoneSill = true;
     }
   };
+
+  fitThresholds(radhuniGable, SQUARE_BUILDINGS.radhuniGable, .16, .06);
 
   // Duke Street cottages and shops on both sides of the street.
   for (const ds of [...SQUARE_BUILDINGS.dukeWest, ...SQUARE_BUILDINGS.dukeEast]) {

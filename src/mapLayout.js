@@ -947,7 +947,7 @@ export const SQUARE_BUILDINGS = {
     // South Market Square — Town Farm (OSM 199258318 front block + T-stem rear wing!)
     // The west wall is 0.9 m short of the OSM corner, where the 1897 sheet puts it.
     { x: -24.567, z: 29.232, rotY: -2.8697, w: 11.616, d: 6.426, h: 5.6, isRender: false, hasAwning: false, label: 'TownFarm',
-      doorX: -1.48, stepWidth: 1.68 },
+      doorX: -1.48, stepWidth: 1.86 },
     // Belmont House — 1 Market Square (OSM 186237871 exact chamfered trapezoid + rear bay!)
     {
       x: 6.883, z: 27.611, rotY: 2.8507, w: 11.798, d: 5.424, h: 5.7, isRender: false, hasAwning: true, label: '544',
